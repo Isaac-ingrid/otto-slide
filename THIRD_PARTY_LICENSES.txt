@@ -1,0 +1,51 @@
+THIRD-PARTY LICENSES AND ATTRIBUTIONS
+
+This repository includes and adapts MIT-licensed patterns, deterministic slide
+compilation techniques, color calibration tables, SVG diagram conventions, and
+spring motion idioms from the following upstream open-source projects:
+
+1. oil-slide
+   Copyright (c) 2026 Oil Slide Contributors
+   License: MIT
+   Used for: multi-ratio HTML slide stage assembly, CJK/Latin commercial-free
+   @font-face weight ladders, pixel skeleton measurement, image cropping/matte
+   blending, and DOM-to-PPTX compilation architecture.
+
+2. otto-diagram-studio & diagram-design
+   Copyright (c) 2026 Isaac-ingrid / Copyright (c) 2025 Cathryn Lavery
+   License: MIT
+   Used for: 16x8 WCAG 2.x calibrated skins and categorical palettes, static-first
+   52-type SVG diagram layout conventions, accessible SVG linting rules, and
+   lightweight inline vector icons and device mockups.
+
+3. oil-ui (oil-motion-effect) & daisyUI v5
+   Copyright (c) 2026 oil-oil / Copyright (c) 2020 Pouya Saadeghi
+   License: MIT
+   Used for: zero-dependency analytical spring curve synthesis (CSS linear()),
+   FLIP/WAAPI transition primitives, and theme-reactive mockup/display component
+   visual conventions.
+
+4. frontend-slides (conceptual workflow inspiration)
+   License: MIT
+   Referenced for: "Show, don't tell" multi-direction zero-dependency HTML cover
+   style preview workflow.
+
+Full MIT License text applies to each of the above works:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,89 @@
+<!-- slide: {"slide_number": 1, "include_header": false} -->
+<style>
+.ed-cover {
+  padding: 92px 112px 84px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ed-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 22px;
+}
+.ed-kicker {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.ed-meta {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  color: var(--ink-muted);
+}
+.ed-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 0.85fr;
+  gap: 72px;
+  align-items: end;
+  flex: 1;
+  padding-top: 64px;
+}
+.ed-title {
+  font-family: var(--font-display);
+  font-size: 108px;
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  margin: 0 0 36px;
+  color: var(--ink);
+}
+.ed-sub {
+  font-size: 32px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  margin: 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.ed-stat {
+  border-left: 1px solid var(--border);
+  padding-left: 56px;
+}
+.ed-kpi {
+  font-family: var(--font-num);
+  font-size: 176px;
+  font-weight: 800;
+  line-height: 0.95;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ed-kpi-label {
+  font-size: 28px;
+  font-weight: 700;
+  margin-top: 18px;
+  color: var(--ink);
+}
+</style>
+<div class="ed-cover">
+  <div class="ed-topbar">
+    <span class="ed-kicker">ARCHITECTURE BRIEFING</span>
+    <span class="ed-meta">2026 Q4</span>
+  </div>
+  <div class="ed-grid">
+    <div>
+      <h1 class="ed-title" data-morph-id="deck-hero">Deterministic Agent Orchestration</h1>
+      <p class="ed-sub">Replacing ad-hoc prompt loops with optimistic-locked DAG state gates and dual-runtime verification.</p>
+    </div>
+    <div class="ed-stat">
+      <div class="ed-kpi">0.0%</div>
+      <div class="ed-kpi-label">Unverified State Drift</div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Static structural, accessibility, contrast, and anti-slop linter for otto-slide decks.
+
+Pure Python 3.10+ standard library. Combines otto-diagram-studio's SVG safety/viewBox/a11y
+checks with presentation-specific guardrails:
+  - Security & offline checks: no inline on*= handlers, javascript: URLs, remote <script>,
+    fetch() in file:// decks, or external links when --offline is enabled.
+  - Anti-slop & presentation hygiene:
+      * No text-baked Stage-1 reference images (`assets/reference/sN.png`).
+      * No expensive SVG filters (`feTurbulence`, `feDisplacementMap`, `feConvolveMatrix`).
+      * No fullwidth pipe `｜` separators in slide headings (`<h1>`-`<h3>`).
+      * No interactive web form widgets (`<input>`, `<select>`, `<textarea>`) inside slides.
+      * Per-slide text density budget warning (`> 360` CJK chars or `> 200` words unless opted in).
+      * Root CSS token WCAG contrast verification (`--ink`, `--ink-muted`, `--accent` vs `--bg`).
+      * Valid `viewBox` on all `<svg>`, accessible `<title>` + `<desc>` on `role="img"` SVGs,
+        and duplicate `id` detection.
+
+Usage:
+  python scripts/lint_deck.py web/index.html [--offline] [--strict-svg] [--json]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+import _runtime_utils as ru
+import verify_contrast as vc
+
+MAX_SVG_TITLE_LEN = 60
+MAX_SLIDE_CJK_CHARS = 360
+MAX_SLIDE_LATIN_WORDS = 200
+
+REMOTE_URL_RE = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
+JS_URL_RE = re.compile(r"^\s*javascript\s*:", re.IGNORECASE)
+BAKED_REF_RE = re.compile(
+    r"assets/reference/(?:s\d+|deck-2x2|overview[^\s\"'()]*)\.(?:png|jpe?g|webp)",
+    re.IGNORECASE,
+)
+EXPENSIVE_FILTER_TAGS = frozenset({"feturbulence", "fedisplacementmap", "feconvolvematrix"})
+FORM_SLOP_TAGS = frozenset({"input", "select", "textarea"})
+HEADING_TAGS = frozenset({"h1", "h2", "h3"})
+CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+LATIN_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*")
+ROOT_BLOCK_RE = re.compile(r":root\s*\{([^}]+)\}", re.DOTALL)
+TOKEN_HEX_RE = re.compile(r"(--[a-zA-Z0-9_-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\b")
+
+
+def parse_viewbox(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return "<svg> must have a viewBox attribute"
+    tokens = [t for t in re.split(r"[\s,]+", raw.strip()) if t]
+    if len(tokens) != 4:
+        return f"invalid viewBox {raw!r}: expected 4 numbers"
+    nums: list[float] = []
+    for tok in tokens:
+        if "_" in tok or not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", tok):
+            return f"malformed viewBox token {tok!r} in {raw!r}"
+        val = float(tok)
+        if not math.isfinite(val):
+            return f"non-finite viewBox token {tok!r}"
+        nums.append(val)
+    if nums[2] <= 0 or nums[3] <= 0:
+        return f"viewBox width and height must be positive (got {raw!r})"
+    return None
+
+
+class DeckInspector(HTMLParser):
+    def __init__(self, *, offline: bool = False, strict_svg: bool = False) -> None:
+        super().__init__(convert_charrefs=True)
+        self.offline = offline
+        self.strict_svg = strict_svg
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+        self.all_ids: list[str] = []
+        self.svg_stack: list[dict[str, Any]] = []
+        self.root_svgs: list[dict[str, Any]] = []
+        self.capture_svg_tag: str | None = None
+        self.capture_svg_buf: list[str] = []
+        self.capture_svg_id: str | None = None
+
+        self.in_style_or_script = 0
+        self.in_notes_aside = 0
+        self.in_overview = 0
+
+        self.current_slide: dict[str, Any] | None = None
+        self.slides_stats: list[dict[str, Any]] = []
+        self.heading_tag: str | None = None
+        self.heading_buf: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        cls_tokens = set(attr_map.get("class", "").split())
+
+        if "deck-overview" in cls_tokens or attr_map.get("id") == "deck-overview":
+            self.in_overview += 1
+        elif self.in_overview > 0 and tag_l in ("div", "section", "nav", "aside"):
+            self.in_overview += 1
+
+        if tag_l == "aside" and "notes" in cls_tokens:
+            self.in_notes_aside += 1
+
+        if "id" in attr_map and attr_map["id"].strip():
+            self.all_ids.append(attr_map["id"].strip())
+
+        for k, v in attr_map.items():
+            if k.startswith("on") and len(k) > 2:
+                self.errors.append(f"executable inline handler {k!r} on <{tag_l}> is forbidden")
+            if k in {"href", "xlink:href", "src", "action"} and JS_URL_RE.match(v):
+                self.errors.append(f"javascript: URL in {k!r} on <{tag_l}> is forbidden")
+
+        if tag_l in ("style", "script"):
+            self.in_style_or_script += 1
+            if tag_l == "script":
+                src = attr_map.get("src", "")
+                if src and REMOTE_URL_RE.match(src):
+                    self.errors.append(f"remote <script src={src!r}> is forbidden in standalone slides")
+
+        if self.offline:
+            if tag_l == "link" and REMOTE_URL_RE.match(attr_map.get("href", "")):
+                self.errors.append(f"offline mode forbids external <link href={attr_map['href']!r}>")
+            if tag_l in {"img", "source", "iframe"} and REMOTE_URL_RE.match(attr_map.get("src", "")):
+                self.errors.append(f"offline mode forbids external <{tag_l} src={attr_map['src']!r}>")
+
+        if tag_l in EXPENSIVE_FILTER_TAGS:
+            self.errors.append(f"expensive SVG filter <{tag_l}> is forbidden (use clean plates or CSS gradients)")
+
+        if tag_l == "section" and ("slide" in cls_tokens or "data-slide" in attr_map):
+            s_num = attr_map.get("data-slide") or str(len(self.slides_stats) + 1)
+            self.current_slide = {
+                "slide": s_num,
+                "density_mode": attr_map.get("data-density", "").strip().lower(),
+                "text_chunks": [],
+                "headings": [],
+            }
+
+        if self.current_slide is not None and self.in_overview == 0:
+            if tag_l in FORM_SLOP_TAGS:
+                self.errors.append(
+                    f"slide {self.current_slide['slide']}: interactive form element <{tag_l}> is forbidden in slides"
+                )
+            if tag_l in HEADING_TAGS:
+                self.heading_tag = tag_l
+                self.heading_buf = []
+
+        if tag_l == "svg":
+            entry = {
+                "attrs": attr_map,
+                "depth": len(self.svg_stack),
+                "slide": self.current_slide["slide"] if self.current_slide else None,
+                "first_child_tag": None,
+                "title_id": None,
+                "title_text": None,
+                "desc_id": None,
+                "desc_text": None,
+            }
+            self.svg_stack.append(entry)
+            return
+
+        if self.svg_stack:
+            top = self.svg_stack[-1]
+            if top["first_child_tag"] is None:
+                top["first_child_tag"] = tag_l
+            if tag_l in {"title", "desc"} and len(self.svg_stack) == 1:
+                if (tag_l == "title" and top["title_text"] is None) or (tag_l == "desc" and top["desc_text"] is None):
+                    self.capture_svg_tag = tag_l
+                    self.capture_svg_buf = []
+                    self.capture_svg_id = attr_map.get("id", "").strip() or None
+
+    def handle_data(self, data: str) -> None:
+        if self.capture_svg_tag is not None:
+            self.capture_svg_buf.append(data)
+        if self.in_style_or_script > 0 or self.in_notes_aside > 0 or self.in_overview > 0:
+            return
+        if self.heading_tag is not None:
+            self.heading_buf.append(data)
+        if self.current_slide is not None and not self.svg_stack:
+            self.current_slide["text_chunks"].append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_l = tag.lower()
+        if tag_l in ("style", "script") and self.in_style_or_script > 0:
+            self.in_style_or_script -= 1
+        if tag_l == "aside" and self.in_notes_aside > 0:
+            self.in_notes_aside -= 1
+        if self.in_overview > 0 and tag_l in ("div", "section", "nav", "aside"):
+            self.in_overview -= 1
+
+        if self.heading_tag == tag_l and self.current_slide is not None:
+            h_text = "".join(self.heading_buf).strip()
+            if h_text:
+                self.current_slide["headings"].append(h_text)
+                if "｜" in h_text:
+                    self.errors.append(
+                        f"slide {self.current_slide['slide']}: forbidden fullwidth pipe '｜' in heading {h_text!r}"
+                    )
+            self.heading_tag = None
+            self.heading_buf = []
+
+        if self.capture_svg_tag == tag_l and self.svg_stack:
+            top = self.svg_stack[-1]
+            text = "".join(self.capture_svg_buf).strip()
+            if tag_l == "title":
+                top["title_id"] = self.capture_svg_id
+                top["title_text"] = text
+            elif tag_l == "desc":
+                top["desc_id"] = self.capture_svg_id
+                top["desc_text"] = text
+            self.capture_svg_tag = None
+            self.capture_svg_buf = []
+            self.capture_svg_id = None
+
+        if tag_l == "svg" and self.svg_stack:
+            done = self.svg_stack.pop()
+            if done["depth"] == 0:
+                self.root_svgs.append(done)
+
+        if tag_l == "section" and self.current_slide is not None:
+            self.slides_stats.append(self.current_slide)
+            self.current_slide = None
+
+
+def _audit_root_token_contrast(html_text: str) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    m_root = ROOT_BLOCK_RE.search(html_text)
+    if not m_root:
+        return errors, warnings
+    tokens = {k.lower(): v for k, v in TOKEN_HEX_RE.findall(m_root.group(1))}
+    bg = tokens.get("--bg") or tokens.get("--paper")
+    if not bg:
+        return errors, warnings
+
+    ink = tokens.get("--ink") or tokens.get("--well-ink")
+    if ink:
+        ratio = vc.contrast_ratio(ink, bg)
+        if ratio < 4.5:
+            errors.append(f"WCAG contrast failure: --ink ({ink}) on --bg ({bg}) is {ratio:.2f}:1 (< 4.5:1)")
+
+    muted = tokens.get("--ink-muted") or tokens.get("--well-muted")
+    if muted:
+        ratio = vc.contrast_ratio(muted, bg)
+        if ratio < 3.5:
+            errors.append(f"WCAG contrast failure: --ink-muted ({muted}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.5:1)")
+        elif ratio < 4.5:
+            warnings.append(f"low muted contrast: --ink-muted ({muted}) on --bg ({bg}) is {ratio:.2f}:1 (< 4.5:1)")
+
+    accent = tokens.get("--accent") or tokens.get("--well-accent")
+    if accent:
+        ratio = vc.contrast_ratio(accent, bg)
+        if ratio < 3.0:
+            errors.append(f"WCAG contrast failure: --accent ({accent}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.0:1)")
+    return errors, warnings
+
+
+def lint_deck_file(
+    path: Path,
+    *,
+    offline: bool = False,
+    strict_svg: bool = False,
+    check_contrast: bool = True,
+) -> dict[str, Any]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    inspector = DeckInspector(offline=offline, strict_svg=strict_svg)
+    inspector.feed(text)
+    inspector.close()
+
+    errors = list(inspector.errors)
+    warnings = list(inspector.warnings)
+
+    baked = sorted(set(BAKED_REF_RE.findall(text)))
+    if baked:
+        errors.append(
+            f"forbidden text-baked Stage-1 reference image(s) embedded: {', '.join(baked)}"
+        )
+
+    is_full_deck = "<!doctype html" in text.lower() and "deck-stage" in text
+    if is_full_deck:
+        if "fetch(" in text:
+            errors.append("fetch() is forbidden in assembled deck HTML (breaks file:// offline viewing)")
+        if "calc(100vw" in text or "calc(100vh" in text:
+            warnings.append("detected calc(100vw/100vh) in CSS; rely on fitStage() scaling instead")
+
+    if check_contrast:
+        c_errs, c_warns = _audit_root_token_contrast(text)
+        errors.extend(c_errs)
+        warnings.extend(c_warns)
+
+    # SVG checks
+    for idx, svg in enumerate(inspector.root_svgs, start=1):
+        attrs = svg["attrs"]
+        is_hidden = attrs.get("aria-hidden", "").lower() == "true"
+        s_tag = f"slide {svg['slide']} " if svg["slide"] else ""
+        prefix = f"{s_tag}svg#{idx}: "
+        vb_err = parse_viewbox(attrs.get("viewbox"))
+        if vb_err:
+            errors.append(prefix + vb_err)
+        needs_a11y = (not is_hidden) and (strict_svg or attrs.get("role") == "img")
+        if needs_a11y:
+            if attrs.get("role") != "img":
+                errors.append(prefix + 'diagram <svg> must carry role="img" (or aria-hidden="true" if decorative)')
+            if svg["first_child_tag"] != "title":
+                errors.append(prefix + "<title> must be the first child element of diagram <svg>")
+            if not svg["title_text"]:
+                errors.append(prefix + "<title> must not be empty")
+            elif len(svg["title_text"]) > MAX_SVG_TITLE_LEN:
+                errors.append(prefix + f"<title> exceeds {MAX_SVG_TITLE_LEN} chars ({len(svg['title_text'])})")
+            if not svg["desc_text"]:
+                errors.append(prefix + "<desc> must not be empty")
+            labelledby = [tok for tok in attrs.get("aria-labelledby", "").split() if tok]
+            expected = [x for x in (svg["title_id"], svg["desc_id"]) if x]
+            if not labelledby or not expected or any(x not in labelledby for x in expected):
+                errors.append(prefix + "aria-labelledby must reference <title> and <desc> IDs")
+
+    # Slide text density checks
+    for sl in inspector.slides_stats:
+        if sl["density_mode"] in ("dense", "dense-table", "handout"):
+            continue
+        joined = " ".join(sl["text_chunks"])
+        cjk_count = len(CJK_RE.findall(joined))
+        latin_words = len(LATIN_WORD_RE.findall(CJK_RE.sub(" ", joined)))
+        if cjk_count > MAX_SLIDE_CJK_CHARS or latin_words > MAX_SLIDE_LATIN_WORDS:
+            warnings.append(
+                f"slide {sl['slide']}: high text density ({cjk_count} CJK chars, {latin_words} words); "
+                "split across slides or set data-density=\"dense\" for consultation tables"
+            )
+
+    seen_ids: set[str] = set()
+    for elem_id in inspector.all_ids:
+        if elem_id in seen_ids:
+            errors.append(f"duplicate id={elem_id!r}")
+        seen_ids.add(elem_id)
+
+    return {
+        "file": str(path),
+        "status": "OK" if not errors else "FAIL",
+        "slide_count": len(inspector.slides_stats),
+        "svg_count": len(inspector.root_svgs),
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ru.configure_utf8_stdio()
+    parser = argparse.ArgumentParser(description="Static structural, WCAG, SVG, and anti-slop linter for otto-slide.")
+    parser.add_argument("files", nargs="+", type=Path, help="Deck HTML or slide fragment file(s) to check")
+    parser.add_argument("--offline", action="store_true", help="Forbid external HTTP(S) stylesheets and media")
+    parser.add_argument("--strict-svg", action="store_true", help="Require full <title>/<desc> a11y on all non-hidden SVGs")
+    parser.add_argument("--no-contrast", action="store_true", help="Skip :root CSS token contrast audit")
+    parser.add_argument("--json", action="store_true", help="Emit JSON report")
+    args = parser.parse_args(argv)
+
+    reports: list[dict[str, Any]] = []
+    any_fail = False
+    for f in args.files:
+        if not f.is_file():
+            reports.append({"file": str(f), "status": "FAIL", "errors": [f"file not found: {f}"], "warnings": []})
+            any_fail = True
+            continue
+        rep = lint_deck_file(
+            f,
+            offline=args.offline,
+            strict_svg=args.strict_svg,
+            check_contrast=not args.no_contrast,
+        )
+        if rep["status"] != "OK":
+            any_fail = True
+        reports.append(rep)
+
+    payload = reports[0] if len(reports) == 1 else {"status": "FAIL" if any_fail else "OK", "files": reports}
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        for rep in reports:
+            print(
+                f"{rep['status']} {rep['file']} "
+                f"(slides={rep.get('slide_count', 0)}, svgs={rep.get('svg_count', 0)}, "
+                f"errors={len(rep['errors'])}, warnings={len(rep['warnings'])})"
+            )
+            for err in rep["errors"]:
+                print(f"  [ERROR] {err}")
+            for warn in rep["warnings"]:
+                print(f"  [WARN]  {warn}")
+    return 1 if any_fail else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

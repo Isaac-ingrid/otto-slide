@@ -1,0 +1,54 @@
+{
+  "version": "0.1.0",
+  "note": "Six curated 16x8 WCAG-calibrated slide theme presets (all role & swatch pairs >= 4.63:1 via scripts/verify_contrast.py).",
+  "pairings": [
+    {
+      "id": "editorial-paper",
+      "skin": "flexoki",
+      "palette": "observable",
+      "font_style": "editorial",
+      "polarity": "light",
+      "best_for": "Keynotes, book shares, essays, research narratives, product storytelling"
+    },
+    {
+      "id": "engineering-blueprint",
+      "skin": "corporate",
+      "palette": "paired",
+      "font_style": "tech",
+      "polarity": "light",
+      "best_for": "System architecture reviews, ADR walkthroughs, B2B technical roadmaps"
+    },
+    {
+      "id": "tokyo-stage",
+      "skin": "tokyo",
+      "palette": "cyber",
+      "font_style": "poster",
+      "polarity": "dark",
+      "best_for": "Developer conferences, AI/infra launches, dark-room projector stages"
+    },
+    {
+      "id": "mocha-workshop",
+      "skin": "mocha",
+      "palette": "catppuccin",
+      "font_style": "sans",
+      "polarity": "dark",
+      "best_for": "Developer tooling demos, code walkthroughs, terminal/CLI showcases"
+    },
+    {
+      "id": "accessible-rosepine",
+      "skin": "rosepine",
+      "palette": "okabe",
+      "font_style": "serif",
+      "polarity": "dark",
+      "best_for": "Colorblind-safe executive briefings, multi-series benchmark comparisons"
+    },
+    {
+      "id": "emerald-consulting",
+      "skin": "emerald",
+      "palette": "kanagawa",
+      "font_style": "sans",
+      "polarity": "light",
+      "best_for": "Strategy memos, financial breakdowns, sustainability & healthcare reports"
+    }
+  ]
+}

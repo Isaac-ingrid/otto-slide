@@ -1,0 +1,80 @@
+<!-- slide: {"slide_number": 3} -->
+<style>
+.ledger-slide {
+  padding: 132px 112px 84px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ledger-slide h2 {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 800;
+  margin: 0 0 18px;
+}
+.ledger-lead {
+  font-size: 27px;
+  color: var(--ink-muted);
+  margin: 0 0 48px;
+}
+.swiss-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.swiss-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 21px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  padding: 22px 20px;
+  border-bottom: 1px solid var(--ink);
+}
+.swiss-table td {
+  font-size: 27px;
+  line-height: 1.4;
+  padding: 28px 20px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.swiss-table tr:last-child td {
+  border-bottom: none;
+}
+.swiss-highlight {
+  font-weight: 800;
+  color: var(--accent);
+}
+</style>
+<div class="ledger-slide">
+  <h2>Borderless Swiss Ledger Comparison</h2>
+  <p class="ledger-lead">Open 1px horizontal rules organize multi-dimensional trade-offs cleanly without hollow card walls.</p>
+  <table class="swiss-table">
+    <thead>
+      <tr>
+        <th style="width:24%;">Dimension</th>
+        <th style="width:36%;">Legacy Template Deck</th>
+        <th style="width:40%;">Otto-Slide Dual-Track</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Color Contrast</strong></td>
+        <td>Unchecked pastel accents on gray boxes</td>
+        <td><span class="swiss-highlight">16x8 WCAG Matrix</span> (&ge; 4.63:1 verified)</td>
+      </tr>
+      <tr>
+        <td><strong>Technical Diagrams</strong></td>
+        <td>Rasterized screenshots or cramped icons</td>
+        <td><span class="swiss-highlight">52 Single-Focal SVG Types</span> at 22&ndash;36px</td>
+      </tr>
+      <tr>
+        <td><strong>PPTX Delivery</strong></td>
+        <td>Flattened non-editable slide images</td>
+        <td><span class="swiss-highlight">Zero-Raster Text</span> + native shape geometry</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="408" viewBox="0 0 1200 408"
+     role="img" aria-labelledby="oslide-zh-hero-light-title oslide-zh-hero-light-desc">
+  <title id="oslide-zh-hero-light-title">otto-slide — 双轨多画幅演示文稿与社交图文组卡 Skill</title>
+  <desc id="oslide-zh-hero-light-desc">otto-slide 首页主视觉：左侧说明 16:9、3:4、9:16 与 1:1 多画幅双轨视觉合成定位，右侧样张对照 Track A 矢量图谱与 Track B 母图派生，并展示 16x8 对比度、原生 PPTX 编译与标准库单测读数。</desc>
+
+  <!-- Outer blueprint canvas -->
+  <rect x="1" y="1" width="1198" height="406" rx="22" fill="#F7F7F5" stroke="#DFDFE4" stroke-width="1.5"/>
+
+  <!-- Left column architectural hairlines -->
+  <line x1="54" y1="74" x2="546" y2="74" stroke="#E6E7EC" stroke-width="1"/>
+  <line x1="54" y1="316" x2="546" y2="316" stroke="#E6E7EC" stroke-width="1"/>
+
+  <!-- Left: Editorial Typography -->
+  <g id="hero-copy" transform="translate(54 44)">
+    <text x="0" y="14" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" letter-spacing="0.4">双轨幻灯片与图文组卡 · 16:9 / 3:4 / 9:16 / 1:1</text>
+
+    <text x="0" y="96" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="48" font-weight="750" letter-spacing="-1.4">otto-slide</text>
+
+    <text x="0" y="150" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="23" font-weight="500">融合瑞士网格 SVG 图谱与艺术母图派生，</text>
+    <text x="0" y="184" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="23" font-weight="500">交付离线 HTML 舞台与可编辑原生 PPTX。</text>
+
+    <text x="0" y="232" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">Tier 0 仅需 Python 3.10+ 标准库即可离线闭环；</text>
+    <text x="0" y="260" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="19">Tier 1 按需解锁骨架测量、羽化裁切与像素核验。</text>
+
+    <!-- Anchor stamp + inline track strip -->
+    <g transform="translate(0 290)">
+      <rect x="0" y="0" width="124" height="32" rx="16" fill="#131620"/>
+      <text x="62" y="21" text-anchor="middle" fill="#F7F7F5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">双轨三模</text>
+      <text x="140" y="21" fill="#383E4C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17">Track A 矢量 · B 母图 · C 混合</text>
+    </g>
+  </g>
+
+  <!-- Right: Focal Blueprint Proof Sheet -->
+  <g id="hero-proof" transform="translate(584 28)">
+    <rect x="0" y="0" width="564" height="352" rx="16" fill="#FFFFFF" stroke="#131620" stroke-width="1.4" data-theme-role="focal-card"/>
+
+    <!-- Blueprint corner calibration ticks -->
+    <line x1="-10" y1="88" x2="0" y2="88" stroke="#676F82" stroke-width="1.4"/>
+    <line x1="-10" y1="144" x2="0" y2="144" stroke="#676F82" stroke-width="1.6"/>
+    <line x1="-10" y1="196" x2="0" y2="196" stroke="#2B4270" stroke-width="1.8"/>
+
+    <!-- Sheet header -->
+    <text x="26" y="35" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700" letter-spacing="0.2">双轨编译样张 · HTML 舞台 + 原生 OOXML</text>
+    <rect x="414" y="14" width="124" height="28" rx="14" fill="#EDF1F8"/>
+    <text x="476" y="33" text-anchor="middle" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">文字零栅格</text>
+    <line x1="0" y1="54" x2="564" y2="54" stroke="#E6E7EC" stroke-width="1"/>
+
+    <!-- Section 01: Visual Routing -->
+    <text x="26" y="82" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">01  按题材与运行环境分流</text>
+
+    <rect x="26" y="96" width="512" height="44" rx="6" fill="#ECEEF2"/>
+    <rect x="26" y="96" width="4" height="44" rx="2" fill="#676F82"/>
+    <text x="44" y="124" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Track A：52 类放大 SVG 图谱 + 1px 瑞士细线账本</text>
+
+    <rect x="26" y="148" width="512" height="44" rx="6" fill="#EDF1F8"/>
+    <rect x="26" y="148" width="4" height="44" rx="2" fill="#2B4270"/>
+    <text x="44" y="176" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Track B/C：母图 s1.png 换镜头派生 + 四路净板还原</text>
+
+    <line x1="26" y1="212" x2="538" y2="212" stroke="#E6E7EC" stroke-width="1"/>
+
+    <!-- Section 02: Verified Local Gates -->
+    <text x="26" y="238" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">02  本地确定性门禁实测</text>
+
+    <text x="26" y="270" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">配色与对比度</text>
+    <text x="538" y="270" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">16x8 矩阵 · 最低 4.65:1</text>
+
+    <text x="26" y="301" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">原生 PPTX 编译</text>
+    <text x="538" y="301" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">可编辑文本 · SVG 形状 · Morph</text>
+
+    <text x="26" y="332" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">单测与邻近路由</text>
+    <text x="538" y="332" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">12 / 12 通过 · 13 邻近零冲突</text>
+  </g>
+</svg>

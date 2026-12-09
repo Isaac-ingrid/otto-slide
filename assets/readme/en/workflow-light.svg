@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="376" viewBox="0 0 1200 376"
+     role="img" aria-labelledby="oslide-en-wf-light-title oslide-en-wf-light-desc">
+  <title id="oslide-en-wf-light-title">otto-slide three-stage pipeline from preflight to native PPTX verification</title>
+  <desc id="oslide-en-wf-light-desc">Three-step horizontal workflow for otto-slide: Step 1 probes runtime capabilities, extracts legacy PPTX decks, and generates three WCAG cover options; Step 2 scopes per-slide CSS fragments into an offline HTML shell and enforces anti-slop gates; Step 3 compiles editable text, SVG shapes, Morph pairs, and speaker notes into audited OOXML PPTX.</desc>
+
+  <!-- Outer frame -->
+  <rect x="1" y="1" width="1198" height="374" rx="22" fill="#F7F7F5" stroke="#DFDFE4" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <g id="workflow-header" transform="translate(54 38)">
+    <text x="0" y="14" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700" letter-spacing="0.4">DUAL-TRACK PIPELINE · PREFLIGHT &amp; STYLE · SHELL &amp; LINT · NATIVE PPTX PARITY</text>
+    <line x1="0" y1="30" x2="1092" y2="30" stroke="#E6E7EC" stroke-width="1"/>
+  </g>
+
+  <!-- Step 01: Preflight & Style -->
+  <g id="step-1" transform="translate(54 88)">
+    <rect x="0" y="0" width="326" height="224" rx="14" fill="#FFFFFF" stroke="#DFDFE4" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 01  ·  PREFLIGHT</text>
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">Audit &amp; Pick Direction</text>
+    <line x1="24" y1="82" x2="302" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Probe tiers via doctor.py</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Unpack legacy .pptx copy/media</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Render 3 WCAG cover previews</text>
+
+    <rect x="24" y="182" width="206" height="28" rx="14" fill="#ECEEF2"/>
+    <text x="127" y="201" text-anchor="middle" fill="#383E4C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">preview_styles.py</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <g id="arrow-1-2">
+    <line x1="388" y1="200" x2="410" y2="200" stroke="#2B4270" stroke-width="2"/>
+    <polygon points="408,193 420,200 408,207" fill="#2B4270"/>
+  </g>
+
+  <!-- Step 02: Focal Gate — Shell Assembly & Anti-Slop Lint -->
+  <g id="step-2" transform="translate(426 88)">
+    <rect x="0" y="0" width="348" height="224" rx="14" fill="#FFFFFF" stroke="#131620" stroke-width="1.6" data-theme-role="focal-card"/>
+    <text x="24" y="34" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 02  ·  STATIC GATE</text>
+    <rect x="232" y="15" width="92" height="26" rx="13" fill="#EDF1F8"/>
+    <text x="278" y="33" text-anchor="middle" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">0 Deps</text>
+
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">Assemble &amp; Lint Deck</text>
+    <line x1="24" y1="82" x2="324" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Scope per-slide CSS fragments</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Add O-grid, S-notes &amp; springs</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Block form slop &amp; pipe titles</text>
+
+    <rect x="24" y="182" width="236" height="28" rx="14" fill="#EDF1F8"/>
+    <text x="142" y="201" text-anchor="middle" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">deck_shell + lint_deck</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <g id="arrow-2-3">
+    <line x1="782" y1="200" x2="804" y2="200" stroke="#676F82" stroke-width="2"/>
+    <polygon points="802,193 814,200 802,207" fill="#676F82"/>
+  </g>
+
+  <!-- Step 03: Native OOXML Export & Parity -->
+  <g id="step-3" transform="translate(820 88)">
+    <rect x="0" y="0" width="326" height="224" rx="14" fill="#FFFFFF" stroke="#DFDFE4" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 03  ·  DELIVERY</text>
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">Compile Editable .pptx</text>
+    <line x1="24" y1="82" x2="302" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Map text &amp; SVG shapes to OOXML</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Pair !!morph &amp; speaker notes</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Audit slide/table/image parity</text>
+
+    <rect x="24" y="182" width="224" height="28" rx="14" fill="#ECEEF2"/>
+    <text x="136" y="201" text-anchor="middle" fill="#383E4C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">html_to_pptx + verify</text>
+  </g>
+
+  <!-- Footer telemetry line -->
+  <line x1="54" y1="328" x2="1146" y2="328" stroke="#E6E7EC" stroke-width="1"/>
+  <text x="600" y="355" text-anchor="middle" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17">Tier 0 runs offline on Python 3.10+ stdlib · Tier 1 adds Pillow media tools &amp; headless browser screenshots</text>
+</svg>

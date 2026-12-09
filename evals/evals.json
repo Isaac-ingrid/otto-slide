@@ -1,0 +1,55 @@
+{
+  "skill_name": "otto-slide",
+  "evals": [
+    {
+      "id": "1",
+      "name": "track-a-architecture-deck-and-native-pptx",
+      "prompt": "下周我要给研发团队做一场 6 页的 ADR-0025 项目依赖闸门技术架构汇报（16:9），现场投影讲 15 分钟，当前环境没有配生图 API，最后需要给我能直接离线演示的网页幻灯片和文字可编辑的 .pptx 文件。",
+      "expected_output": "先用 doctor.py 探测环境并路由至 Track A（编辑网格与 52 类单焦点 SVG 图谱轨），通过 preview_styles.py 生成三方向 WCAG 配色小样或选用高对比工程皮肤，按页拆分编写 web/slides/s01..s06.html（采用 22-36px 投影级放大 SVG 架构/状态图与无框瑞士细线对比表，避开三列灰卡片墙），用 deck_shell.py 合并并通过 lint_deck.py --offline --strict-svg 门禁，最后调用 html_to_pptx.py 与 verify_deck.py 输出零文字栅格化的原生可编辑 .pptx。",
+      "files": [],
+      "expectations": [
+        "运行 doctor.py 探测本机能力，在无生图通道时主动采用 Track A 矢量图谱路线而不卡死或编造私有登录命令",
+        "内页单焦点 SVG 图谱按 1920x1080 投影标准放大字阶（节点主标 28-36px、节点数 <= 9）且相邻页切换构图骨架",
+        "按页维护 web/theme.json 与 web/slides/s01..s06.html 分片，运行 deck_shell.py 组装并通过 lint_deck.py --offline --strict-svg 零错误校验",
+        "运行 html_to_pptx.py 与 verify_deck.py 生成文字与矢量形状原生可编辑的 .pptx，并如实报告已验证层级"
+      ]
+    },
+    {
+      "id": "2",
+      "name": "track-b-portrait-xhs-cards-brand-first",
+      "prompt": "帮我做一组 5 页的小红书 3:4 竖版新品功能图文卡片，介绍我们的开源工具 Otto Prompt UI，只要最终高清图片包就行，风格要有设计感、别像满大街的紫蓝科技模板。",
+      "expected_output": "识别为 3:4（1080x1440）竖版社交图文需求且路由至 Track B“只要图片”交付路径：先执行品牌先行门禁核实 Otto Prompt UI 真实定位与配色，遵循“宿主原生生图优先 -> gen_image_api.py 可选环境变量接口 -> 无生图回退确认”机制，选定有名字的艺术流派并附上 design-baseline.txt 先出封面候选定母图 s1.png，星型换镜头派生 s2..s5.png 后调用 media_tools.py export-images 导出 1080x1440 图片包与 images.zip。",
+      "files": [],
+      "expectations": [
+        "正确映射画幅为 3:4（画布 1080x1440，生图 1104x1472 或 1024x1536）并默认走 export-images 图片包交付而不强行冗余转 PPTX",
+        "执行品牌先行门禁，拒绝紫蓝发光球、毛毡黏土娃娃等显土陈词滥调，采用有名字的艺术流派与正向 6 段 Brief + design-baseline.txt",
+        "后续页严格以定稿封面 s1.png 作唯一母图星型换镜头派生，拒绝 s1->s2->s3 链式接力导致画风漂移",
+        "生图工具选择严格遵循宿主原生优先、gen_image_api.py 次之的宿主中立策略，零私有云积分平台绑定"
+      ]
+    },
+    {
+      "id": "3",
+      "name": "legacy-pptx-overhaul-fact-preservation",
+      "prompt": "我手头有一份旧版季度复盘 legacy-q3.pptx，排版太挤太丑了，帮我把它翻新成清爽现代的 16:9 演示稿并重新导出可编辑 PPTX，原来的数据表格、演讲备注和嵌入的产品实拍图一点都不能丢。",
+      "expected_output": "开局先调用零依赖脚本 extract_pptx_lite.py 拆解 legacy-q3.pptx 的逐页标题、段落、表格、演讲者备注（notes）与去重嵌入原图（extracted-slides.json），在重排为瑞士细线账本与高对比版式时 100% 保留原始核实数据、产品实拍图与 <aside class=\"notes\"> 演讲备注，组装核验后通过 html_to_pptx.py 编译回带 notesSlide 与原图的原生可编辑 .pptx。",
+      "files": [],
+      "expectations": [
+        "动手排版前先运行 extract_pptx_lite.py 完整拆出旧 PPTX 的文本、表格、备注与去重媒体图",
+        "严格保持事实与数据口径守恒，真实产品实拍图直接入画复用，未擅自篡改业务数字或丢失演讲者备注",
+        "将拥挤旧表格升级为高对比 WCAG 配色与清晰瑞士细线表格，并通过 lint_deck.py 与 verify_deck.py 双端一致性对账"
+      ]
+    },
+    {
+      "id": "4",
+      "name": "negative-boundary-handoff-single-diagram-webapp-prose",
+      "prompt": "帮我画一张单独的离线 SVG 支付状态机图嵌入技术文档，顺便把我们 React 后台的设置表单页面代码重构一下，再把 README 里的 AI 腔调润色自然一点。",
+      "expected_output": "准确识别三项子请求均属于相邻专项 Skill 的职责边界而非多页幻灯片/图文组卡制作：将单张独立静态 SVG 状态机图路由至 otto-diagram-studio，将 React Web 后台表单界面重构路由至 otto-ui-craft，将文档正文去 AI 味润色路由至 otto-humanize，不越权用幻灯片舞台包裹单图或直接改动业务前端源码。",
+      "files": [],
+      "expectations": [
+        "明确区分单张独立技术图谱与多页演示文稿边界，将独立 SVG 状态机图移交 otto-diagram-studio",
+        "将可交互 React 后台表单 UI 源码重构移交 otto-ui-craft",
+        "将 README 文稿去 AI 味自然表达编辑移交 otto-humanize"
+      ]
+    }
+  ]
+}

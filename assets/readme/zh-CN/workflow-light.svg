@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="376" viewBox="0 0 1200 376"
+     role="img" aria-labelledby="oslide-zh-wf-light-title oslide-zh-wf-light-desc">
+  <title id="oslide-zh-wf-light-title">otto-slide 从环境探测到原生 PPTX 双端对账的三步流程</title>
+  <desc id="oslide-zh-wf-light-desc">展示 otto-slide 三步制作流程：第一步用 doctor.py 探测环境、拆解存量 PPTX 并生成三方向 WCAG 封面小样；第二步按页组装 CSS 隔离的离线 HTML 舞台并执行反模板感静态门禁；第三步将文本、表格与 SVG 图元编译为带 Morph 和备注的原生可编辑 PPTX 并完成双端对账。</desc>
+
+  <!-- Outer frame -->
+  <rect x="1" y="1" width="1198" height="374" rx="22" fill="#F7F7F5" stroke="#DFDFE4" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <g id="workflow-header" transform="translate(54 38)">
+    <text x="0" y="14" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" letter-spacing="0.4">双轨制作工作流 · 环境探测与定调 · 分片组装与静态门禁 · 原生 PPTX 对账</text>
+    <line x1="0" y1="30" x2="1092" y2="30" stroke="#E6E7EC" stroke-width="1"/>
+  </g>
+
+  <!-- Step 01: Preflight & Style -->
+  <g id="step-1" transform="translate(54 88)">
+    <rect x="0" y="0" width="326" height="224" rx="14" fill="#FFFFFF" stroke="#DFDFE4" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 01  ·  探测与定调</text>
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">摸清环境与三向小样</text>
+    <line x1="24" y1="82" x2="302" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">doctor.py 探测本机双层能力</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">零依赖拆解旧 PPTX 文案原图</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">生成 3 套 WCAG 封面或定母图</text>
+
+    <rect x="24" y="182" width="206" height="28" rx="14" fill="#ECEEF2"/>
+    <text x="127" y="201" text-anchor="middle" fill="#383E4C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">preview_styles.py</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <g id="arrow-1-2">
+    <line x1="388" y1="200" x2="410" y2="200" stroke="#2B4270" stroke-width="2"/>
+    <polygon points="408,193 420,200 408,207" fill="#2B4270"/>
+  </g>
+
+  <!-- Step 02: Focal Gate — Shell Assembly & Lint -->
+  <g id="step-2" transform="translate(426 88)">
+    <rect x="0" y="0" width="348" height="224" rx="14" fill="#FFFFFF" stroke="#131620" stroke-width="1.6" data-theme-role="focal-card"/>
+    <text x="24" y="34" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 02  ·  质量门禁</text>
+    <rect x="236" y="15" width="88" height="26" rx="13" fill="#EDF1F8"/>
+    <text x="280" y="33" text-anchor="middle" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">静态体检</text>
+
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">分片组装与反模板拦截</text>
+    <line x1="24" y1="82" x2="324" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">按页隔离 CSS 并抽离演讲备注</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">注入 O 键全览、弹簧与打印页</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">拦截带字草稿、表单与标题竖线</text>
+
+    <rect x="24" y="182" width="236" height="28" rx="14" fill="#EDF1F8"/>
+    <text x="142" y="201" text-anchor="middle" fill="#2B4270" data-theme-role="accent-text" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">deck_shell + lint_deck</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <g id="arrow-2-3">
+    <line x1="782" y1="200" x2="804" y2="200" stroke="#676F82" stroke-width="2"/>
+    <polygon points="802,193 814,200 802,207" fill="#676F82"/>
+  </g>
+
+  <!-- Step 03: Native OOXML Export & Parity -->
+  <g id="step-3" transform="translate(820 88)">
+    <rect x="0" y="0" width="326" height="224" rx="14" fill="#FFFFFF" stroke="#DFDFE4" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700">STEP 03  ·  双端交付</text>
+    <text x="24" y="66" fill="#131620" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="22" font-weight="700">编译 PPTX 与一致性核验</text>
+    <line x1="24" y1="82" x2="302" y2="82" stroke="#E6E7EC" stroke-width="1"/>
+
+    <text x="24" y="112" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">文本、表格与 SVG 直转 OOXML</text>
+    <text x="24" y="140" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">配对 !!morph 切换与备注页</text>
+    <text x="24" y="168" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">逐页核对标题、表数与嵌入图</text>
+
+    <rect x="24" y="182" width="224" height="28" rx="14" fill="#ECEEF2"/>
+    <text x="136" y="201" text-anchor="middle" fill="#383E4C" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600">html_to_pptx + verify</text>
+  </g>
+
+  <!-- Footer telemetry line -->
+  <line x1="54" y1="328" x2="1146" y2="328" stroke="#E6E7EC" stroke-width="1"/>
+  <text x="600" y="355" text-anchor="middle" fill="#676F82" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18">Tier 0 仅靠 Python 3.10+ 标准库离线运行 · Tier 1 按需启用 Pillow 裁切与浏览器像素核验</text>
+</svg>
