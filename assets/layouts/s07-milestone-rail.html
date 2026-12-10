@@ -1,0 +1,76 @@
+<!-- slide: {"slide_number": 7} -->
+<style>
+.rail-slide {
+  padding: 132px 112px 76px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.rail-head h2 {
+  font-family: var(--font-display);
+  font-size: 54px;
+  font-weight: 800;
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+.rail-head p {
+  font-size: 26px;
+  color: var(--ink-muted);
+  margin: 0;
+}
+.rail-canvas {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  margin-top: 20px;
+}
+.rail-canvas svg {
+  width: 100%;
+  height: auto;
+  max-height: 680px;
+  display: block;
+}
+</style>
+<div class="rail-slide">
+  <div class="rail-head">
+    <h2>Four-Stage Rollout Milestone Rail</h2>
+    <p>Alternating callout stems along a continuous spine keep dates, owners, and exit criteria scannable at projector distance.</p>
+  </div>
+  <div class="rail-canvas">
+    <svg viewBox="0 0 1696 540" role="img" aria-labelledby="s07-rail-t s07-rail-d">
+      <title id="s07-rail-t">Four-stage rollout milestone rail from Q1 to Q4</title>
+      <desc id="s07-rail-d">Horizontal timeline showing M1 Spec Lock completed, M2 Dual-Host Gate active in focal accent, M3 Canary Replay, and M4 GA Cutover.</desc>
+      <!-- Continuous horizontal spine -->
+      <line x1="96" y1="270" x2="1600" y2="270" stroke="var(--ink)" stroke-width="3.5"/>
+
+      <!-- M1 (Top Callout - Completed) -->
+      <line x1="240" y1="158" x2="240" y2="252" stroke="var(--status-ok)" stroke-width="3"/>
+      <circle cx="240" cy="270" r="16" fill="var(--status-ok)"/>
+      <text x="240" y="76" text-anchor="middle" fill="var(--status-ok)" font-size="22" font-weight="800">M1 &middot; DONE</text>
+      <text x="240" y="114" text-anchor="middle" fill="var(--ink)" font-size="30" font-weight="800">ADR &amp; Spec Lock</text>
+      <text x="240" y="146" text-anchor="middle" fill="var(--ink-muted)" font-size="22">Migration 072 schema</text>
+
+      <!-- M2 (Bottom Callout - Active Focal Accent) -->
+      <line x1="650" y1="292" x2="650" y2="378" stroke="var(--accent)" stroke-width="4"/>
+      <circle cx="650" cy="270" r="20" fill="var(--accent)"/>
+      <text x="650" y="416" text-anchor="middle" fill="var(--accent)" font-size="23" font-weight="800">M2 &middot; ACTIVE GATE</text>
+      <text x="650" y="456" text-anchor="middle" fill="var(--ink)" font-size="32" font-weight="800">Dual-Host Verification</text>
+      <text x="650" y="492" text-anchor="middle" fill="var(--ink-muted)" font-size="22">workerd + Node E2E green</text>
+
+      <!-- M3 (Top Callout - Queued) -->
+      <line x1="1060" y1="158" x2="1060" y2="252" stroke="var(--ink-muted)" stroke-width="2.5"/>
+      <circle cx="1060" cy="270" r="15" fill="var(--surface)" stroke="var(--ink)" stroke-width="3"/>
+      <text x="1060" y="76" text-anchor="middle" fill="var(--ink-muted)" font-size="22" font-weight="700">M3 &middot; NEXT</text>
+      <text x="1060" y="114" text-anchor="middle" fill="var(--ink)" font-size="30" font-weight="700">Shadow Canary Replay</text>
+      <text x="1060" y="146" text-anchor="middle" fill="var(--ink-muted)" font-size="22">10% live webhook traffic</text>
+
+      <!-- M4 (Bottom Callout - Target) -->
+      <line x1="1456" y1="290" x2="1456" y2="378" stroke="var(--ink-muted)" stroke-width="2.5"/>
+      <circle cx="1456" cy="270" r="15" fill="var(--surface)" stroke="var(--ink)" stroke-width="3"/>
+      <text x="1456" y="416" text-anchor="middle" fill="var(--ink-muted)" font-size="22" font-weight="700">M4 &middot; TARGET</text>
+      <text x="1456" y="456" text-anchor="middle" fill="var(--ink)" font-size="30" font-weight="700">Production GA Cutover</text>
+      <text x="1456" y="492" text-anchor="middle" fill="var(--ink-muted)" font-size="22">Zero-downtime rollback ready</text>
+    </svg>
+  </div>
+</div>

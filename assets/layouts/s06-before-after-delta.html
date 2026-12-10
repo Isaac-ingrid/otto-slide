@@ -1,0 +1,82 @@
+<!-- slide: {"slide_number": 6} -->
+<style>
+.delta-slide {
+  padding: 132px 112px 80px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.delta-slide h2 {
+  font-family: var(--font-display);
+  font-size: 54px;
+  font-weight: 800;
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+.delta-lead {
+  font-size: 26px;
+  color: var(--ink-muted);
+  margin: 0 0 40px;
+}
+.delta-cols {
+  display: grid;
+  grid-template-columns: 0.84fr 1.16fr;
+  gap: 56px;
+  flex: 1;
+  align-items: stretch;
+}
+.col-before {
+  border-top: 3px solid var(--status-danger);
+  padding-top: 26px;
+}
+.col-after {
+  background: var(--surface);
+  border-top: 4px solid var(--status-ok);
+  padding: 26px 36px 28px;
+  border-radius: 0 0 14px 14px;
+}
+.delta-tag-bad {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--status-danger);
+  margin: 0 0 22px;
+}
+.delta-tag-good {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--status-ok);
+  margin: 0 0 22px;
+}
+.delta-item {
+  font-size: 26px;
+  line-height: 1.44;
+  margin: 0 0 22px;
+  color: var(--ink);
+}
+.delta-ok {
+  color: var(--status-ok);
+  font-weight: 800;
+}
+</style>
+<div class="delta-slide">
+  <h2>Asymmetric Before &amp; After Architecture Delta</h2>
+  <p class="delta-lead">Contrast legacy failure bottlenecks against verified gate invariants without three-column gray card walls.</p>
+  <div class="delta-cols">
+    <div class="col-before" data-col="left">
+      <p class="delta-tag-bad">BEFORE &middot; AD-HOC PIPELINE</p>
+      <p class="delta-item"><strong>Linear sRGB Mixing:</strong> Washes brand accents into pale pink or muddy ochre.</p>
+      <p class="delta-item"><strong>Unchecked Fallback:</strong> Drops browser line-break geometry silently on headless hosts.</p>
+      <p class="delta-item"><strong>Polluted Retries:</strong> Replays stale webhook payloads across <span class="nowrap-metric">184 ms</span> tail spikes.</p>
+    </div>
+    <div class="col-after" data-col="right">
+      <p class="delta-tag-good">AFTER &middot; DETERMINISTIC GATE</p>
+      <p class="delta-item"><span class="delta-ok">OKLCH Gamut Lock:</span> Solves perceptual lightness while keeping hue drift under <span class="nowrap-metric">3.0 deg</span>.</p>
+      <p class="delta-item"><span class="delta-ok">3-Tier DOM + CDP:</span> Connects directly to local Chrome over stdlib loopback WebSocket.</p>
+      <p class="delta-item"><span class="delta-ok">Optimistic SHA-256:</span> Cuts P99 gateway latency to <span class="nowrap-metric">118 ms</span> with zero state drift.</p>
+    </div>
+  </div>
+</div>

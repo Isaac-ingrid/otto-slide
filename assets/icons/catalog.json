@@ -1,0 +1,850 @@
+{
+  "version": "0.2.0",
+  "license": "MIT (adapted from otto-diagram-studio & Tabler Icons)",
+  "count": 64,
+  "categories": [
+    "ai_agents",
+    "compute_cloud",
+    "data_storage",
+    "security_gates",
+    "business_status"
+  ],
+  "icons": {
+    "agent": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "robot",
+        "bot"
+      ],
+      "paths": [
+        "M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -4",
+        "M12 2v2",
+        "M9 12v9",
+        "M15 12v9",
+        "M5 16l4 -2",
+        "M15 14l4 2",
+        "M9 18h6",
+        "M10 8v.01",
+        "M14 8v.01"
+      ]
+    },
+    "brain": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "llm",
+        "intelligence"
+      ],
+      "paths": [
+        "M15.5 13a3.5 3.5 0 0 0 -3.5 3.5v1a3.5 3.5 0 0 0 7 0v-1.8",
+        "M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1 -7 0v-1.8",
+        "M17.5 16a3.5 3.5 0 0 0 0 -7h-.5",
+        "M19 9.3v-2.8a3.5 3.5 0 0 0 -7 0",
+        "M6.5 16a3.5 3.5 0 0 1 0 -7h.5",
+        "M5 9.3v-2.8a3.5 3.5 0 0 1 7 0v10"
+      ]
+    },
+    "sparkles": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "ai",
+        "magic"
+      ],
+      "paths": [
+        "M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2",
+        "M16 6a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2",
+        "M9 18a6 6 0 0 1 -6 -6a6 6 0 0 1 6 -6a6 6 0 0 1 6 6a6 6 0 0 1 -6 6"
+      ]
+    },
+    "cpu": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "chip",
+        "gpu"
+      ],
+      "paths": [
+        "M5 5m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z",
+        "M9 9h6v6h-6z",
+        "M3 10h2M3 14h2M10 3v2M14 3v2M21 10h-2M21 14h-2M14 21v-2M10 21v-2"
+      ]
+    },
+    "workflow": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "dag",
+        "orchestration"
+      ],
+      "paths": [
+        "M3 5m0 2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2z",
+        "M13 13m0 2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2z",
+        "M7 11v4a2 2 0 0 0 2 2h4"
+      ]
+    },
+    "message-bot": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "chat"
+      ],
+      "paths": [
+        "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-7l-4 4v-4h-1a2 2 0 0 1 -2 -2z",
+        "M9.5 9h.01M14.5 9h.01",
+        "M9.5 12.5a3.5 3.5 0 0 0 5 0"
+      ]
+    },
+    "prompt": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "api",
+        "braces",
+        "code"
+      ],
+      "paths": [
+        "M7 4a2 2 0 0 0 -2 2v3a2 3 0 0 1 -2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2",
+        "M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0 -2 3v3a2 2 0 0 1 -2 2"
+      ]
+    },
+    "memory": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "context"
+      ],
+      "paths": [
+        "M4 8h16v8h-16z",
+        "M8 8v8M12 8v8M16 8v8",
+        "M6 16v3M10 16v3M14 16v3M18 16v3M6 5v3M10 5v3M14 5v3M18 5v3"
+      ]
+    },
+    "tool": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "wrench",
+        "mcp"
+      ],
+      "paths": [
+        "M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"
+      ]
+    },
+    "layers": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "stack"
+      ],
+      "paths": [
+        "M12 4l-8 4l8 4l8 -4l-8 -4",
+        "M4 12l8 4l8 -4",
+        "M4 16l8 4l8 -4"
+      ]
+    },
+    "orbit": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "loop"
+      ],
+      "paths": [
+        "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        "M12 3a9 9 0 1 0 9 9",
+        "M19 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+      ]
+    },
+    "sliders": {
+      "category": "ai_agents",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "config",
+        "tuning"
+      ],
+      "paths": [
+        "M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M4 6h8M16 6h4",
+        "M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M4 12h2M10 12h10",
+        "M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M4 18h11M19 18h1"
+      ]
+    },
+    "server": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3",
+        "M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2",
+        "M7 8l0 .01",
+        "M7 16l0 .01"
+      ]
+    },
+    "container": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5",
+        "M12 12l8 -4.5",
+        "M12 12l0 9",
+        "M12 12l-8 -4.5",
+        "M16 5.25l-8 4.5"
+      ]
+    },
+    "vm": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718",
+        "M12 22v-10",
+        "M12 12l8.73 -5.04",
+        "M3.27 6.96l8.73 5.04"
+      ]
+    },
+    "cloud": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"
+      ]
+    },
+    "internet": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "globe"
+      ],
+      "paths": [
+        "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
+        "M3.6 9h16.8",
+        "M3.6 15h16.8",
+        "M11.5 3a17 17 0 0 0 0 18",
+        "M12.5 3a17 17 0 0 1 0 18"
+      ]
+    },
+    "cdn": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M19.5 7a9 9 0 0 0 -7.5 -4a8.991 8.991 0 0 0 -7.484 4",
+        "M11.5 3a16.989 16.989 0 0 0 -1.826 4",
+        "M12.5 3a16.989 16.989 0 0 1 1.828 4",
+        "M19.5 17a9 9 0 0 1 -7.5 4a8.991 8.991 0 0 1 -7.484 -4",
+        "M11.5 21a16.989 16.989 0 0 1 -1.826 -4",
+        "M12.5 21a16.989 16.989 0 0 0 1.828 -4",
+        "M2 10l1 4l1.5 -4l1.5 4l1 -4",
+        "M17 10l1 4l1.5 -4l1.5 4l1 -4",
+        "M9.5 10l1 4l1.5 -4l1.5 4l1 -4"
+      ]
+    },
+    "load-balancer": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "router"
+      ],
+      "paths": [
+        "M21 17h-8l-3.5 -5h-6.5",
+        "M21 7h-8l-3.495 5",
+        "M18 10l3 -3l-3 -3",
+        "M18 20l3 -3l-3 -3"
+      ]
+    },
+    "gateway": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M13 12v.01",
+        "M3 21h18",
+        "M5 21v-16a2 2 0 0 1 2 -2h6m4 10.5v7.5",
+        "M21 7h-7m3 -3l-3 3l3 3"
+      ]
+    },
+    "dns": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M6.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        "M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3"
+      ]
+    },
+    "laptop": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M3 19l18 0",
+        "M5 7a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -8"
+      ]
+    },
+    "desktop": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10",
+        "M7 20h10",
+        "M9 16v4",
+        "M15 16v4"
+      ]
+    },
+    "phone": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "mobile"
+      ],
+      "paths": [
+        "M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14",
+        "M11 4h2",
+        "M12 17v.01"
+      ]
+    },
+    "pod": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033"
+      ]
+    },
+    "node": {
+      "category": "compute_cloud",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M8 18a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+        "M20 6a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+        "M8 6a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+        "M20 18a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+        "M14 12a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+        "M7.5 7.5l3 3",
+        "M7.5 16.5l3 -3",
+        "M13.5 13.5l3 3",
+        "M16.5 7.5l-3 3"
+      ]
+    },
+    "database": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "db"
+      ],
+      "paths": [
+        "M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0",
+        "M4 6v6a8 3 0 0 0 16 0v-6",
+        "M4 12v6a8 3 0 0 0 16 0v-6"
+      ]
+    },
+    "queue": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M12 4l-8 4l8 4l8 -4l-8 -4",
+        "M4 12l8 4l8 -4",
+        "M4 16l8 4l8 -4"
+      ]
+    },
+    "cache": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "flash"
+      ],
+      "paths": [
+        "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"
+      ]
+    },
+    "bucket": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M4 7a8 4 0 1 0 16 0a8 4 0 1 0 -16 0",
+        "M4 7c0 .664 .088 1.324 .263 1.965l2.737 10.035c.5 1.5 2.239 2 5 2s4.5 -.5 5 -2c.333 -1 1.246 -4.345 2.737 -10.035a7.45 7.45 0 0 0 .263 -1.965"
+      ]
+    },
+    "backup": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2",
+        "M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M14 4l0 4l-6 0l0 -4"
+      ]
+    },
+    "file": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M14 3v4a1 1 0 0 0 1 1h4",
+        "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"
+      ]
+    },
+    "log": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "docs"
+      ],
+      "paths": [
+        "M14 3v4a1 1 0 0 0 1 1h4",
+        "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2",
+        "M9 9l1 0",
+        "M9 13l6 0",
+        "M9 17l6 0"
+      ]
+    },
+    "search": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0",
+        "M21 21l-6 -6"
+      ]
+    },
+    "volume": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M7 21h10a2 2 0 0 0 2 -2v-14a2 2 0 0 0 -2 -2h-6.172a2 2 0 0 0 -1.414 .586l-3.828 3.828a2 2 0 0 0 -.586 1.414v10.172a2 2 0 0 0 2 2",
+        "M13 6v2",
+        "M16 6v2",
+        "M10 7v1"
+      ]
+    },
+    "table": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "ledger",
+        "grid"
+      ],
+      "paths": [
+        "M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z",
+        "M3 10h18M10 3v18"
+      ]
+    },
+    "archive": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "artifact"
+      ],
+      "paths": [
+        "M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z",
+        "M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10",
+        "M10 12h4"
+      ]
+    },
+    "schema": {
+      "category": "data_storage",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "er",
+        "tree"
+      ],
+      "paths": [
+        "M5 5h5v4h-5zM14 5h5v4h-5zM9 15h6v4h-6z",
+        "M7.5 9v3.5h9v-3.5M12 12.5v2.5"
+      ]
+    },
+    "shield-check": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "guard",
+        "shield"
+      ],
+      "paths": [
+        "M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06",
+        "M15 19l2 2l4 -4"
+      ]
+    },
+    "lock": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6",
+        "M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0",
+        "M8 11v-4a4 4 0 1 1 8 0v4"
+      ]
+    },
+    "key": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0",
+        "M15 9h.01"
+      ]
+    },
+    "firewall": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12",
+        "M4 8h16",
+        "M20 12h-16",
+        "M4 16h16",
+        "M9 4v4",
+        "M14 8v4",
+        "M8 12v4",
+        "M16 12v4",
+        "M11 16v4"
+      ]
+    },
+    "vpn": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3",
+        "M11 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        "M12 12l0 2.5"
+      ]
+    },
+    "alert": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "warning"
+      ],
+      "paths": [
+        "M12 9v4",
+        "M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0",
+        "M12 16h.01"
+      ]
+    },
+    "git-branch": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "git"
+      ],
+      "paths": [
+        "M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M7 8l0 8",
+        "M9 18h6a2 2 0 0 0 2 -2v-5",
+        "M14 14l3 -3l3 3"
+      ]
+    },
+    "terminal": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "cli"
+      ],
+      "paths": [
+        "M5 7l5 5l-5 5",
+        "M12 19l7 0"
+      ]
+    },
+    "pipeline": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M15 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M7 8l0 8",
+        "M7 8a4 4 0 0 0 4 4h4"
+      ]
+    },
+    "bug": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M9 9v-1a3 3 0 0 1 6 0v1",
+        "M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3",
+        "M3 13l4 0",
+        "M17 13l4 0",
+        "M12 20l0 -6",
+        "M4 19l3.35 -2",
+        "M20 19l-3.35 -2",
+        "M4 7l3.75 2.4",
+        "M20 7l-3.75 2.4"
+      ]
+    },
+    "test": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M20 8.04l-12.122 12.124a2.857 2.857 0 1 1 -4.041 -4.04l12.122 -12.124",
+        "M7 13h8",
+        "M19 15l1.5 1.6a2 2 0 1 1 -3 0l1.5 -1.6",
+        "M15 3l6 6"
+      ]
+    },
+    "ingress": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [],
+      "paths": [
+        "M8 12h13",
+        "M18 9l3 3l-3 3",
+        "M5.5 9.5l-2.5 2.5l2.5 2.5l2.5 -2.5l-2.5 -2.5"
+      ]
+    },
+    "fingerprint": {
+      "category": "security_gates",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "auth",
+        "identity"
+      ],
+      "paths": [
+        "M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3",
+        "M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6",
+        "M12 11v2a14 14 0 0 0 2.5 8",
+        "M8 15a18 18 0 0 0 1.8 6",
+        "M4.9 19a22 22 0 0 1 -.9 -7v-1a8 8 0 0 1 12 -6.95"
+      ]
+    },
+    "trending-up": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "monitoring",
+        "growth"
+      ],
+      "paths": [
+        "M4 19l16 0",
+        "M4 15l4 -6l4 2l4 -5l4 4"
+      ]
+    },
+    "trending-down": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "latency-drop"
+      ],
+      "paths": [
+        "M3 7l6 6l4 -4l8 8",
+        "M21 10v7h-7"
+      ]
+    },
+    "chart-bar": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "metrics",
+        "bar-chart"
+      ],
+      "paths": [
+        "M3 12m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z",
+        "M9 8m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z",
+        "M15 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z",
+        "M4 20h14"
+      ]
+    },
+    "target": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "goal",
+        "focus"
+      ],
+      "paths": [
+        "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        "M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0",
+        "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"
+      ]
+    },
+    "rocket": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "deployment",
+        "launch",
+        "ship"
+      ],
+      "paths": [
+        "M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3",
+        "M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3",
+        "M14 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"
+      ]
+    },
+    "clock": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "time",
+        "latency"
+      ],
+      "paths": [
+        "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
+        "M12 7v5l3 3"
+      ]
+    },
+    "calendar": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "schedule",
+        "roadmap"
+      ],
+      "paths": [
+        "M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z",
+        "M16 3v4M8 3v4M4 11h16"
+      ]
+    },
+    "users": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "team"
+      ],
+      "paths": [
+        "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+        "M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2",
+        "M16 3.13a4 4 0 0 1 0 7.75",
+        "M21 21v-2a4 4 0 0 0 -3 -3.85"
+      ]
+    },
+    "user": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "person"
+      ],
+      "paths": [
+        "M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0",
+        "M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"
+      ]
+    },
+    "check-circle": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "ok",
+        "pass",
+        "done"
+      ],
+      "paths": [
+        "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
+        "M9 12l2 2l4 -4"
+      ]
+    },
+    "x-circle": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "fail",
+        "error"
+      ],
+      "paths": [
+        "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
+        "M10 10l4 4m0 -4l-4 4"
+      ]
+    },
+    "info-circle": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "info"
+      ],
+      "paths": [
+        "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0",
+        "M12 9h.01M11 12h1v4h1"
+      ]
+    },
+    "sync": {
+      "category": "business_status",
+      "viewBox": "0 0 24 24",
+      "stroke_width": 1.75,
+      "aliases": [
+        "refresh",
+        "retry"
+      ],
+      "paths": [
+        "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4",
+        "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"
+      ]
+    }
+  }
+}

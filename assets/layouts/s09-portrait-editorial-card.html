@@ -1,0 +1,83 @@
+<!-- slide: {"slide_number": 9} -->
+<style>
+.card-slide {
+  padding: var(--pad-y, 88px) var(--pad-x, 112px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.card-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 14px;
+}
+.card-title {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.12;
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+.card-sub {
+  font-size: 26px;
+  line-height: 1.42;
+  color: var(--ink-muted);
+  margin: 0;
+}
+.card-chart {
+  margin: 22px 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.card-chart svg {
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  display: block;
+}
+.card-takeaway {
+  background: var(--accent-tint);
+  border-left: 5px solid var(--accent);
+  padding: 22px 28px;
+  border-radius: 0 10px 10px 0;
+}
+.card-takeaway p {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--ink);
+}
+</style>
+<div class="card-slide">
+  <div>
+    <p class="card-eyebrow">EDITORIAL SUMMARY CARD &middot; 3:4 &amp; 16:9</p>
+    <h2 class="card-title">Perceptual OKLCH Keeps Brand Hues True</h2>
+    <p class="card-sub">Lightness adapts to dark or paper backdrops while preserving original brand chroma and hue angle.</p>
+  </div>
+  <div class="card-chart">
+    <svg viewBox="0 0 920 340" role="img" aria-labelledby="s09-card-t s09-card-d">
+      <title id="s09-card-t">Hue drift comparison between sRGB mix and OKLCH lock</title>
+      <desc id="s09-card-d">Horizontal bar comparison showing Legacy sRGB Mix at 18.4 degrees hue drift versus Otto OKLCH Lock at 1.2 degrees hue drift.</desc>
+      <text x="24" y="42" fill="var(--ink-muted)" font-size="22" font-weight="700">Hue Drift Under Contrast Calibration (lower is better)</text>
+      <!-- Row 1: Legacy sRGB -->
+      <text x="24" y="132" fill="var(--ink)" font-size="26" font-weight="700">Legacy sRGB Mix</text>
+      <rect x="290" y="100" width="460" height="46" rx="8" fill="var(--border)"/>
+      <text x="770" y="132" fill="var(--ink-muted)" font-size="26" font-weight="700">18.4 deg</text>
+      <!-- Row 2: OKLCH Lock -->
+      <text x="24" y="236" fill="var(--accent)" font-size="27" font-weight="800">Otto OKLCH Lock</text>
+      <rect x="290" y="204" width="48" height="46" rx="8" fill="var(--accent)"/>
+      <text x="358" y="236" fill="var(--accent)" font-size="28" font-weight="800">1.2 deg</text>
+    </svg>
+  </div>
+  <div class="card-takeaway">
+    <p>Takeaway: Calibrate lightness along OKLCH L so every slide meets <span class="nowrap-metric">WCAG 4.5:1</span> without pastel washout.</p>
+  </div>
+</div>

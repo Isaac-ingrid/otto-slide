@@ -24,6 +24,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _color_oklch as okc
 import _runtime_utils as ru
 import _story_preview as sp
 import deck_shell as ds
@@ -61,34 +62,8 @@ DEFAULT_DIRECTIONS: list[dict[str, Any]] = [
 
 
 def _calibrate_brand_accent(brand_hex: str, bg_hex: str, fallback_accent: str) -> tuple[str, float, bool]:
-    """Use brand_hex if it achieves >= 4.5:1 against bg_hex; otherwise adjust lightness toward contrast."""
-    r, g, b = vc.hex_to_rgb(brand_hex)
-    clean_brand = f"#{r:02x}{g:02x}{b:02x}"
-    ratio = vc.contrast_ratio(clean_brand, bg_hex)
-    if ratio >= 4.5:
-        return clean_brand, round(ratio, 2), False
-
-    bg_lum = vc.relative_luminance(bg_hex)
-    target_lighter = bg_lum < 0.5
-    best_hex = fallback_accent
-    best_ratio = vc.contrast_ratio(fallback_accent, bg_hex)
-    for step in range(1, 25):
-        t = step / 24.0
-        if target_lighter:
-            nr = round(r + (255 - r) * t)
-            ng = round(g + (255 - g) * t)
-            nb = round(b + (255 - b) * t)
-        else:
-            nr = round(r * (1.0 - t))
-            ng = round(g * (1.0 - t))
-            nb = round(b * (1.0 - t))
-        cand = f"#{nr:02x}{ng:02x}{nb:02x}"
-        c_ratio = vc.contrast_ratio(cand, bg_hex)
-        if c_ratio >= 4.5:
-            return cand, round(c_ratio, 2), True
-        if c_ratio > best_ratio:
-            best_hex, best_ratio = cand, c_ratio
-    return best_hex, round(best_ratio, 2), True
+    """Use brand_hex if >= 4.5:1 against bg_hex; otherwise solve perceptual lightness along OKLCH L."""
+    return okc.calibrate_brand_accent_oklch(brand_hex, bg_hex, fallback_accent, min_ratio=4.5)
 
 
 def _render_card_canvas_inner(
@@ -253,44 +228,21 @@ def generate_style_preview(
             resolved["brand_accent_contrast"] = cal_ratio
 
         theme_export = {
-            "title": title,
-            "ratio": ratio_str,
-            "skin": resolved["skin"],
-            "palette": resolved["palette"],
-            "font_style": d["font_style"],
-            "polarity": resolved["polarity"],
-            "motion": "none",
-            "bg": resolved["bg"],
-            "ink": resolved["ink"],
-            "ink_muted": resolved["ink_muted"],
-            "accent": resolved["accent"],
-            "surface": resolved["surface"],
-            "border": resolved["border"],
+            "title": title, "ratio": ratio_str, "skin": resolved["skin"], "palette": resolved["palette"],
+            "font_style": d["font_style"], "polarity": resolved["polarity"], "motion": "none",
+            "bg": resolved["bg"], "ink": resolved["ink"], "ink_muted": resolved["ink_muted"],
+            "accent": resolved["accent"], "surface": resolved["surface"], "border": resolved["border"],
             "tokens": resolved["tokens"],
         }
-
-        options_summary.append(
-            {
-                "id": d["id"],
-                "badge": d["badge"] if story is None else sp.DIRECTION_NAMES[idx - 1],
-                "skin": resolved["skin"],
-                "palette": resolved["palette"],
-                "font_style": d["font_style"],
-                "brand_color_adjusted": brand_adjusted,
-                "theme": theme_export,
-            }
-        )
+        options_summary.append({
+            "id": d["id"], "badge": d["badge"] if story is None else sp.DIRECTION_NAMES[idx - 1],
+            "skin": resolved["skin"], "palette": resolved["palette"], "font_style": d["font_style"],
+            "brand_color_adjusted": brand_adjusted, "theme": theme_export,
+        })
         if story is not None:
             continue
         inner_slide = _render_card_canvas_inner(
-            d,
-            resolved,
-            title=title,
-            subtitle=subtitle,
-            kicker=kicker,
-            metric=metric,
-            metric_label=metric_label,
-            idx=idx,
+            d, resolved, title=title, subtitle=subtitle, kicker=kicker, metric=metric, metric_label=metric_label, idx=idx
         )
         swatches_html = "".join(
             f'<span class="sw" style="background:{resolved["tokens"][f"--cat-{s}"]}" title="cat-{s}"></span>'
@@ -498,13 +450,8 @@ def generate_style_preview(
 
     json_path = out_abs.with_suffix(".json")
     manifest = {
-        "ok": True,
-        "out_html": str(out_abs),
-        "out_json": str(json_path),
-        "ratio": ratio_str,
-        "canvas": {"width": canvas_w, "height": canvas_h},
-        "brand_color": brand_color,
-        "options": options_summary,
+        "ok": True, "out_html": str(out_abs), "out_json": str(json_path), "ratio": ratio_str,
+        "canvas": {"width": canvas_w, "height": canvas_h}, "brand_color": brand_color, "options": options_summary,
     }
     json_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
@@ -525,29 +472,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="Output HTML file path (e.g. preview/style-options.html)")
     parser.add_argument("--json", action="store_true", help="Emit JSON manifest to stdout")
     args = parser.parse_args(argv)
-
     preset_list = [p.strip() for p in args.presets.split(",") if p.strip()] if args.presets else None
     try:
         res = generate_style_preview(
-            args.out,
-            title=args.title,
-            subtitle=args.subtitle,
-            kicker=args.kicker,
-            metric=args.metric,
-            metric_label=args.metric_label,
-            brand_color=args.brand_color,
-            presets=preset_list,
-            ratio=args.ratio,
-            story_path=args.story,
+            args.out, title=args.title, subtitle=args.subtitle, kicker=args.kicker, metric=args.metric,
+            metric_label=args.metric_label, brand_color=args.brand_color, presets=preset_list, ratio=args.ratio, story_path=args.story,
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-
-    if args.json:
-        print(json.dumps(res, ensure_ascii=False, indent=2))
-    else:
-        print(f"preview_styles: wrote {res['out_html']} and {res['out_json']} ({len(res['options'])} options)")
+    print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else f"preview_styles: wrote {res['out_html']} and {res['out_json']} ({len(res['options'])} options)")
     return 0
 
 

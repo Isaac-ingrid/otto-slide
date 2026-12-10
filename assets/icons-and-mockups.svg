@@ -1,71 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="otto-assets-title otto-assets-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1696 760" role="img" aria-labelledby="otto-assets-title otto-assets-desc">
   <title id="otto-assets-title">Otto Slide Vector Icons and Presentation Mockups</title>
-  <desc id="otto-assets-desc">Reusable inline monochrome technical icons and four theme-reactive presentation mockup frames (Browser, Terminal Code, Mobile Phone, Desktop Window) adapted from otto-diagram-studio without interactive form slop.</desc>
+  <desc id="otto-assets-desc">Projector-grade 20-24px theme-reactive mockup frames (Browser, Terminal CLI, Mobile Card, Split Workbench) and monochrome 24x24 symbols without form slop or micro-text.</desc>
   <defs>
-    <!-- Monochrome 24x24 Technical Symbols (stroke="currentColor") -->
     <symbol id="icon-server" viewBox="0 0 24 24">
-      <path d="M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M3 15a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="7" cy="8" r="1" fill="currentColor"/>
-      <circle cx="7" cy="16" r="1" fill="currentColor"/>
+      <path d="M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7 8l0 .01M7 16l0 .01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
     </symbol>
     <symbol id="icon-database" viewBox="0 0 24 24">
-      <ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.75"/>
-      <path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6" fill="none" stroke="currentColor" stroke-width="1.75"/>
-      <path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path d="M4 6v6a8 3 0 0 0 16 0v-6M4 12v6a8 3 0 0 0 16 0v-6" fill="none" stroke="currentColor" stroke-width="1.75"/>
     </symbol>
     <symbol id="icon-gateway" viewBox="0 0 24 24">
-      <path d="M21 17h-8l-3.5-5H3M21 7h-8l-3.5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M18 10l3-3-3-3M18 20l3-3-3-3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M21 17h-8l-3.5 -5h-6.5M21 7h-8l-3.495 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M18 10l3 -3l-3 -3M18 20l3 -3l-3 -3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="icon-agent" viewBox="0 0 24 24">
-      <rect x="6" y="4" width="12" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/>
-      <path d="M12 2v2M9 12v8M15 12v8M5 16l4-2M15 14l4 2M9 17h6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-      <circle cx="10" cy="8" r="1" fill="currentColor"/>
-      <circle cx="14" cy="8" r="1" fill="currentColor"/>
+      <path d="M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -4" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path d="M12 2v2M9 12v9M15 12v9M5 16l4 -2M15 14l4 2M9 18h6M10 8v.01M14 8v.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
     </symbol>
     <symbol id="icon-shield-check" viewBox="0 0 24 24">
-      <path d="M12 3a12 12 0 0 0 8.5 3A12 12 0 0 1 12 21 12 12 0 0 1 3.5 6 12 12 0 0 0 12 3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
-      <path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M15 19l2 2l4 -4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-workflow" viewBox="0 0 24 24">
+      <path d="M3 5m0 2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2zM13 13m0 2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2zM7 11v4a2 2 0 0 0 2 2h4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24">
+      <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2M16 6a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2M9 18a6 6 0 0 1 -6 -6a6 6 0 0 1 6 -6a6 6 0 0 1 6 6a6 6 0 0 1 -6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-rocket" viewBox="0 0 24 24">
+      <path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3M14 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
   </defs>
 
-  <!-- 1. Browser Mockup Frame (copyable group for product UI slides) -->
-  <g id="frame-mockup-browser" transform="translate(24, 24)">
-    <rect x="0" y="0" width="260" height="168" rx="12" fill="var(--surface, #ffffff)" stroke="var(--border, rgba(30,41,59,0.2))" stroke-width="1.5"/>
-    <line x1="0" y1="32" x2="260" y2="32" stroke="var(--border, rgba(30,41,59,0.2))" stroke-width="1.5"/>
-    <circle cx="18" cy="16" r="4" fill="var(--cat-3, #be2c2c)"/>
-    <circle cx="32" cy="16" r="4" fill="var(--cat-2, #8e5500)"/>
-    <circle cx="46" cy="16" r="4" fill="var(--cat-5, #1f7634)"/>
-    <rect x="66" y="8" width="176" height="16" rx="8" fill="var(--bg, #f4f6f9)"/>
-    <text x="154" y="20" text-anchor="middle" fill="var(--ink-muted, #475569)" font-size="10" font-family="monospace">app.otto.local/projects</text>
+  <!-- 1. Projector-Grade Browser Mockup Frame (520x320, >= 20px typography) -->
+  <g id="frame-mockup-browser" transform="translate(32, 32)">
+    <rect x="0" y="0" width="520" height="320" rx="16" fill="var(--surface, #ffffff)" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <line x1="0" y1="60" x2="520" y2="60" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <circle cx="28" cy="30" r="6" fill="var(--status-danger, #b4232a)"/>
+    <circle cx="50" cy="30" r="6" fill="var(--status-warn, #8c5200)"/>
+    <circle cx="72" cy="30" r="6" fill="var(--status-ok, #0b7256)"/>
+    <rect x="104" y="12" width="388" height="36" rx="10" fill="var(--bg, #f4f6f9)"/>
+    <text x="298" y="37" text-anchor="middle" fill="var(--ink-muted, #475569)" font-size="20" font-family="monospace">app.otto.local/projects</text>
+    <text x="36" y="126" fill="var(--ink, #1e293b)" font-size="26" font-weight="800">Project Control Plane</text>
+    <text x="36" y="172" fill="var(--ink-muted, #475569)" font-size="21">14 DAG edges verified &middot; 0 drift</text>
   </g>
 
-  <!-- 2. Terminal / Code Mockup Frame -->
-  <g id="frame-mockup-code" transform="translate(316, 24)">
-    <rect x="0" y="0" width="260" height="168" rx="12" fill="var(--ink, #1e293b)"/>
-    <circle cx="18" cy="18" r="4" fill="#ff5f56"/>
-    <circle cx="32" cy="18" r="4" fill="#ffbd2e"/>
-    <circle cx="46" cy="18" r="4" fill="#27c93f"/>
-    <text x="20" y="58" fill="#94a3b8" font-size="13" font-family="monospace">$ otto verify --strict</text>
-    <text x="20" y="86" fill="#38bdf8" font-size="13" font-weight="700" font-family="monospace">&gt; DAG edges: 14 satisfied</text>
-    <text x="20" y="114" fill="#4ade80" font-size="13" font-weight="700" font-family="monospace">OK 0 drift detected</text>
+  <!-- 2. Projector-Grade Terminal / CLI Mockup Frame (520x320, theme-reactive tokens) -->
+  <g id="frame-mockup-code" transform="translate(588, 32)">
+    <rect x="0" y="0" width="520" height="320" rx="16" fill="var(--surface-elevated, #ffffff)" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <line x1="0" y1="60" x2="520" y2="60" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <circle cx="28" cy="30" r="6" fill="var(--status-danger, #b4232a)"/>
+    <circle cx="50" cy="30" r="6" fill="var(--status-warn, #8c5200)"/>
+    <circle cx="72" cy="30" r="6" fill="var(--status-ok, #0b7256)"/>
+    <text x="104" y="37" fill="var(--ink-muted, #475569)" font-size="20" font-weight="700" font-family="monospace">otto-cli &mdash; zsh</text>
+    <text x="32" y="122" fill="var(--ink-muted, #475569)" font-size="22" font-family="monospace">$ otto verify --strict</text>
+    <text x="32" y="174" fill="var(--accent, #1d4ed8)" font-size="22" font-weight="700" font-family="monospace">&gt; DAG edges: 14 satisfied</text>
+    <text x="32" y="226" fill="var(--status-ok, #0b7256)" font-size="23" font-weight="800" font-family="monospace">[OK] 0 state drift</text>
   </g>
 
-  <!-- 3. Mobile Phone Mockup Frame -->
-  <g id="frame-mockup-phone" transform="translate(608, 24)">
-    <rect x="46" y="0" width="148" height="272" rx="26" fill="var(--ink, #1e293b)"/>
-    <rect x="54" y="8" width="132" height="256" rx="20" fill="var(--surface, #ffffff)"/>
-    <rect x="96" y="16" width="48" height="8" rx="4" fill="var(--ink, #1e293b)"/>
+  <!-- 3. Projector-Grade Mobile Card Mockup Frame (320x660) -->
+  <g id="frame-mockup-phone" transform="translate(1168, 32)">
+    <rect x="0" y="0" width="320" height="660" rx="38" fill="var(--ink, #1e293b)"/>
+    <rect x="14" y="14" width="292" height="632" rx="28" fill="var(--surface, #ffffff)"/>
+    <rect x="112" y="30" width="96" height="12" rx="6" fill="var(--ink, #1e293b)"/>
+    <text x="40" y="116" fill="var(--accent, #1d4ed8)" font-size="20" font-weight="700" font-family="monospace">MOBILE BRIEF</text>
+    <text x="40" y="164" fill="var(--ink, #1e293b)" font-size="26" font-weight="800">118 ms P99</text>
+    <text x="40" y="208" fill="var(--status-ok, #0b7256)" font-size="21" font-weight="700">-35.9% tail latency</text>
   </g>
 
-  <!-- 4. Desktop Split Workbench Window Frame -->
-  <g id="frame-mockup-window" transform="translate(880, 24)">
-    <rect x="0" y="0" width="288" height="168" rx="12" fill="var(--surface, #ffffff)" stroke="var(--border, rgba(30,41,59,0.2))" stroke-width="1.5"/>
-    <line x1="0" y1="30" x2="288" y2="30" stroke="var(--border, rgba(30,41,59,0.2))" stroke-width="1.5"/>
-    <line x1="78" y1="30" x2="78" y2="168" stroke="var(--border, rgba(30,41,59,0.2))" stroke-width="1.5"/>
-    <circle cx="18" cy="15" r="4" fill="var(--cat-3, #be2c2c)"/>
-    <circle cx="32" cy="15" r="4" fill="var(--cat-2, #8e5500)"/>
-    <circle cx="46" cy="15" r="4" fill="var(--cat-5, #1f7634)"/>
+  <!-- 4. Projector-Grade Split Workbench Window Frame (1076x316) -->
+  <g id="frame-mockup-window" transform="translate(32, 384)">
+    <rect x="0" y="0" width="1076" height="316" rx="16" fill="var(--surface, #ffffff)" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <line x1="0" y1="58" x2="1076" y2="58" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <line x1="276" y1="58" x2="276" y2="316" stroke="var(--border, rgba(30,41,59,0.22))" stroke-width="2"/>
+    <circle cx="28" cy="29" r="6" fill="var(--status-danger, #b4232a)"/>
+    <circle cx="50" cy="29" r="6" fill="var(--status-warn, #8c5200)"/>
+    <circle cx="72" cy="29" r="6" fill="var(--status-ok, #0b7256)"/>
+    <text x="104" y="36" fill="var(--ink-muted, #475569)" font-size="20" font-weight="700" font-family="monospace">Split Workbench</text>
+    <text x="36" y="118" fill="var(--accent, #1d4ed8)" font-size="22" font-weight="700">Threads (4)</text>
+    <text x="36" y="166" fill="var(--ink-muted, #475569)" font-size="21">Specs &amp; Gates</text>
+    <text x="316" y="122" fill="var(--ink, #1e293b)" font-size="26" font-weight="800">Active DAG Execution Graph</text>
+    <text x="316" y="172" fill="var(--ink-muted, #475569)" font-size="22">Static presentation frame without interactive form controls</text>
   </g>
 </svg>

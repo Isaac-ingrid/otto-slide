@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="{escaped_lang}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{escaped_title}</title>
+  <link rel="icon" href="data:," />
+  <style>
+{font_face_css}
+
+    :root {{
+      --font-display: {display_stack};
+      --font-serif: 'Fraunces', 'Noto Serif SC', 'BrandSerif', 'STSongti-SC-Bold', 'Songti SC', Georgia, serif;
+      --font-editorial: 'Instrument Serif', 'ZhuqueFangsong', 'Noto Serif SC', Georgia, serif;
+      --font-poster: 'Space Grotesk', 'Syne', 'AlimamaShuHei', 'AlibabaPuHuiTi3', sans-serif;
+      --font-num: {num_stack};
+      --font-sans: {body_stack};
+      --font-mono: {mono_stack};
+      --bg: {default_bg};
+      --ink: {default_ink};
+      --ink-muted: {default_ink_muted};
+      --accent: {default_accent};
+      --surface: {default_surface};
+      --border: {default_border};
+      --spring-snap: {SPRING_SNAP};
+      --spring-glide: {SPRING_GLIDE};
+      --spring-flow: {SPRING_FLOW};{extra_tokens_block}
+    }}
+
+    *, *::before, *::after {{
+      box-sizing: border-box;
+    }}
+
+    html, body {{
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: {default_bg_hex};
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      box-shadow: none;
+    }}
+
+    .deck-viewport {{
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }}
+
+    .deck-stage {{
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: {canvas_w}px;
+      height: {canvas_h}px;
+      transform: translate(-50%, -50%);
+      transform-origin: center center;
+      overflow: hidden;
+      box-shadow: none;
+    }}
+
+    .slide {{
+      position: absolute;
+      inset: 0;
+      width: {canvas_w}px;
+      height: {canvas_h}px;
+      display: none;
+      overflow: hidden;
+    }}
+
+    .slide h1, .slide h2, .slide h3 {{
+      text-wrap: balance;
+      hanging-punctuation: first allow-end;
+    }}
+
+    .slide p, .slide li, .slide td {{
+      text-wrap: pretty;
+      hanging-punctuation: first allow-end;
+    }}
+
+    .nowrap-metric, .tabular-nums {{
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }}
+
+    svg[data-icon] {{
+      display: inline-block;
+      vertical-align: -0.16em;
+      flex-shrink: 0;
+    }}
+    .icon-sm {{ width: 24px; height: 24px; }}
+    .icon-md {{ width: 32px; height: 32px; }}
+    .icon-lg {{ width: 48px; height: 48px; }}
+    .icon-xl {{ width: 64px; height: 64px; }}
+
+    .slide.is-active {{
+      display: block;
+      z-index: 2;
+    }}
+
+    .slide.is-leaving {{
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }}
+
+    .slide.is-entering {{
+      display: block;
+      z-index: 3;
+    }}
+
+    .deck-morph-underlay {{
+      position: absolute;
+      inset: 0;
+      width: {canvas_w}px;
+      height: {canvas_h}px;
+      z-index: 0;
+      pointer-events: none;
+    }}
+
+    .is-step-hidden {{
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }}
+
+    .is-focus-dimmed {{
+      opacity: 0.24 !important;
+      transition: opacity 260ms ease;
+    }}
+
+    .is-focused {{
+      opacity: 1 !important;
+      transition: opacity 260ms ease;
+    }}
+
+    body.capture-mode .is-step-hidden,
+    body.capture-mode .is-focus-dimmed {{
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }}
+
+    body.capture-mode .slide.is-leaving,
+    body.capture-mode .deck-morph-underlay {{
+      display: none !important;
+    }}
+
+    body.capture-mode *,
+    body.capture-mode *::before,
+    body.capture-mode *::after {{
+      animation: none !important;
+      transition: none !important;
+    }}
+
+    @media (prefers-reduced-motion: reduce) {{
+      *, *::before, *::after {{
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }}
+    }}
+
+    .slide-header {{
+      position: absolute;
+      top: {hdr_top}px;
+      left: {hdr_left}px;
+      right: {hdr_right}px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      color: {hdr_color};
+    }}
+
+    .brand-lockup {{
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }}
+
+    .brand-logo {{
+      display: block;
+      height: 42px;
+      width: auto;
+      object-fit: contain;
+    }}
+
+    .brand-logo-svg {{
+      display: inline-flex;
+      align-items: center;
+    }}
+
+    .brand-logo-svg svg {{
+      height: 100%;
+      width: auto;
+      display: block;
+    }}
+
+    .brand-name {{
+      font-family: var(--font-sans);
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1;
+    }}
+
+    .page-num {{
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      color: {hdr_page_color};
+    }}
+
+    .deck-controls {{
+      position: fixed;
+      right: 24px;
+      bottom: 20px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(20, 24, 28, 0.62);
+      color: #F4F7FB;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.72;
+      transition: opacity 240ms ease;
+      user-select: none;
+    }}
+
+    body[data-polarity="light"] .deck-controls {{
+      background: rgba(255, 255, 255, 0.80);
+      color: #1F2421;
+      border: 1px solid rgba(26, 31, 28, 0.12);
+    }}
+
+    .deck-controls.is-idle {{
+      opacity: 0.16;
+    }}
+
+    .deck-controls:hover {{
+      opacity: 1;
+    }}
+
+    .deck-controls button {{
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0;
+    }}
+
+    .deck-controls button:hover,
+    .deck-controls button[aria-pressed="true"] {{
+      background: rgba(127, 127, 127, 0.22);
+    }}
+
+    .deck-controls .ctrl-counter {{
+      min-width: 54px;
+      text-align: center;
+      letter-spacing: 0.06em;
+    }}
+
+    .deck-notes-hud {{
+      position: fixed;
+      left: 24px;
+      right: 220px;
+      bottom: 20px;
+      max-width: 560px;
+      max-height: 32vh;
+      overflow-y: auto;
+      z-index: 105;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(17, 20, 26, 0.88);
+      color: #EDF2F7;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      display: none;
+      white-space: pre-wrap;
+    }}
+
+    .deck-notes-hud.is-open {{
+      display: block;
+    }}
+
+    .deck-notes-hud .notes-label {{
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.65;
+      margin-bottom: 4px;
+    }}
+
+    .deck-overview {{
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(13, 16, 22, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 40px 48px;
+      overflow-y: auto;
+      display: none;
+    }}
+
+    .deck-overview.is-open {{
+      display: block;
+    }}
+
+    .deck-overview-bar {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1440px;
+      margin: 0 auto 24px;
+      color: #F4F7FB;
+      font-family: var(--font-sans);
+    }}
+
+    .deck-overview-bar h2 {{
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }}
+
+    .deck-overview-close {{
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #F4F7FB;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }}
+
+    .deck-overview-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }}
+
+    .deck-overview-card {{
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: #F4F7FB;
+      transition: transform 220ms var(--spring-snap), border-color 180ms ease;
+    }}
+
+    .deck-overview-card:hover {{
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.45);
+    }}
+
+    .deck-overview-card.is-current {{
+      border-color: #7AA2F7;
+      box-shadow: 0 0 0 2px rgba(122, 162, 247, 0.32);
+    }}
+
+    .deck-overview-thumb {{
+      position: relative;
+      width: 100%;
+      aspect-ratio: {canvas_w} / {canvas_h};
+      overflow: hidden;
+      border-radius: 6px;
+      background: #111;
+    }}
+
+    .deck-overview-thumb-inner {{
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: {canvas_w}px;
+      height: {canvas_h}px;
+      transform-origin: top left;
+      pointer-events: none;
+    }}
+
+    .deck-overview-meta {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: rgba(244, 247, 251, 0.82);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }}
+
+    .deck-overview-num {{
+      font-family: var(--font-mono);
+      font-weight: 700;
+      opacity: 0.7;
+    }}
+
+    body.capture-mode .deck-controls,
+    body.studio-embed .deck-controls,
+    body.capture-mode .deck-notes-hud,
+    body.studio-embed .deck-notes-hud,
+    body.capture-mode .deck-overview,
+    body.studio-embed .deck-overview {{
+      display: none !important;
+    }}
+
+    .deck-tapzones {{
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      pointer-events: none;
+    }}
+
+    .deck-tapzone {{
+      height: 100%;
+      pointer-events: auto;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }}
+
+    .deck-tapzone--prev,
+    .deck-tapzone--next {{
+      flex: 0 0 28%;
+    }}
+
+    .deck-tapzone--mid {{
+      flex: 1 1 auto;
+      pointer-events: none;
+    }}
+
+    @media (hover: hover) and (pointer: fine) {{
+      .deck-tapzones {{
+        display: none !important;
+      }}
+    }}
+
+    body.capture-mode .deck-tapzones,
+    body.studio-embed .deck-tapzones {{
+      display: none !important;
+    }}
+
+    @page {{
+      size: {canvas_w}px {canvas_h}px;
+      margin: 0;
+    }}
+
+    @media print {{
+      *, *::before, *::after {{
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        animation: none !important;
+        transition: none !important;
+      }}
+
+      html, body {{
+        width: {canvas_w}px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #FFFFFF !important;
+      }}
+
+      .deck-viewport {{
+        position: static !important;
+        width: {canvas_w}px !important;
+        height: auto !important;
+        overflow: visible !important;
+      }}
+
+      .deck-stage {{
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        width: {canvas_w}px !important;
+        height: auto !important;
+        transform: none !important;
+        overflow: visible !important;
+      }}
+
+      .slide {{
+        position: relative !important;
+        inset: auto !important;
+        display: block !important;
+        width: {canvas_w}px !important;
+        height: {canvas_h}px !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        overflow: hidden !important;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }}
+
+      .slide:last-child {{
+        break-after: auto;
+        page-break-after: auto;
+      }}
+
+      .is-step-hidden,
+      .is-focus-dimmed {{
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }}
+
+      .deck-controls,
+      .deck-tapzones,
+      .deck-notes-hud,
+      .deck-overview,
+      .deck-morph-underlay {{
+        display: none !important;
+      }}
+    }}
+{global_css_section}{slides_css_section}  </style>
+</head>
+<body data-polarity="{default_polarity}" data-bg="{escaped_bg}" data-font-style="{font_style}" data-motion="{motion_preset}" data-ratio="{ratio_str}" data-canvas="{canvas_w}x{canvas_h}">
+  <main class="deck-viewport">
+    <div class="deck-stage" id="deck-stage">
+{sections_html}
+    </div>
+  </main>
+
+  <div class="deck-tapzones" id="deck-tapzones" aria-hidden="true">
+    <div class="deck-tapzone deck-tapzone--prev" id="deck-tap-prev"></div>
+    <div class="deck-tapzone deck-tapzone--mid"></div>
+    <div class="deck-tapzone deck-tapzone--next" id="deck-tap-next"></div>
+  </div>
+
+  <aside class="deck-notes-hud" id="deck-notes-hud" aria-live="polite">
+    <span class="notes-label">Speaker Notes</span>
+    <div id="deck-notes-body"></div>
+  </aside>
+
+  <div class="deck-overview" id="deck-overview" role="dialog" aria-modal="true" aria-label="Slide overview">
+    <div class="deck-overview-bar">
+      <h2>{escaped_title} &middot; {total_slides} Slides</h2>
+      <button type="button" class="deck-overview-close" id="deck-overview-close">Close (Esc)</button>
+    </div>
+    <div class="deck-overview-grid" id="deck-overview-grid"></div>
+  </div>
+
+  <nav class="deck-controls" id="deck-controls" aria-label="Slide navigation">
+    <button type="button" id="deck-prev" aria-label="Previous slide">&#8592;</button>
+    <span class="ctrl-counter" id="deck-counter">01 / {total_slides:02d}</span>
+    <button type="button" id="deck-next" aria-label="Next slide">&#8594;</button>
+{notes_btn_html}    <button type="button" id="deck-grid-btn" title="Overview grid (O)" aria-label="Toggle slide overview">&#8862;</button>
+  </nav>
+
+  <script>
+    (function () {{
+      const stage = document.getElementById('deck-stage');
+      const controls = document.getElementById('deck-controls');
+      const counterEl = document.getElementById('deck-counter');
+      const prevBtn = document.getElementById('deck-prev');
+      const nextBtn = document.getElementById('deck-next');
+      const gridBtn = document.getElementById('deck-grid-btn');
+      const notesBtn = document.getElementById('deck-notes-btn');
+      const notesHud = document.getElementById('deck-notes-hud');
+      const notesBody = document.getElementById('deck-notes-body');
+      const overviewEl = document.getElementById('deck-overview');
+      const overviewGrid = document.getElementById('deck-overview-grid');
+      const overviewClose = document.getElementById('deck-overview-close');
+      const tapPrev = document.getElementById('deck-tap-prev');
+      const tapNext = document.getElementById('deck-tap-next');
+      const slides = Array.from(stage.querySelectorAll('.slide'));
+      const total = slides.length;
+      let currentIndex = 0;
+      let lastNotifiedSlideIndex = -1;
+      let idleTimer = null;
+      let overviewOpen = false;
+      let notesOpen = false;
+
+      const EASE_OUT_EXPO = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      const EASE_SPRING_GLIDE = getComputedStyle(document.documentElement).getPropertyValue('--spring-glide').trim() || EASE_OUT_EXPO;
+      const EASE_MORPH = EASE_SPRING_GLIDE;
+      const MOTION_PRESETS = {{
+        none: {{ fade: 0, push: 0, morph: 0, enter: 0, stagger: 0, slideScale: 1 }},
+        refined: {{ fade: 340, push: 440, morph: 780, enter: 420, stagger: 70, slideScale: 0.996 }},
+        cinematic: {{ fade: 460, push: 560, morph: 980, enter: 520, stagger: 90, slideScale: 0.988 }},
+      }};
+
+      let activeAnimations = [];
+      let cleanupCallbacks = [];
+      let settleTimer = null;
+      let clickGroups = [];
+      let clickStepIndex = 0;
+
+      function getMotionPreset() {{
+        const raw = (document.body.getAttribute('data-motion') || 'none').trim().toLowerCase();
+        return Object.prototype.hasOwnProperty.call(MOTION_PRESETS, raw) ? raw : 'none';
+      }}
+
+      function isMotionDisabled() {{
+        if (document.body.classList.contains('capture-mode')) return true;
+        if (getMotionPreset() === 'none') return true;
+        try {{
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {{
+            return true;
+          }}
+        }} catch (_e) {{}}
+        return false;
+      }}
+
+      function trackAnim(anim) {{
+        if (anim) activeAnimations.push(anim);
+        return anim;
+      }}
+
+      function addCleanup(fn) {{
+        if (typeof fn === 'function') cleanupCallbacks.push(fn);
+      }}
+
+      function settleAll() {{
+        if (settleTimer) {{
+          clearTimeout(settleTimer);
+          settleTimer = null;
+        }}
+        const anims = activeAnimations.splice(0);
+        for (let i = 0; i < anims.length; i++) {{
+          try {{ anims[i].cancel(); }} catch (_e) {{}}
+        }}
+        const fns = cleanupCallbacks.splice(0);
+        for (let i = fns.length - 1; i >= 0; i--) {{
+          try {{ fns[i](); }} catch (_e) {{}}
+        }}
+        slides.forEach((el) => {{
+          el.classList.remove('is-leaving', 'is-entering');
+        }});
+        stage.querySelectorAll('.deck-morph-underlay').forEach((n) => n.remove());
+      }}
+
+      function fitStage() {{
+        const s = Math.min(window.innerWidth / {canvas_w}, window.innerHeight / {canvas_h});
+        stage.style.transform = `translate(-50%, -50%) scale(${{s}})`;
+        if (overviewOpen) scaleOverviewThumbs();
+      }}
+
+      function formatCounter(idx) {{
+        return `${{String(idx + 1).padStart(2, '0')}} / ${{String(total).padStart(2, '0')}}`;
+      }}
+
+      function syncNotesHud() {{
+        if (!notesHud || !notesBody) return;
+        const active = slides[currentIndex];
+        const raw = active ? (active.getAttribute('data-notes') || '').trim() : '';
+        notesBody.textContent = raw || 'No speaker notes for this slide.';
+        notesHud.classList.toggle('is-open', Boolean(notesOpen));
+        if (notesBtn) notesBtn.setAttribute('aria-pressed', notesOpen ? 'true' : 'false');
+      }}
+
+      function toggleNotes(force) {{
+        notesOpen = typeof force === 'boolean' ? force : !notesOpen;
+        syncNotesHud();
+      }}
+
+      function stripCloneIds(root) {{
+        if (!root || !root.querySelectorAll) return;
+        if (root.removeAttribute) root.removeAttribute('id');
+        root.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+      }}
+
+      function scaleOverviewThumbs() {{
+        if (!overviewGrid) return;
+        overviewGrid.querySelectorAll('.deck-overview-thumb').forEach((box) => {{
+          const inner = box.querySelector('.deck-overview-thumb-inner');
+          if (!inner) return;
+          const w = box.clientWidth || 260;
+          inner.style.transform = `scale(${{(w / {canvas_w}).toFixed(4)}})`;
+        }});
+      }}
+
+      function buildOverviewGrid() {{
+        if (!overviewGrid) return;
+        overviewGrid.innerHTML = '';
+        slides.forEach((sl, idx) => {{
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'deck-overview-card' + (idx === currentIndex ? ' is-current' : '');
+          const thumb = document.createElement('div');
+          thumb.className = 'deck-overview-thumb';
+          const inner = document.createElement('div');
+          inner.className = 'deck-overview-thumb-inner';
+          const clone = sl.cloneNode(true);
+          stripCloneIds(clone);
+          clone.classList.add('is-active');
+          clone.classList.remove('is-leaving', 'is-entering');
+          clone.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused').forEach((n) => {{
+            n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused');
+          }});
+          inner.appendChild(clone);
+          thumb.appendChild(inner);
+
+          const meta = document.createElement('div');
+          meta.className = 'deck-overview-meta';
+          const num = document.createElement('span');
+          num.className = 'deck-overview-num';
+          num.textContent = String(idx + 1).padStart(2, '0');
+          const headingEl = sl.querySelector('h1, h2, h3');
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = headingEl ? headingEl.textContent.trim().slice(0, 42) : `Slide ${{idx + 1}}`;
+          meta.appendChild(num);
+          meta.appendChild(titleSpan);
+
+          card.appendChild(thumb);
+          card.appendChild(meta);
+          card.addEventListener('click', (e) => {{
+            e.stopPropagation();
+            toggleOverview(false);
+            goTo(idx, {{ instant: false }});
+          }});
+          overviewGrid.appendChild(card);
+        }});
+        requestAnimationFrame(scaleOverviewThumbs);
+      }}
+
+      function toggleOverview(force) {{
+        if (!overviewEl) return;
+        overviewOpen = typeof force === 'boolean' ? force : !overviewOpen;
+        if (overviewOpen) buildOverviewGrid();
+        overviewEl.classList.toggle('is-open', overviewOpen);
+        if (gridBtn) gridBtn.setAttribute('aria-pressed', overviewOpen ? 'true' : 'false');
+      }}
+
+      function getStageCoords(el) {{
+        const sr = stage.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const sx = sr.width > 0 ? {canvas_w} / sr.width : 1;
+        const sy = sr.height > 0 ? {canvas_h} / sr.height : 1;
+        const x = (r.left - sr.left) * sx;
+        const y = (r.top - sr.top) * sy;
+        const w = r.width * sx;
+        const h = r.height * sy;
+        return {{ x, y, w, h, cx: x + w * 0.5, cy: y + h * 0.5 }};
+      }}
+
+      function collectMorphMap(slideEl) {{
+        const map = new Map();
+        if (!slideEl) return map;
+        const nodes = slideEl.querySelectorAll('[data-morph-id]');
+        for (let i = 0; i < nodes.length; i++) {{
+          const node = nodes[i];
+          const id = (node.getAttribute('data-morph-id') || '').trim();
+          if (!id || map.has(id)) continue;
+          const cs = getComputedStyle(node);
+          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+          map.set(id, node);
+        }}
+        return map;
+      }}
+
+      function isPureTextElement(el) {{
+        const tag = (el.tagName || '').toUpperCase();
+        if (!['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'SPAN', 'LABEL', 'LI'].includes(tag)) return false;
+        const cs = getComputedStyle(el);
+        const bg = cs.backgroundColor || '';
+        const hasBg = bg && bg !== 'transparent' && !/^rgba\\([^)]*,\\s*0(?:\\.0+)?\\s*\\)$/i.test(bg);
+        const hasBgImg = cs.backgroundImage && cs.backgroundImage !== 'none';
+        const hasBorder = (parseFloat(cs.borderTopWidth) || 0) > 0.5 || (parseFloat(cs.borderBottomWidth) || 0) > 0.5;
+        return !hasBg && !hasBgImg && !hasBorder;
+      }}
+
+      function buildEntranceKeyframes(el, kind) {{
+        const cs = getComputedStyle(el);
+        const baseTf = cs.transform && cs.transform !== 'none' ? cs.transform : '';
+        const targetOp = parseFloat(cs.opacity || '1');
+        const endTf = baseTf || 'translate3d(0, 0, 0)';
+        const joinTf = (prefix) => (baseTf ? `${{prefix}} ${{baseTf}}` : prefix);
+        if (kind === 'fade') return [{{ opacity: 0 }}, {{ opacity: targetOp }}];
+        if (kind === 'float-left') {{
+          return [{{ opacity: 0, transform: joinTf('translate3d(26px, 0, 0)') }}, {{ opacity: targetOp, transform: endTf }}];
+        }}
+        if (kind === 'scale-in' || kind === 'spring-scale') {{
+          return [{{ opacity: 0, transform: joinTf('scale(0.92)') }}, {{ opacity: targetOp, transform: endTf }}];
+        }}
+        if (kind === 'wipe') {{
+          return [{{ clipPath: 'inset(0 100% 0 0)', opacity: Math.min(targetOp, 0.2) }}, {{ clipPath: 'inset(0 0 0 0)', opacity: targetOp }}];
+        }}
+        return [{{ opacity: 0, transform: joinTf('translate3d(0, 20px, 0)') }}, {{ opacity: targetOp, transform: endTf }}];
+      }}
+
+      function runSvgDataDraws(slideEl, baseDelayMs) {{
+        if (!slideEl || isMotionDisabled()) return 0;
+        let maxEnd = 0;
+        const strokeNodes = Array.from(slideEl.querySelectorAll('[data-draw="stroke"]'));
+        strokeNodes.forEach((node, idx) => {{
+          if (typeof node.getTotalLength !== 'function' || typeof node.animate !== 'function') return;
+          const len = Math.max(1, node.getTotalLength());
+          const prevDash = node.style.strokeDasharray;
+          const prevOff = node.style.strokeDashoffset;
+          node.style.strokeDasharray = String(len);
+          addCleanup(() => {{
+            node.style.strokeDasharray = prevDash;
+            node.style.strokeDashoffset = prevOff;
+          }});
+          const delay = baseDelayMs + idx * 90;
+          const dur = 640;
+          maxEnd = Math.max(maxEnd, delay + dur);
+          trackAnim(node.animate([{{ strokeDashoffset: len }}, {{ strokeDashoffset: 0 }}], {{
+            duration: dur,
+            delay,
+            easing: EASE_OUT_EXPO,
+            fill: 'both',
+          }}));
+        }});
+
+        const barNodes = Array.from(slideEl.querySelectorAll('[data-draw="bar"]'));
+        barNodes.forEach((node, idx) => {{
+          if (typeof node.animate !== 'function') return;
+          const prevOrigin = node.style.transformOrigin;
+          node.style.transformOrigin = node.getAttribute('data-draw-origin') || 'bottom center';
+          addCleanup(() => {{ node.style.transformOrigin = prevOrigin; }});
+          const delay = baseDelayMs + idx * 55;
+          const dur = 520;
+          maxEnd = Math.max(maxEnd, delay + dur);
+          trackAnim(node.animate([{{ transform: 'scaleY(0)', opacity: 0.25 }}, {{ transform: 'scaleY(1)', opacity: 1 }}], {{
+            duration: dur,
+            delay,
+            easing: EASE_SPRING_GLIDE,
+            fill: 'both',
+          }}));
+        }});
+        return maxEnd;
+      }}
+
+      function isFullBleedBackdrop(el) {{
+        if (!el || el.nodeType !== 1) return false;
+        const cls = typeof el.className === 'string' ? el.className : '';
+        if (/(^|\\s)(s\\d+-bg|slide-bg|bg-layer|plate|backdrop)(\\s|$)/i.test(cls)) return true;
+        const c = getStageCoords(el);
+        return c.w >= {canvas_w_94} && c.h >= {canvas_h_92} && el.tagName.toUpperCase() === 'IMG';
+      }}
+
+      function collectAutoEntranceTargets(slideEl, morphMatchedSet) {{
+        let container = slideEl;
+        const direct = Array.from(slideEl.children).filter((ch) => {{
+          const tag = ch.tagName.toUpperCase();
+          if (tag === 'HEADER' || ch.classList.contains('slide-header')) return false;
+          if (tag === 'SCRIPT' || tag === 'STYLE') return false;
+          if (isFullBleedBackdrop(ch)) return false;
+          return true;
+        }});
+        if (direct.length === 1 && direct[0].children.length >= 2) {{
+          const c = getStageCoords(direct[0]);
+          if (c.w >= {canvas_w_72} && c.h >= {canvas_h_64} && !direct[0].hasAttribute('data-morph-id')) {{
+            container = direct[0];
+          }}
+        }}
+        const candidates = Array.from(container.children).filter((ch) => {{
+          const tag = ch.tagName.toUpperCase();
+          if (tag === 'HEADER' || ch.classList.contains('slide-header')) return false;
+          if (tag === 'SCRIPT' || tag === 'STYLE') return false;
+          if (ch.getAttribute('data-anim') === 'none') return false;
+          if (isFullBleedBackdrop(ch)) return false;
+          if (morphMatchedSet.has(ch)) return false;
+          for (const m of morphMatchedSet) {{
+            if (ch.contains(m) || m.contains(ch)) return false;
+          }}
+          const cs = getComputedStyle(ch);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.01) return false;
+          const r = getStageCoords(ch);
+          return r.w > 4 && r.h > 4;
+        }});
+        if (!candidates.length) return [];
+        const sorted = candidates.map((el) => ({{ el, y: getStageCoords(el).y }})).sort((a, b) => a.y - b.y).slice(0, 6);
+        const minY = sorted[0].y;
+        const maxY = sorted[sorted.length - 1].y;
+        const span = Math.max(1, maxY - minY);
+        return sorted.map((item) => {{
+          const tier = span < 120 ? 1 : Math.min(3, Math.floor(((item.y - minY) / span) * 2.4) + 1);
+          return {{ el: item.el, kind: 'float-up', order: tier, delay: null, dur: null }};
+        }});
+      }}
+
+      let focusAllEls = [];
+
+      function parseFocusSteps(raw) {{
+        return String(raw || '').split(/[,\\s]+/).map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n) && n > 0);
+      }}
+
+      function clearFocusClasses() {{
+        slides.forEach((s) => {{
+          s.classList.remove('has-focus-active');
+          s.querySelectorAll('.is-focus-dimmed, .is-focused').forEach((n) => {{
+            n.classList.remove('is-focus-dimmed', 'is-focused');
+          }});
+        }});
+      }}
+
+      function applyFocusForStepIndex(stepIdx) {{
+        clearFocusClasses();
+        if (!focusAllEls.length || stepIdx <= 0 || isMotionDisabled()) return;
+        let activeFocus = null;
+        for (let i = Math.min(stepIdx - 1, clickGroups.length - 1); i >= 0; i--) {{
+          if (clickGroups[i] && clickGroups[i].focus.length > 0) {{
+            activeFocus = new Set(clickGroups[i].focus);
+            break;
+          }}
+        }}
+        if (!activeFocus) return;
+        const activeSlide = slides[currentIndex];
+        if (activeSlide) activeSlide.classList.add('has-focus-active');
+        focusAllEls.forEach((el) => {{
+          if (activeFocus.has(el)) {{
+            el.classList.add('is-focused');
+          }} else {{
+            let related = false;
+            activeFocus.forEach((f) => {{
+              if (el.contains(f) || f.contains(el)) related = true;
+            }});
+            if (!related) el.classList.add('is-focus-dimmed');
+          }}
+        }});
+      }}
+
+      function runCountUps(rootEl, baseDelayMs) {{
+        if (!rootEl || isMotionDisabled()) return 0;
+        const nodes = [];
+        if (rootEl.hasAttribute && rootEl.hasAttribute('data-count-up')) nodes.push(rootEl);
+        if (rootEl.querySelectorAll) {{
+          rootEl.querySelectorAll('[data-count-up]').forEach((n) => nodes.push(n));
+        }}
+        let maxEnd = 0;
+        nodes.forEach((el) => {{
+          if (el.closest && el.closest('.is-step-hidden')) return;
+          const finalText = el.getAttribute('data-count-final') !== null ? el.getAttribute('data-count-final') : (el.textContent || '');
+          el.setAttribute('data-count-final', finalText);
+          const m = /^([^0-9+-]*)([+-]?(?:\\d{{1,3}}(?:,\\d{{3}})+|\\d+)(?:\\.\\d+)?)(.*)$/s.exec(finalText);
+          if (!m) return;
+          const prefix = m[1];
+          const numRaw = m[2];
+          const suffix = m[3];
+          const targetVal = parseFloat(numRaw.replace(/,/g, ''));
+          if (!Number.isFinite(targetVal)) return;
+          const useCommas = numRaw.includes(',');
+          const dotParts = numRaw.split('.');
+          const decimals = dotParts.length > 1 ? dotParts[1].length : 0;
+          const explicitPlus = numRaw.startsWith('+');
+          const fromAttr = parseFloat(el.getAttribute('data-count-from') || '');
+          const startVal = Number.isFinite(fromAttr) ? fromAttr : 0;
+          const durAttr = parseInt(el.getAttribute('data-count-up') || '', 10);
+          const dur = Number.isFinite(durAttr) ? Math.max(180, Math.min(1800, durAttr)) : 520;
+          const delay = Math.max(0, baseDelayMs || 0);
+          maxEnd = Math.max(maxEnd, delay + dur);
+
+          let rafId = 0;
+          let delayTimer = null;
+          let cancelled = false;
+          const formatVal = (v) => {{
+            const fixed = v.toFixed(decimals);
+            const parts = fixed.split('.');
+            let intPart = parts[0];
+            const neg = intPart.startsWith('-');
+            if (neg) intPart = intPart.slice(1);
+            if (useCommas) intPart = intPart.replace(/\\B(?=(\\d{{3}})+(?!\\d))/g, ',');
+            const sign = neg ? '-' : (explicitPlus && v > 0 ? '+' : '');
+            return prefix + sign + intPart + (parts.length > 1 ? '.' + parts[1] : '') + suffix;
+          }};
+
+          addCleanup(() => {{
+            cancelled = true;
+            if (delayTimer) clearTimeout(delayTimer);
+            if (rafId) cancelAnimationFrame(rafId);
+            el.textContent = finalText;
+          }});
+
+          const begin = () => {{
+            if (cancelled) return;
+            const t0 = performance.now();
+            el.textContent = formatVal(startVal);
+            const tick = (now) => {{
+              if (cancelled) return;
+              const p = Math.min(1, Math.max(0, (now - t0) / dur));
+              if (p >= 1) {{
+                el.textContent = finalText;
+                return;
+              }}
+              const eased = 1 - Math.pow(1 - p, 3);
+              el.textContent = formatVal(startVal + (targetVal - startVal) * eased);
+              rafId = requestAnimationFrame(tick);
+            }};
+            rafId = requestAnimationFrame(tick);
+          }};
+
+          if (delay > 0) delayTimer = setTimeout(begin, delay);
+          else begin();
+        }});
+        return maxEnd;
+      }}
+
+      function setupClickSteps(slideEl, revealAll) {{
+        clickGroups = [];
+        focusAllEls = [];
+        clickStepIndex = 0;
+        slides.forEach((s) => {{
+          s.querySelectorAll('.is-step-hidden').forEach((n) => n.classList.remove('is-step-hidden'));
+        }});
+        clearFocusClasses();
+        if (!slideEl || revealAll || isMotionDisabled()) return;
+        const byOrder = new Map();
+        const ensureOrder = (k) => {{
+          if (!byOrder.has(k)) byOrder.set(k, {{ order: k, reveal: [], focus: [] }});
+          return byOrder.get(k);
+        }};
+        const rawClickEls = Array.from(slideEl.querySelectorAll('[data-anim-trigger="click"]')).filter(
+          (el) => (el.getAttribute('data-anim') || 'float-up').toLowerCase() !== 'none'
+        );
+        rawClickEls.forEach((el, idx) => {{
+          const ord = parseInt(el.getAttribute('data-anim-order') || '', 10);
+          const key = Number.isFinite(ord) && ord > 0 ? ord : idx + 1;
+          ensureOrder(key).reveal.push(el);
+          el.classList.add('is-step-hidden');
+        }});
+        const rawFocusEls = Array.from(slideEl.querySelectorAll('[data-focus-step]'));
+        rawFocusEls.forEach((el) => {{
+          const steps = parseFocusSteps(el.getAttribute('data-focus-step'));
+          if (!steps.length) return;
+          focusAllEls.push(el);
+          steps.forEach((k) => ensureOrder(k).focus.push(el));
+        }});
+        clickGroups = Array.from(byOrder.keys()).sort((a, b) => a - b).map((k) => byOrder.get(k));
+      }}
+
+      function revealClickGroup(group) {{
+        const cfg = MOTION_PRESETS[getMotionPreset()];
+        group.forEach((el, idx) => {{
+          el.classList.remove('is-step-hidden');
+          runCountUps(el, 0);
+          if (typeof el.animate !== 'function' || isMotionDisabled()) return;
+          const kind = (el.getAttribute('data-anim') || 'float-up').trim().toLowerCase();
+          const durAttr = parseInt(el.getAttribute('data-anim-dur') || '', 10);
+          const dur = Number.isFinite(durAttr) ? Math.max(120, Math.min(1400, durAttr)) : cfg.enter;
+          const delay = idx * Math.round(cfg.stagger * 0.7);
+          const easing = kind.startsWith('spring') ? EASE_SPRING_GLIDE : EASE_OUT_EXPO;
+          const anim = trackAnim(el.animate(buildEntranceKeyframes(el, kind), {{ duration: dur, delay, easing, fill: 'both' }}));
+          if (anim) anim.onfinish = () => {{ try {{ anim.cancel(); }} catch (_e) {{}} }};
+        }});
+      }}
+
+      function runSlideEntrances(slideEl, morphMatchedSet, baseDelayMs) {{
+        if (!slideEl || isMotionDisabled() || typeof slideEl.animate !== 'function') return 0;
+        const cfg = MOTION_PRESETS[getMotionPreset()];
+        const explicitAll = Array.from(slideEl.querySelectorAll('[data-anim]'));
+        let items = [];
+        if (explicitAll.length > 0) {{
+          explicitAll.forEach((el, idx) => {{
+            const kind = (el.getAttribute('data-anim') || '').trim().toLowerCase();
+            if (!kind || kind === 'none') return;
+            if ((el.getAttribute('data-anim-trigger') || 'auto').trim().toLowerCase() === 'click') return;
+            if (morphMatchedSet.has(el)) return;
+            for (const m of morphMatchedSet) {{
+              if (el.contains(m)) return;
+            }}
+            const ord = parseInt(el.getAttribute('data-anim-order') || '', 10);
+            const delayAttr = parseInt(el.getAttribute('data-anim-delay') || '', 10);
+            const durAttr = parseInt(el.getAttribute('data-anim-dur') || '', 10);
+            items.push({{
+              el,
+              kind,
+              order: Number.isFinite(ord) ? Math.max(1, ord) : Math.min(3, idx + 1),
+              delay: Number.isFinite(delayAttr) ? Math.max(0, delayAttr) : null,
+              dur: Number.isFinite(durAttr) ? Math.max(120, Math.min(1400, durAttr)) : null,
+            }});
+          }});
+        }} else {{
+          items = collectAutoEntranceTargets(slideEl, morphMatchedSet);
+        }}
+
+        let maxEnd = Math.max(runSvgDataDraws(slideEl, baseDelayMs + 80), runCountUps(slideEl, baseDelayMs + 40));
+        items.forEach((item) => {{
+          const delay = item.delay !== null ? baseDelayMs + item.delay : baseDelayMs + (item.order - 1) * cfg.stagger;
+          const dur = item.dur !== null ? item.dur : cfg.enter;
+          const easing = item.kind.startsWith('spring') ? EASE_SPRING_GLIDE : EASE_OUT_EXPO;
+          maxEnd = Math.max(maxEnd, delay + dur);
+          const anim = trackAnim(item.el.animate(buildEntranceKeyframes(item.el, item.kind), {{ duration: dur, delay, easing, fill: 'both' }}));
+          if (anim) anim.onfinish = () => {{ try {{ anim.cancel(); }} catch (_e) {{}} }};
+        }});
+        return maxEnd;
+      }}
+
+      function resolveTransition(fromSlide, toSlide) {{
+        const cfg = MOTION_PRESETS[getMotionPreset()];
+        if (!fromSlide || !toSlide || fromSlide === toSlide || isMotionDisabled()) {{
+          return {{ type: 'none', dur: 0, pairs: [] }};
+        }}
+        const fromMap = collectMorphMap(fromSlide);
+        const toMap = collectMorphMap(toSlide);
+        const pairs = [];
+        toMap.forEach((toEl, id) => {{
+          if (fromMap.has(id)) pairs.push({{ id, fromEl: fromMap.get(id), toEl }});
+        }});
+        const rawType = (toSlide.getAttribute('data-transition') || 'auto').trim().toLowerCase();
+        const rawDur = parseInt(toSlide.getAttribute('data-transition-dur') || '', 10);
+        const customDur = Number.isFinite(rawDur) ? Math.max(150, Math.min(2000, rawDur)) : null;
+
+        if (rawType === 'none') return {{ type: 'none', dur: 0, pairs: [] }};
+        if (rawType === 'morph' || (rawType === 'auto' && pairs.length > 0)) {{
+          if (pairs.length > 0) return {{ type: 'morph', dur: customDur || cfg.morph, pairs }};
+          return {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
+        }}
+        if (rawType === 'push') return {{ type: 'push', dur: customDur || cfg.push, pairs: [] }};
+        return {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
+      }}
+
+      function applySlideChrome(active, clamped) {{
+        const bg = active.getAttribute('data-bg') || getComputedStyle(active).background || '';
+        const pol = active.getAttribute('data-polarity') || 'light';
+        if (bg) {{
+          document.documentElement.style.background = bg;
+          document.body.style.background = bg;
+        }}
+        document.body.setAttribute('data-polarity', pol);
+        if (counterEl) counterEl.textContent = formatCounter(clamped);
+        syncNotesHud();
+        if (window.parent && window.parent !== window && clamped !== lastNotifiedSlideIndex) {{
+          lastNotifiedSlideIndex = clamped;
+          try {{
+            window.parent.postMessage({{ type: 'otto-deck:slide', index: clamped, slide: clamped + 1, total }}, '*');
+            window.parent.postMessage({{ type: 'oil-deck:slide', index: clamped, slide: clamped + 1, total }}, '*');
+          }} catch (_e) {{}}
+        }}
+      }}
+
+      function goTo(index, opts) {{
+        if (total === 0) return;
+        const options = opts || {{}};
+        const clamped = Math.max(0, Math.min(total - 1, index));
+        const prevIndex = currentIndex;
+        const fromSlide = slides[prevIndex];
+        const toSlide = slides[clamped];
+        const instant = Boolean(options.instant) || isMotionDisabled() || typeof toSlide.animate !== 'function';
+        const direction = typeof options.direction === 'number' ? (options.direction >= 0 ? 1 : -1) : (clamped >= prevIndex ? 1 : -1);
+
+        settleAll();
+        currentIndex = clamped;
+
+        if (instant || !fromSlide || fromSlide === toSlide) {{
+          slides.forEach((el, i) => {{
+            el.classList.toggle('is-active', i === clamped);
+            el.classList.remove('is-leaving', 'is-entering');
+          }});
+          applySlideChrome(toSlide, clamped);
+          const revealSteps = typeof options.revealAll === 'boolean' ? options.revealAll : instant;
+          setupClickSteps(toSlide, revealSteps);
+          return;
+        }}
+
+        slides.forEach((el, i) => {{
+          el.classList.toggle('is-active', i === clamped);
+          el.classList.toggle('is-leaving', i === prevIndex);
+          el.classList.toggle('is-entering', i === clamped);
+        }});
+        applySlideChrome(toSlide, clamped);
+        setupClickSteps(toSlide, Boolean(options.revealAll));
+
+        const plan = resolveTransition(fromSlide, toSlide);
+        const cfg = MOTION_PRESETS[getMotionPreset()];
+        const morphMatchedSet = new Set(plan.pairs.map((p) => p.toEl));
+        let totalMs = plan.dur;
+
+        if (plan.type === 'morph' && plan.pairs.length > 0) {{
+          const underlay = document.createElement('div');
+          underlay.className = 'deck-morph-underlay';
+          underlay.style.background = toSlide.style.background || getComputedStyle(toSlide).background;
+          stage.insertBefore(underlay, stage.firstChild);
+
+          const prevToBg = toSlide.style.background;
+          toSlide.style.background = 'transparent';
+          addCleanup(() => {{
+            toSlide.style.background = prevToBg;
+            underlay.remove();
+          }});
+
+          plan.pairs.forEach((pair) => {{
+            const rFrom = getStageCoords(pair.fromEl);
+            const rTo = getStageCoords(pair.toEl);
+            if (rFrom.w < 1 || rFrom.h < 1 || rTo.w < 1 || rTo.h < 1) return;
+
+            const csFrom = getComputedStyle(pair.fromEl);
+            const csTo = getComputedStyle(pair.toEl);
+            let dx = rFrom.cx - rTo.cx;
+            let dy = rFrom.cy - rTo.cy;
+            let sx = Math.max(0.12, Math.min(8, rFrom.w / rTo.w));
+            let sy = Math.max(0.12, Math.min(8, rFrom.h / rTo.h));
+            const ownerSvg = pair.toEl.ownerSVGElement;
+            if (ownerSvg) {{
+              const svgRect = getStageCoords(ownerSvg);
+              const vb = ownerSvg.viewBox && ownerSvg.viewBox.baseVal;
+              if (vb && vb.width > 0 && vb.height > 0 && svgRect.w > 0 && svgRect.h > 0) {{
+                const uScale = Math.min(svgRect.w / vb.width, svgRect.h / vb.height);
+                if (uScale > 0.01) {{
+                  dx /= uScale;
+                  dy /= uScale;
+                }}
+              }}
+            }}
+            if (isPureTextElement(pair.toEl) || (ownerSvg && pair.toEl.tagName.toLowerCase() === 'text')) {{
+              const u = Math.max(0.25, Math.min(4, rFrom.h / rTo.h));
+              sx = u;
+              sy = u;
+            }}
+            const baseTf = csTo.transform && csTo.transform !== 'none' ? csTo.transform : '';
+            const fromOp = parseFloat(csFrom.opacity || '1');
+            const toOp = parseFloat(csTo.opacity || '1');
+
+            const prevFromVis = pair.fromEl.style.visibility;
+            pair.fromEl.style.visibility = 'hidden';
+            const prevOrigin = pair.toEl.style.transformOrigin;
+            const prevTBox = pair.toEl.style.transformBox;
+            if (ownerSvg) pair.toEl.style.transformBox = 'fill-box';
+            pair.toEl.style.transformOrigin = 'center center';
+            addCleanup(() => {{
+              pair.fromEl.style.visibility = prevFromVis;
+              pair.toEl.style.transformOrigin = prevOrigin;
+              if (ownerSvg) pair.toEl.style.transformBox = prevTBox;
+            }});
+
+            const startFrame = {{
+              transform: `translate3d(${{dx.toFixed(2)}}px, ${{dy.toFixed(2)}}px, 0) scale(${{sx.toFixed(4)}}, ${{sy.toFixed(4)}})${{baseTf ? ' ' + baseTf : ''}}`,
+              opacity: fromOp,
+            }};
+            const endFrame = {{
+              transform: baseTf || 'translate3d(0, 0, 0) scale(1, 1)',
+              opacity: toOp,
+            }};
+            if (!isPureTextElement(pair.toEl) && csFrom.borderRadius !== csTo.borderRadius) {{
+              startFrame.borderRadius = csFrom.borderRadius;
+              endFrame.borderRadius = csTo.borderRadius;
+            }}
+            trackAnim(pair.toEl.animate([startFrame, endFrame], {{ duration: plan.dur, easing: EASE_MORPH, fill: 'both' }}));
+          }});
+
+          trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{
+            duration: Math.round(plan.dur * 0.48),
+            easing: 'ease-out',
+            fill: 'both',
+          }}));
+
+          const nonMorphDelay = Math.round(plan.dur * 0.30);
+          const nonMorphDur = Math.round(plan.dur * 0.54);
+          Array.from(toSlide.children).forEach((ch) => {{
+            if (ch.classList.contains('slide-header') || ch.tagName.toUpperCase() === 'HEADER') return;
+            if (ch.classList.contains('is-step-hidden')) return;
+            if (morphMatchedSet.has(ch)) return;
+            for (const m of morphMatchedSet) {{ if (ch.contains(m)) return; }}
+            trackAnim(ch.animate([{{ opacity: 0 }}, {{ opacity: 1 }}], {{
+              duration: nonMorphDur,
+              delay: nonMorphDelay,
+              easing: EASE_OUT_EXPO,
+              fill: 'both',
+            }}));
+          }});
+
+          const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.38));
+          totalMs = Math.max(plan.dur, entEnd);
+        }} else if (plan.type === 'push') {{
+          const shift = getMotionPreset() === 'cinematic' ? 96 : 64;
+          trackAnim(fromSlide.animate([{{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}, {{ opacity: 0, transform: `translate3d(${{-direction * shift}}px, 0, 0)` }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          trackAnim(toSlide.animate([{{ opacity: 0, transform: `translate3d(${{direction * shift}}px, 0, 0)` }}, {{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.25));
+          totalMs = Math.max(plan.dur, entEnd);
+        }} else if (plan.type === 'fade') {{
+          trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{ duration: Math.round(plan.dur * 0.85), easing: 'ease-out', fill: 'both' }}));
+          trackAnim(toSlide.animate([{{ opacity: 0, transform: `scale(${{cfg.slideScale}})` }}, {{ opacity: 1, transform: 'scale(1)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.22));
+          totalMs = Math.max(plan.dur, entEnd);
+        }} else {{
+          fromSlide.classList.remove('is-leaving');
+          toSlide.classList.remove('is-entering');
+          totalMs = runSlideEntrances(toSlide, morphMatchedSet, 0);
+        }}
+
+        settleTimer = setTimeout(() => settleAll(), Math.max(60, totalMs + 32));
+      }}
+
+      function hasNextStep() {{ return clickStepIndex < clickGroups.length; }}
+      function stepForward() {{
+        if (!hasNextStep()) return false;
+        const grp = clickGroups[clickStepIndex++];
+        if (grp.reveal.length) revealClickGroup(grp.reveal);
+        if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+        return true;
+      }}
+      function stepBackward() {{
+        if (clickStepIndex <= 0) return false;
+        clickStepIndex -= 1;
+        clickGroups[clickStepIndex].reveal.forEach((el) => el.classList.add('is-step-hidden'));
+        if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+        return true;
+      }}
+      function next() {{
+        if (stepForward()) return;
+        if (currentIndex < total - 1) goTo(currentIndex + 1, {{ direction: 1 }});
+      }}
+      function prev() {{
+        if (stepBackward()) return;
+        if (currentIndex > 0) goTo(currentIndex - 1, {{ direction: -1, revealAll: true }});
+      }}
+      function replay() {{
+        const active = slides[currentIndex];
+        if (!active || isMotionDisabled()) return;
+        settleAll();
+        setupClickSteps(active, false);
+        const entEnd = runSlideEntrances(active, new Set(), 0);
+        if (entEnd > 0) settleTimer = setTimeout(() => settleAll(), entEnd + 32);
+      }}
+      function setMotionPreset(preset) {{
+        const norm = String(preset || 'none').trim().toLowerCase();
+        const nextPreset = Object.prototype.hasOwnProperty.call(MOTION_PRESETS, norm) ? norm : 'none';
+        document.body.setAttribute('data-motion', nextPreset);
+        if (nextPreset === 'none') {{
+          settleAll();
+          setupClickSteps(slides[currentIndex], true);
+        }}
+        return nextPreset;
+      }}
+      function pokeControls() {{
+        if (!controls) return;
+        controls.classList.remove('is-idle');
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => controls.classList.add('is-idle'), 2400);
+      }}
+
+      const params = new URLSearchParams(window.location.search);
+      const slideParam = params.get('slide');
+      if (slideParam !== null) {{
+        document.body.classList.add('capture-mode');
+        const parsed = parseInt(slideParam, 10);
+        if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= total) currentIndex = parsed - 1;
+      }}
+
+      fitStage();
+      goTo(currentIndex, {{ instant: true }});
+      if (!isMotionDisabled() && slides[currentIndex]) {{
+        setupClickSteps(slides[currentIndex], false);
+        const initEnd = runSlideEntrances(slides[currentIndex], new Set(), 60);
+        if (initEnd > 0) settleTimer = setTimeout(() => settleAll(), initEnd + 32);
+      }}
+      pokeControls();
+
+      window.addEventListener('resize', fitStage);
+      window.addEventListener('mousemove', pokeControls, {{ passive: true }});
+      window.addEventListener('beforeprint', () => {{
+        toggleOverview(false);
+        settleAll();
+        setupClickSteps(null, true);
+      }});
+
+      let lastSwipeAt = 0;
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchTracking = false;
+
+      if (prevBtn) prevBtn.addEventListener('click', (e) => {{ e.stopPropagation(); prev(); }});
+      if (nextBtn) nextBtn.addEventListener('click', (e) => {{ e.stopPropagation(); next(); }});
+      if (gridBtn) gridBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleOverview(); }});
+      if (notesBtn) notesBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleNotes(); }});
+      if (overviewClose) overviewClose.addEventListener('click', (e) => {{ e.stopPropagation(); toggleOverview(false); }});
+      if (tapPrev) tapPrev.addEventListener('click', (e) => {{
+        e.stopPropagation();
+        if (Date.now() - lastSwipeAt < 350 || overviewOpen) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        prev();
+      }});
+      if (tapNext) tapNext.addEventListener('click', (e) => {{
+        e.stopPropagation();
+        if (Date.now() - lastSwipeAt < 350 || overviewOpen) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        next();
+      }});
+
+      document.addEventListener('touchstart', (e) => {{
+        if (overviewOpen || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-notes-hud')) return;
+        if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchTracking = true;
+      }}, {{ passive: true }});
+
+      document.addEventListener('touchend', (e) => {{
+        if (!touchTracking) return;
+        touchTracking = false;
+        if (overviewOpen || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {{
+          lastSwipeAt = Date.now();
+          if (dx < 0) next();
+          else prev();
+        }}
+      }}, {{ passive: true }});
+
+      document.addEventListener('keydown', (e) => {{
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        const tag = (e.target && e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+        if (e.key === 'Escape') {{
+          if (overviewOpen) {{ e.preventDefault(); toggleOverview(false); return; }}
+          if (notesOpen) {{ e.preventDefault(); toggleNotes(false); return; }}
+        }} else if (e.key === 'o' || e.key === 'O') {{
+          e.preventDefault();
+          toggleOverview();
+          return;
+        }} else if (e.key === 's' || e.key === 'S') {{
+          e.preventDefault();
+          toggleNotes();
+          return;
+        }}
+        if (overviewOpen) return;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {{
+          e.preventDefault();
+          next();
+        }} else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {{
+          e.preventDefault();
+          prev();
+        }} else if (e.key === 'Home') {{
+          e.preventDefault();
+          goTo(0, {{ direction: -1 }});
+        }} else if (e.key === 'End') {{
+          e.preventDefault();
+          goTo(total - 1, {{ direction: 1 }});
+        }} else if (/^[1-9]$/.test(e.key)) {{
+          const n = parseInt(e.key, 10) - 1;
+          if (n < total) goTo(n);
+        }}
+      }});
+
+      document.addEventListener('click', (e) => {{
+        if (overviewOpen || Date.now() - lastSwipeAt < 350) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-overview')) return;
+        const ratio = e.clientX / Math.max(1, window.innerWidth);
+        if (ratio < 0.25) prev();
+        else next();
+      }});
+
+      window.addEventListener('message', (e) => {{
+        if (window.parent && window.parent !== window && e.source !== window.parent) return;
+        const msg = e && e.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'otto-deck:go' || msg.type === 'oil-deck:go') {{
+          let targetIdx = null;
+          if (typeof msg.index === 'number' && Number.isFinite(msg.index)) targetIdx = Math.trunc(msg.index);
+          else if (typeof msg.slide === 'number' && Number.isFinite(msg.slide)) targetIdx = Math.trunc(msg.slide) - 1;
+          if (targetIdx !== null && total > 0) {{
+            const clampedTarget = Math.max(0, Math.min(total - 1, targetIdx));
+            if (clampedTarget === currentIndex) return;
+            lastNotifiedSlideIndex = clampedTarget;
+            goTo(clampedTarget, {{ instant: Boolean(msg.instant) }});
+          }}
+        }} else if (msg.type === 'otto-deck:next' || msg.type === 'oil-deck:next') {{
+          next();
+        }} else if (msg.type === 'otto-deck:prev' || msg.type === 'oil-deck:prev') {{
+          prev();
+        }}
+      }});
+
+      window.deckApi = {{
+        version: 3,
+        goTo: (n, opts) => goTo((n || 1) - 1, opts),
+        next,
+        prev,
+        stepForward,
+        stepBackward,
+        hasNextStep,
+        stepIndex: () => clickStepIndex,
+        stepCount: () => clickGroups.length,
+        replay,
+        settle: settleAll,
+        toggleOverview,
+        toggleNotes,
+        getMotionPreset,
+        setMotionPreset,
+        current: () => currentIndex + 1,
+        count: () => total,
+      }};
+    }})();
+  </script>
+</body>
+</html>

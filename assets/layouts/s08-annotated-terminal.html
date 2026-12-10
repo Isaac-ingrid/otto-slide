@@ -1,0 +1,95 @@
+<!-- slide: {"slide_number": 8} -->
+<style>
+.term-slide {
+  padding: 132px 112px 80px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.term-slide h2 {
+  font-family: var(--font-display);
+  font-size: 54px;
+  font-weight: 800;
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+.term-lead {
+  font-size: 26px;
+  color: var(--ink-muted);
+  margin: 0 0 38px;
+}
+.term-grid {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: 56px;
+  flex: 1;
+  align-items: center;
+}
+.term-box {
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--border);
+  border-top: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 30px 34px;
+}
+.term-bar {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0 0 20px;
+}
+.term-code {
+  font-family: var(--font-mono);
+  font-size: 23px;
+  line-height: 1.62;
+  margin: 0 0 14px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.annot-item {
+  border-left: 3px solid var(--accent);
+  padding-left: 24px;
+  margin: 0 0 28px;
+}
+.annot-item h3 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+.annot-item p {
+  font-size: 24px;
+  line-height: 1.42;
+  margin: 0;
+  color: var(--ink-muted);
+}
+</style>
+<div class="term-slide">
+  <h2>Annotated CLI Verification Receipt</h2>
+  <p class="term-lead">Pair deterministic command output on the left with numbered architectural guarantees on the right.</p>
+  <div class="term-grid">
+    <div class="term-box" data-col="left">
+      <p class="term-bar">TERMINAL &middot; VERIFY_DECK GATE</p>
+      <pre class="term-code">$ python scripts/verify_deck.py --html web/index.html --pptx dist/deck.pptx</pre>
+      <pre class="term-code">[OK] contrast matrix: 1024 pairs &ge; 4.65:1</pre>
+      <pre class="term-code">[OK] svg &amp; ooxml overlap audit: 0 collisions</pre>
+      <pre class="term-code">[OK] pptx_text_parity: 100% editable shapes</pre>
+    </div>
+    <div data-col="right">
+      <div class="annot-item">
+        <h3>01 &middot; Zero-Raster Editable Shapes</h3>
+        <p>Every command line, heading, and diagram label exports as native DrawingML text.</p>
+      </div>
+      <div class="annot-item">
+        <h3>02 &middot; Loopback CDP Measurement</h3>
+        <p>Captures exact browser line breaks via local Chrome without third-party Python packages.</p>
+      </div>
+      <div class="annot-item">
+        <h3>03 &middot; Fail-Closed Overlap Guard</h3>
+        <p>Blocks delivery whenever SVG labels or OOXML text boxes collide.</p>
+      </div>
+    </div>
+  </div>
+</div>

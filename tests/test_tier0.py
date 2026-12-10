@@ -166,6 +166,9 @@ class TestTier0Scripts(unittest.TestCase):
             rep = doctor.collect_environment_report()
             serialized = json.dumps(rep)
             self.assertTrue(rep["tier0_ready"])
+            self.assertTrue(rep["tier1_pptx_ready"])
+            self.assertIn(rep["pptx_mode"], ("dom-playwright", "dom-cdp", "static-ooxml"))
+            self.assertIn("uv", rep["binaries"])
             self.assertEqual(rep["image_api"]["status"], "configured")
             self.assertTrue(rep["image_api"]["gemini_env_present"])
             self.assertNotIn(dummy_val, serialized)
@@ -409,7 +412,7 @@ class TestTier0Scripts(unittest.TestCase):
             assembled = Path(td) / "starter-deck.html"
             res = deck_shell.assemble_from_slides_dir(layouts_dir, assembled, theme_path=theme_file, ratio="16:9")
             self.assertTrue(res["ok"])
-            self.assertEqual(res["slide_count"], 4)
+            self.assertEqual(res["slide_count"], 9)
             self.assertEqual(res["warnings"], [])
 
             deck_rep = lint_deck.lint_deck_file(assembled, offline=True, strict_svg=True)

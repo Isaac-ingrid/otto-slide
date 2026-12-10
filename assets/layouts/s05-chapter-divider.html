@@ -1,0 +1,91 @@
+<!-- slide: {"slide_number": 5, "variant": "inverse", "include_header": false} -->
+<style>
+.chap-slide {
+  padding: 96px 112px 84px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.chap-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 22px;
+}
+.chap-kicker {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.chap-tag {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  color: var(--ink-muted);
+}
+.chap-main {
+  display: grid;
+  grid-template-columns: 0.34fr 1fr;
+  gap: 56px;
+  align-items: end;
+}
+.chap-num {
+  font-family: var(--font-num);
+  font-size: 188px;
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.chap-title {
+  font-family: var(--font-display);
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1.08;
+  margin: 0 0 22px;
+  color: var(--ink);
+}
+.chap-lead {
+  font-size: 30px;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--ink-muted);
+}
+.chap-rail {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.chap-step {
+  font-size: 23px;
+  color: var(--ink-muted);
+}
+.chap-step.is-current {
+  font-weight: 800;
+  color: var(--accent);
+}
+</style>
+<div class="chap-slide">
+  <div class="chap-top">
+    <span class="chap-kicker">PART II &middot; EXECUTION GUARANTEES</span>
+    <span class="chap-tag">CHAPTER 02 / 03</span>
+  </div>
+  <div class="chap-main">
+    <div class="chap-num">02</div>
+    <div>
+      <h2 class="chap-title">Eliminate Silent Fallback Drift Across Dual Runtimes</h2>
+      <p class="chap-lead">Paired chapter polarity shifts visual rhythm while preserving calibrated brand contrast.</p>
+    </div>
+  </div>
+  <div class="chap-rail">
+    <p class="chap-step">01 &middot; DAG Dependency Topology</p>
+    <p class="chap-step is-current">02 &middot; Dual-Runtime Verification Gates</p>
+    <p class="chap-step">03 &middot; Production Cutover &amp; Rollback</p>
+  </div>
+</div>

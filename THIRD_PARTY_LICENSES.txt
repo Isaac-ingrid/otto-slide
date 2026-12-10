@@ -11,12 +11,14 @@ spring motion idioms from the following upstream open-source projects:
    @font-face weight ladders, pixel skeleton measurement, image cropping/matte
    blending, and DOM-to-PPTX compilation architecture.
 
-2. otto-diagram-studio & diagram-design
-   Copyright (c) 2026 Isaac-ingrid / Copyright (c) 2025 Cathryn Lavery
+2. otto-diagram-studio, diagram-design & Tabler Icons
+   Copyright (c) 2026 Isaac-ingrid / Copyright (c) 2025 Cathryn Lavery /
+   Copyright (c) 2020-2026 Paweł Kuna (https://tabler.io/icons)
    License: MIT
    Used for: 16x8 WCAG 2.x calibrated skins and categorical palettes, static-first
-   52-type SVG diagram layout conventions, accessible SVG linting rules, and
-   lightweight inline vector icons and device mockups.
+   52-type SVG diagram layout conventions, accessible SVG linting rules, curated
+   64-icon monochrome 24x24 presentation catalog (assets/icons/catalog.json),
+   and projector-grade theme-reactive device mockups.
 
 3. oil-ui (oil-motion-effect) & daisyUI v5
    Copyright (c) 2026 oil-oil / Copyright (c) 2020 Pouya Saadeghi
