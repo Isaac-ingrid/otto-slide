@@ -39,6 +39,12 @@ import verify_contrast as vc
 MAX_SVG_TITLE_LEN = 60
 MAX_SLIDE_CJK_CHARS = 360
 MAX_SLIDE_LATIN_WORDS = 200
+MIN_SLIDE_TEXT_PX = 18.0
+_INLINE_FS_PX_RE = re.compile(r"(?:^|;)\s*font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\b", re.IGNORECASE)
+_SCOPED_RULE_FS_RE = re.compile(
+    r'\.slide\[data-slide="(\d+)"\][^{]*\{[^}]*?\bfont-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\b',
+    re.IGNORECASE | re.DOTALL,
+)
 
 REMOTE_URL_RE = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
 JS_URL_RE = re.compile(r"^\s*javascript\s*:", re.IGNORECASE)
@@ -153,6 +159,23 @@ class DeckInspector(HTMLParser):
             if tag_l in HEADING_TAGS:
                 self.heading_tag = tag_l
                 self.heading_buf = []
+            is_hidden_el = (
+                "hidden" in attr_map
+                or attr_map.get("aria-hidden", "").strip().lower() == "true"
+                or attr_map.get("data-allow-micro", "").strip().lower() == "true"
+                or (bool(self.svg_stack) and self.svg_stack[0]["attrs"].get("aria-hidden", "").strip().lower() == "true")
+            )
+            if not is_hidden_el and self.in_notes_aside == 0 and self.in_style_or_script == 0:
+                m_fs = _INLINE_FS_PX_RE.search(attr_map.get("style", ""))
+                raw_fs = float(m_fs.group(1)) if m_fs else None
+                if raw_fs is None and tag_l in ("text", "tspan") and attr_map.get("font-size"):
+                    m_num = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?\s*$", attr_map["font-size"], re.I)
+                    if m_num:
+                        raw_fs = float(m_num.group(1))
+                if raw_fs is not None and 0.0 < raw_fs < MIN_SLIDE_TEXT_PX:
+                    self.warnings.append(
+                        f"slide {self.current_slide['slide']}: micro-text font-size {raw_fs:g}px (< {MIN_SLIDE_TEXT_PX:g}px projector floor) on <{tag_l}>"
+                    )
 
         if tag_l == "svg":
             track_ov = (
@@ -169,7 +192,7 @@ class DeckInspector(HTMLParser):
                 "desc_id": None,
                 "desc_text": None,
                 "track_overlap": track_ov,
-                "text_boxes": [],
+                "svg_geom": None,
             }
             self.svg_stack.append(entry)
             if track_ov:
@@ -240,7 +263,7 @@ class DeckInspector(HTMLParser):
             done = self.svg_stack.pop()
             if done["depth"] == 0:
                 if done.get("track_overlap") and self.svg_text_tracker.completed_svgs:
-                    done["text_boxes"] = self.svg_text_tracker.completed_svgs.pop(0)
+                    done["svg_geom"] = self.svg_text_tracker.completed_svgs.pop(0)
                 self.root_svgs.append(done)
 
         if tag_l == "section" and self.current_slide is not None:
@@ -255,7 +278,7 @@ class DeckInspector(HTMLParser):
         s_tag = f"slide {root_entry['slide']}: " if root_entry.get("slide") else ""
         self.errors.append(f"{s_tag}unclosed <svg> element before {boundary}")
         if root_entry.get("track_overlap"):
-            root_entry["text_boxes"] = self.svg_text_tracker.force_close_all()
+            root_entry["svg_geom"] = self.svg_text_tracker.force_close_all()
         self.root_svgs.append(root_entry)
         self.svg_stack.clear()
         self.capture_svg_tag = None
@@ -297,6 +320,11 @@ def _audit_root_token_contrast(html_text: str) -> tuple[list[str], list[str]]:
         ratio = vc.contrast_ratio(accent, bg)
         if ratio < 3.0:
             errors.append(f"WCAG contrast failure: --accent ({accent}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.0:1)")
+    for st_tok in ("--status-ok", "--status-warn", "--status-danger", "--status-info"):
+        if st_val := tokens.get(st_tok):
+            st_ratio = vc.contrast_ratio(st_val, bg)
+            if st_ratio < 4.5:
+                errors.append(f"WCAG contrast failure: {st_tok} ({st_val}) on --bg ({bg}) is {st_ratio:.2f}:1 (< 4.5:1)")
     return errors, warnings
 
 
@@ -333,6 +361,11 @@ def lint_deck_file(
         errors.extend(c_errs)
         warnings.extend(c_warns)
 
+    for m_sc in _SCOPED_RULE_FS_RE.finditer(text):
+        s_id, px_s = m_sc.group(1), float(m_sc.group(2))
+        if 0.0 < px_s < MIN_SLIDE_TEXT_PX:
+            warnings.append(f"slide {s_id}: micro-text CSS rule font-size {px_s:g}px (< {MIN_SLIDE_TEXT_PX:g}px projector floor)")
+
     # SVG checks
     for idx, svg in enumerate(inspector.root_svgs, start=1):
         attrs = svg["attrs"]
@@ -358,8 +391,8 @@ def lint_deck_file(
             expected = [x for x in (svg["title_id"], svg["desc_id"]) if x]
             if not labelledby or not expected or any(x not in labelledby for x in expected):
                 errors.append(prefix + "aria-labelledby must reference <title> and <desc> IDs")
-        if not is_hidden:
-            for ov_err in lg.find_svg_text_overlaps(svg.get("text_boxes") or []):
+        if not is_hidden and svg.get("svg_geom") is not None:
+            for ov_err in lg.find_svg_geometry_issues(svg["svg_geom"]):
                 errors.append(prefix + ov_err)
 
     # Slide text density checks

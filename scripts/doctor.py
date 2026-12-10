@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import platform
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -49,18 +50,23 @@ def collect_environment_report() -> dict[str, Any]:
     pw_cached = ru.find_playwright_cached_chromium()
     soffice_bin = ru.find_soffice_binary()
     pdftoppm_bin = ru.find_pdftoppm_binary()
+    uv_bin = shutil.which("uv")
 
     gemini_key_present = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
     openai_key_present = bool((os.environ.get("OPENAI_API_KEY") or os.environ.get("OTTO_IMAGE_API_KEY") or "").strip())
     custom_base_present = bool((os.environ.get("OTTO_IMAGE_BASE_URL") or os.environ.get("OPENAI_BASE_URL") or "").strip())
 
-    has_pptx_stack = pkgs["pillow"]["installed"] and pkgs["python_pptx"]["installed"] and pkgs["lxml"]["installed"]
-    has_dom_pptx = has_pptx_stack and pkgs["playwright"]["installed"] and bool(browser_bin)
+    has_builtin_pptx = py_ok
+    has_pw_dom = py_ok and pkgs["playwright"]["installed"] and bool(browser_bin)
+    has_cdp_dom = py_ok and bool(browser_bin)
+    has_dom_pptx = has_pw_dom or has_cdp_dom
 
-    if has_dom_pptx:
+    if has_pw_dom:
         pptx_mode = "dom-playwright"
-    elif has_pptx_stack:
-        pptx_mode = "manifest-fallback"
+    elif has_cdp_dom:
+        pptx_mode = "dom-cdp"
+    elif has_builtin_pptx:
+        pptx_mode = "static-ooxml"
     else:
         pptx_mode = "html-print-pdf"
 
@@ -75,7 +81,7 @@ def collect_environment_report() -> dict[str, Any]:
         "platform": sys.platform,
         "tier0_ready": py_ok,
         "tier1_media_ready": pkgs["pillow"]["installed"],
-        "tier1_pptx_ready": has_pptx_stack,
+        "tier1_pptx_ready": has_builtin_pptx,
         "tier1_dom_pptx_ready": has_dom_pptx,
         "pptx_mode": pptx_mode,
         "packages": pkgs,
@@ -84,6 +90,7 @@ def collect_environment_report() -> dict[str, Any]:
             "playwright_chromium": pw_cached,
             "soffice": soffice_bin,
             "pdftoppm": pdftoppm_bin,
+            "uv": uv_bin,
         },
         "image_api": {
             "status": image_api_status,
