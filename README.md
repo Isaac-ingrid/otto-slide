@@ -178,13 +178,13 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0 (stdlib) | Render 3 distinct HTML cover options or `3 × 3` `--story` comparisons with auto-calibrated brand accents |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0 (stdlib) | Optional host-neutral image CLI (`GEMINI_API_KEY` or `OPENAI_API_KEY`) with `--ref` and `--dry-run` |
 | [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0 (stdlib) | Assemble `web/slides/s01..sNN.html` + `web/theme.json` into offline `web/index.html` (`O` grid, `S` notes, springs, print PDF) |
-| [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0 (stdlib) | Enforce offline safety, SVG `viewBox`/a11y, root token contrast, copy density, and anti-slop rules |
-| [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | Compile HTML/SVG decks or `--from-manifest` JSON into editable OOXML `.pptx` (optional Playwright DOM enrichment) |
+| [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0 (stdlib) | Enforce offline safety, SVG `viewBox`/a11y & text-overlap checks, root token contrast, copy density, and anti-slop rules |
+| [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | Compile HTML/SVG decks or `--from-manifest` JSON into editable OOXML `.pptx` with shape-overlap audit (optional Playwright DOM enrichment) |
 | [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | Verify HTML ↔ `.pptx` structure and editable slide copy (including SVG text and table cells); optional headless screenshots |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1 (`Pillow`) | `brand-ref`, `prepare-ref`, `stitch`, `crop` (masks, edge fades, matte bg, bleed CSS), `sheet-slice`, `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1 (`Pillow`) | Measure Stage-1 draft colors, texture energy (`backdrop_recommendation`), bounding boxes, and font heights |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | Reference | Multi-ratio canvas math (`2px = 1pt`), 4-way asset routing, and dual-target Morph contract |
-| [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | Reference | 8 presentation failure modes (`P0`–`P2`) and mandatory pre-delivery gate commands |
+| [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | Reference | 10 presentation failure modes (`P0`–`P2`) and mandatory pre-delivery gate commands |
 
 <details>
 <summary>Expand: Optional Tier 1 setup &amp; common media / PPTX CLI commands</summary>

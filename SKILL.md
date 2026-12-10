@@ -62,7 +62,7 @@ metadata:
    <python> "<SKILL_DIR>/scripts/deck_shell.py" --slides-dir web/slides --theme web/theme.json --ratio 16:9 --out web/index.html --json
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
    ```
-2. 若 `lint_deck.py` 返回非零退出码或告警，对照 [8 大失败模式与门禁铁律](references/failure-modes-and-gates.md) 修复对应分片后重跑，禁止直接手改编译产物 `web/index.html`。
+2. 若 `lint_deck.py` 返回非零退出码或告警，对照 [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md) 修复对应分片后重跑，禁止直接手改编译产物 `web/index.html`。
 3. 当用户要求 `.pptx` 且 `doctor.py` 显示 Tier 1 就绪时，编译原生可编辑 `.pptx` 并执行双端核验（无浏览器环境自动启用 `--no-browser` / `--from-manifest` 回退）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --html web/index.html --out dist/deck.pptx --audit --json
@@ -79,6 +79,6 @@ metadata:
 
 ## 四、按需参考与脚本索引
 
-- **参考规范**：[Track A 矢量图谱规范](references/track-a-editorial-svg.md) ｜ [Track B 艺术生图规范](references/track-b-art-direction.md) ｜ [阶段二还原与 PPTX 协议](references/restore-and-pptx.md) ｜ [8 大失败模式与门禁铁律](references/failure-modes-and-gates.md)
+- **参考规范**：[Track A 矢量图谱规范](references/track-a-editorial-svg.md) ｜ [Track B 艺术生图规范](references/track-b-art-direction.md) ｜ [阶段二还原与 PPTX 协议](references/restore-and-pptx.md) ｜ [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md)
 - **Tier 0 纯标准库脚本**：`scripts/doctor.py`、`scripts/verify_contrast.py`、`scripts/extract_pptx_lite.py`、`scripts/preview_styles.py`、`scripts/gen_image_api.py`、`scripts/deck_shell.py`、`scripts/lint_deck.py`
 - **Tier 1 增强脚本**：`scripts/media_tools.py`、`scripts/measure_slide_layout.py`、`scripts/html_to_pptx.py`、`scripts/verify_deck.py`

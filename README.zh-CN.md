@@ -178,13 +178,13 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0（标准库） | 生成 3 套 HTML 封面对比看板或 `--story` `3 × 3` 叙事预览，低对比品牌色自动拉升至 `≥ 4.5:1` |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0（标准库） | 宿主中立可选生图 CLI（支持 `GEMINI_API_KEY` / `OPENAI_API_KEY`、`--ref` 参考图与 `--dry-run`） |
 | [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0（标准库） | 将 `web/slides/s01..sNN.html` 与 `web/theme.json` 合并为单文件离线 `web/index.html`（含 `O` 全览、`S` 备注、弹簧与 PDF 打印） |
-| [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0（标准库） | 校验离线无外链安全、SVG `viewBox`/无障碍命名、根变量对比度、单页字数预算与反模板感禁令 |
-| [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 将 HTML/SVG 演示稿或 `--from-manifest` 编译为原生可编辑 OOXML `.pptx`（可选联动 Playwright 补充实时 DOM 坐标） |
+| [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0（标准库） | 校验离线无外链安全、SVG `viewBox`/无障碍命名与文本碰撞、根变量对比度、单页字数预算与反模板感禁令 |
+| [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 将 HTML/SVG 演示稿或 `--from-manifest` 编译为带叠框审计的原生可编辑 OOXML `.pptx`（可选联动 Playwright 补充实时 DOM 坐标） |
 | [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | 逐页核对 HTML ↔ `.pptx` 结构与可编辑文字（含 SVG 标签和表格单元格），支持按需无头浏览器截图 |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1（`Pillow`） | 聚合 `brand-ref`、`prepare-ref`、`stitch`、`crop`（遮罩/边缘渐隐/纯色底合成/出血检测）、`sheet-slice` 与 `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1（`Pillow`） | 吸取设计稿主色、判断底图纹理能量（`backdrop_recommendation`）、提取左右内容包围盒与标题估算字高 |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | 参考规范 | 多画幅像素换算（`2px = 1pt`）、四路素材路由协议与 HTML / PPTX 双端一镜到底约定 |
-| [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | 参考规范 | 8 类高频幻灯片失败模式（`P0`–`P2`）与交付前必跑门禁序列 |
+| [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | 参考规范 | 10 类高频幻灯片失败模式（`P0`–`P2`）与交付前必跑门禁序列 |
 
 <details>
 <summary>展开查看：可选 Tier 1 媒体与原生 PPTX 编译常用 CLI 命令</summary>
