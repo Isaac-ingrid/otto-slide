@@ -125,6 +125,32 @@ class TestLayoutAndOverlapGuards(unittest.TestCase):
             self.assertTrue(any("unclosed <svg>" in e for e in unc_rep["errors"]), unc_rep["errors"])
             self.assertTrue(any("svg-text-overlap" in e for e in unc_rep["errors"]), unc_rep["errors"])
 
+            # 5. SVG text crossing <line>, crossing stroked <rect> border, and exceeding viewBox
+            geom_bad_html = td_path / "svg-geom-bad.html"
+            deck_shell.compose_deck_file(
+                [
+                    {
+                        "slide_number": 1,
+                        "html": """<svg viewBox="0 0 500 260" role="img" aria-labelledby="gb-t gb-d">
+  <title id="gb-t">Geometry Guard Checks</title>
+  <desc id="gb-d">Text crossing dashed baseline, box border, and viewBox edge.</desc>
+  <line x1="40" y1="90" x2="460" y2="90" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="200" y="98" text-anchor="middle" font-size="28" font-weight="700">184 ms</text>
+  <rect x="60" y="150" width="220" height="80" fill="none" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="170" y="158" text-anchor="middle" font-size="26" font-weight="700">Border Strike</text>
+  <text x="440" y="50" font-size="28" font-weight="700">Clipped Right Label</text>
+</svg>""",
+                    }
+                ],
+                geom_bad_html,
+                theme=theme,
+            )
+            geom_rep = lint_deck.lint_deck_file(geom_bad_html, offline=True, strict_svg=True)
+            self.assertEqual(geom_rep["status"], "FAIL")
+            self.assertTrue(any("svg-text-line-overlap" in e for e in geom_rep["errors"]), geom_rep["errors"])
+            self.assertTrue(any("svg-text-border-overlap" in e for e in geom_rep["errors"]), geom_rep["errors"])
+            self.assertTrue(any("svg-text-out-of-viewbox" in e for e in geom_rep["errors"]), geom_rep["errors"])
+
     def test_static_cjk_wrap_ooxml_overlap_audit_token_classes_and_fallback_warning(self) -> None:
         ns = {
             "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
@@ -171,10 +197,28 @@ class TestLayoutAndOverlapGuards(unittest.TestCase):
             self.assertEqual(exp_res["warnings"], [])
             self.assertEqual(exp_res["audit"]["issues"], [])
 
-            # 2. Implicit fallback emits degraded-to-static-ooxml in both compiler and verify_deck
+            # 2a. Zero-dependency CDP live DOM enrichment & screenshot capture when Playwright pkg is absent
+            if html_to_pptx.ru.find_browser():
+                cdp_pptx = td_path / "cdp-live.pptx"
+                cdp_verify_dir = td_path / "cdp-verify"
+                with mock.patch.object(html_to_pptx, "HAS_PLAYWRIGHT", False):
+                    cdp_res = html_to_pptx.compile_html_to_pptx(cover_html, cdp_pptx, no_browser=False, do_audit=True)
+                    self.assertEqual(cdp_res["mode"], "dom-cdp", cdp_res)
+                    self.assertTrue(cdp_res["ok"], cdp_res.get("audit"))
+                    self.assertEqual(cdp_res["warnings"], [])
+                    cdp_verify = verify_deck.verify_deliverables(
+                        cover_html, pptx_path=cdp_pptx, out_dir=cdp_verify_dir, skip_render=False
+                    )
+                self.assertTrue(cdp_verify["verification_ok"], cdp_verify["issues"])
+                if verify_deck.mt.HAS_PILLOW:
+                    self.assertIn("browser_screenshots", cdp_verify["verified_tiers"])
+                    self.assertTrue((cdp_verify_dir / "html-s01.png").is_file())
+
+            # 2b. Implicit fallback (no Playwright AND no local browser) emits degraded-to-static-ooxml in both compiler & verify_deck
             fallback_pptx = td_path / "implicit-fallback.pptx"
-            with mock.patch.object(html_to_pptx, "HAS_PLAYWRIGHT", False):
+            with mock.patch.object(html_to_pptx, "HAS_PLAYWRIGHT", False), mock.patch.object(html_to_pptx.ru, "find_browser", return_value=None):
                 fb_res = html_to_pptx.compile_html_to_pptx(cover_html, fallback_pptx, no_browser=False, do_audit=True)
+            self.assertEqual(fb_res["mode"], "static-ooxml")
             self.assertTrue(fb_res["ok"], fb_res.get("audit"))
             self.assertTrue(any("degraded-to-static-ooxml" in w for w in fb_res["warnings"]), fb_res["warnings"])
             fb_verify = verify_deck.verify_deliverables(cover_html, pptx_path=fallback_pptx, skip_render=True)

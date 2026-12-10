@@ -57,23 +57,23 @@ class TestTier1CompilationAndMedia(unittest.TestCase):
             web_html = td_path / "web" / "index.html"
             ds_res = deck_shell.assemble_from_slides_dir(slides_dir, web_html, theme_path=theme_file, ratio="16:9")
             self.assertTrue(ds_res["ok"])
-            self.assertEqual(ds_res["slide_count"], 4)
+            self.assertEqual(ds_res["slide_count"], 9)
 
             out_pptx = td_path / "dist" / "deck.pptx"
             pptx_res = html_to_pptx.compile_html_to_pptx(web_html, out_pptx, no_browser=True, do_audit=True)
             self.assertTrue(pptx_res["ok"], pptx_res.get("audit"))
-            self.assertEqual(pptx_res["slide_count"], 4)
+            self.assertEqual(pptx_res["slide_count"], 9)
 
             audit = pptx_res["audit"]
             self.assertTrue(audit["ok"], audit["issues"])
-            self.assertGreaterEqual(audit["editable_text_shapes"], 10)
-            self.assertGreaterEqual(audit["native_vector_shapes"], 8)
+            self.assertGreaterEqual(audit["editable_text_shapes"], 25)
+            self.assertGreaterEqual(audit["native_vector_shapes"], 16)
             self.assertEqual(audit["native_tables"], 1)
             self.assertEqual(audit["morph_transitions"], 1)
 
             # Round-trip extraction via pure-stdlib extract_pptx_lite
             extracted = extract_pptx_lite.extract_pptx_package(out_pptx)
-            self.assertEqual(extracted["slide_count"], 4)
+            self.assertEqual(extracted["slide_count"], 9)
             self.assertEqual(extracted["slide_size_in"], [13.33, 7.5])
             self.assertEqual(extracted["notes_slides"], 1)
             self.assertIn("Deterministic Agent Orchestration", extracted["slides"][0]["title"])
@@ -81,21 +81,24 @@ class TestTier1CompilationAndMedia(unittest.TestCase):
             self.assertEqual(len(extracted["slides"][2]["tables"]), 1)
             self.assertEqual(extracted["slides"][2]["tables"][0][0][0], "Dimension")
 
-            # Verify HTML <-> PPTX parity gate
+            # Verify HTML <-> PPTX parity gate (including standalone <span> cover labels & proportional table gridCols)
             verify_dir = td_path / "verify"
             v_rep = verify_deck.verify_deliverables(
                 web_html, pptx_path=out_pptx, out_dir=verify_dir, skip_render=True
             )
-            # The structural round-trip succeeds, but the current exporter drops
-            # both authored cover labels. Keep that real failure visible until fixed.
-            self.assertFalse(v_rep["verification_ok"], v_rep["issues"])
-            self.assertEqual(v_rep["pptx_text_parity"]["missing"], [
-                {"slide": 1, "kind": "slide", "text": "ARCHITECTURE BRIEFING"},
-                {"slide": 1, "kind": "slide", "text": "2026 Q4"},
-            ])
+            self.assertTrue(v_rep["verification_ok"], v_rep["issues"])
+            self.assertEqual(v_rep["pptx_text_parity"]["missing"], [])
             self.assertIn("structural_html", v_rep["verified_tiers"])
             self.assertIn("structural_pptx", v_rep["verified_tiers"])
+            self.assertIn("pptx_text_parity", v_rep["verified_tiers"])
             self.assertTrue((verify_dir / "verification-report.json").is_file())
+            with zipfile.ZipFile(out_pptx, "r") as zf:
+                s3_root = ET.fromstring(zf.read("ppt/slides/slide3.xml"))
+            a_ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+            col_ws = [int(c.get("w", "0")) for c in s3_root.findall(".//a:tblGrid/a:gridCol", a_ns)]
+            self.assertEqual(len(col_ws), 3)
+            self.assertLess(col_ws[0], col_ws[1])
+            self.assertLess(col_ws[1], col_ws[2])
 
     def test_html_to_pptx_manifest_fallback_and_bleed_guard(self) -> None:
         with tempfile.TemporaryDirectory() as td:

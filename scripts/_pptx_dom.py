@@ -20,6 +20,15 @@ EXTRACT_JS = r"""
     }
     return true;
   };
+  const effOpacity = el => {
+    let op = 1;
+    for (let p = el; p; p = p.parentElement) {
+      const v = parseFloat(getComputedStyle(p).opacity || '1');
+      if (Number.isFinite(v)) op *= v;
+      if (p === active) break;
+    }
+    return op;
+  };
   const zeroSizedImg = el => {
     const aw = el.getAttribute('width');
     const ah = el.getAttribute('height');
@@ -108,7 +117,7 @@ EXTRACT_JS = r"""
       const b = box(range.getBoundingClientRect());
       if (!b.w || !b.h) return;
       const item = {...b, kind: 'text', text: chunk.trim().replace(/\s+/gu, ' '), fs: parseFloat(cs.fontSize),
-                    bold: Number(cs.fontWeight) >= 650, css_color: cs.color,
+                    bold: Number(cs.fontWeight) >= 650, css_color: cs.color, opacity: effOpacity(el),
                     latin_font: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
                     morph_id: '', is_title: isHeading && !title.length, single_line: true};
       lines.push(item);
@@ -147,6 +156,8 @@ EXTRACT_JS = r"""
     }
     add(start, cursor);
   }
+  const svgMorphAtomTags = new Set(['rect', 'circle', 'ellipse', 'line', 'polygon', 'path', 'text']);
+  const validSvgMorphIds = [];
   const morphDiagnostics = [];
   const reportedDuplicates = new Set();
   for (const rec of anchorRecords) {
@@ -160,6 +171,33 @@ EXTRACT_JS = r"""
           reason: 'duplicate_morph_id',
           message: `slide ${expectedSlide}: duplicate data-morph-id '${rec.id}' appears ${count} times on the same slide; morph anchor skipped`,
         });
+      }
+      continue;
+    }
+    if (rec.el.closest('svg')) {
+      if (rec.tag === 'svg') {
+        morphDiagnostics.push({
+          slide: expectedSlide,
+          morph_id: rec.id,
+          reason: 'no_editable_textbox',
+          message: `slide ${expectedSlide}: data-morph-id '${rec.id}' on <svg> container does not map to a single shape; morph anchor skipped`,
+        });
+      } else if (rec.hasNestedMorph || rec.tag === 'g') {
+        morphDiagnostics.push({
+          slide: expectedSlide,
+          morph_id: rec.id,
+          reason: 'multiple_candidates',
+          message: `slide ${expectedSlide}: data-morph-id '${rec.id}' wraps multiple SVG elements; morph anchor skipped`,
+        });
+      } else if (!svgMorphAtomTags.has(rec.tag) || (rec.tag === 'text' && !rec.el.textContent.trim())) {
+        morphDiagnostics.push({
+          slide: expectedSlide,
+          morph_id: rec.id,
+          reason: 'no_editable_textbox',
+          message: `slide ${expectedSlide}: data-morph-id '${rec.id}' on SVG <${rec.tag}> cannot be exported as a morph shape; morph anchor skipped`,
+        });
+      } else {
+        validSvgMorphIds.push(rec.id);
       }
       continue;
     }
@@ -213,9 +251,16 @@ EXTRACT_JS = r"""
     rec.boxes[0].morph_id = rec.id;
   }
   const svgs = Array.from(active.querySelectorAll('svg'))
-    .filter(el => !el.parentElement.closest('svg') && el.getAttribute('aria-hidden')?.toLowerCase() !== 'true')
-    .map(el => box(el.getBoundingClientRect()));
-  const tables = Array.from(active.querySelectorAll('table')).map(el => box(el.getBoundingClientRect()));
+    .filter(el => !el.parentElement.closest('svg') && (el.hasAttribute('data-icon') || el.getAttribute('aria-hidden')?.toLowerCase() !== 'true') && visible(el))
+    .map(el => ({
+      ...box(el.getBoundingClientRect()),
+      css_color: getComputedStyle(el).color,
+    }));
+  const tables = Array.from(active.querySelectorAll('table')).filter(el => visible(el)).map(el => ({
+    ...box(el.getBoundingClientRect()),
+    col_widths_px: Array.from(el.rows[0]?.cells || []).map(c => box(c.getBoundingClientRect()).w),
+    row_heights_px: Array.from(el.rows || []).map(r => box(r.getBoundingClientRect()).h),
+  }));
   // Place all fragments of the primary heading first. The PPTX reader extracts
   // the actual title placeholder before other text, and its continuations follow.
   return {
@@ -224,6 +269,7 @@ EXTRACT_JS = r"""
     images,
     svgs,
     tables,
+    validSvgMorphIds,
     morphDiagnostics,
     attemptedMorphIds: Array.from(idCounts.keys()),
   };

@@ -27,6 +27,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _cdp_dom as cdp_dom
 import _layout_guards as lg
 import _pptx_copy_gate as copy_gate
 import _runtime_utils as ru
@@ -171,37 +172,55 @@ def verify_deliverables(
                         )
             pptx_report = audit
 
-    # 4. Optional Headless Browser Screenshot Capture (when Playwright & Pillow are installed)
+    # 4. Optional Headless Browser Screenshot Capture (Playwright or zero-dep CDP + Pillow)
     rendered_shots: list[str] = []
     contact_sheet: str | None = None
     if out_dir is not None:
         out_abs = out_dir.resolve()
         out_abs.mkdir(parents=True, exist_ok=True)
-        if not skip_render and h2p.HAS_PLAYWRIGHT and mt.HAS_PILLOW:
-            try:
-                with h2p.pw_sync.sync_playwright() as p:
-                    browser = ru.launch_chromium(p, headless=True)
-                    ctx = browser.new_context(viewport={"width": cw, "height": ch}, device_scale_factor=1)
-                    page = ctx.new_page()
-                    uri = html_abs.as_uri()
-                    shot_paths: list[Path] = []
-                    for idx in range(1, len(html_slides) + 1):
-                        if slides_filter and idx not in slides_filter:
-                            continue
-                        page.goto(f"{uri}?slide={idx}", wait_until="load", timeout=15000)
-                        sp = out_abs / f"html-s{idx:02d}.png"
-                        page.screenshot(path=str(sp))
-                        shot_paths.append(sp)
-                        rendered_shots.append(str(sp))
-                    ctx.close()
-                    browser.close()
-                if shot_paths:
-                    verified_tiers.append("browser_screenshots")
-                    sheet_p = out_abs / "html-overview.png"
-                    mt.stitch_contact_sheet(shot_paths, sheet_p, cols=min(2, len(shot_paths)))
-                    contact_sheet = str(sheet_p)
-            except Exception as exc:
-                warnings.append(f"headless screenshot capture skipped: {exc}")
+        if not skip_render and mt.HAS_PILLOW:
+            uri = html_abs.as_uri()
+            shot_paths: list[Path] = []
+            last_render_err: Exception | None = None
+            if h2p.HAS_PLAYWRIGHT and h2p.pw_sync is not None:
+                try:
+                    with h2p.pw_sync.sync_playwright() as p:
+                        browser = ru.launch_chromium(p, headless=True)
+                        ctx = browser.new_context(viewport={"width": cw, "height": ch}, device_scale_factor=1)
+                        page = ctx.new_page()
+                        for idx in range(1, len(html_slides) + 1):
+                            if slides_filter and idx not in slides_filter:
+                                continue
+                            page.goto(f"{uri}?slide={idx}", wait_until="load", timeout=15000)
+                            sp = out_abs / f"html-s{idx:02d}.png"
+                            page.screenshot(path=str(sp))
+                            shot_paths.append(sp)
+                        ctx.close()
+                        browser.close()
+                except Exception as exc:
+                    last_render_err = exc
+                    shot_paths.clear()
+            if not shot_paths and ru.find_browser():
+                try:
+                    with cdp_dom.CdpBrowserSession(cw, ch) as sess:
+                        for idx in range(1, len(html_slides) + 1):
+                            if slides_filter and idx not in slides_filter:
+                                continue
+                            sess.goto_slide(uri, idx)
+                            sp = out_abs / f"html-s{idx:02d}.png"
+                            sp.write_bytes(sess.screenshot_png())
+                            shot_paths.append(sp)
+                except Exception as exc:
+                    last_render_err = exc
+                    shot_paths.clear()
+            if shot_paths:
+                rendered_shots.extend(str(sp) for sp in shot_paths)
+                verified_tiers.append("browser_screenshots")
+                sheet_p = out_abs / "html-overview.png"
+                mt.stitch_contact_sheet(shot_paths, sheet_p, cols=min(2, len(shot_paths)))
+                contact_sheet = str(sheet_p)
+            elif last_render_err is not None:
+                warnings.append(f"headless screenshot capture skipped: {last_render_err}")
 
     ok = len(issues) == 0
     report: dict[str, Any] = {
