@@ -69,6 +69,6 @@
     <text x="538" y="299" text-anchor="end" fill="#F0F2F7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">Editable text · SVG · Morph</text>
 
     <text x="26" y="330" fill="#C3CAD8" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">Regression Suite</text>
-    <text x="538" y="330" text-anchor="end" fill="#F0F2F7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">12 / 12 tests · Tier 0 + Tier 1</text>
+    <text x="538" y="330" text-anchor="end" fill="#F0F2F7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">Exit 0 · Tier 0 + Tier 1 gates</text>
   </g>
 </svg>

@@ -6,8 +6,7 @@ reference drafts) and writes a structured `verify/verification-report.json`:
   1. HTML static & accessibility audit via `lint_deck.py` (offline safety, contrast, SVG
      viewBox/a11y, anti-slop rules, floating bleed cutout heuristic).
   2. HTML <-> PPTX structural & copy parity via `extract_pptx_lite.py` + `html_to_pptx.audit_compiled_pptx`:
-     verifies exact slide count match, zero rasterized-only slides, heading copy preservation,
-     table count parity, and `<img>` vs `<p:pic>` parity.
+     checks slide count, editable slide text, table count, and image structure.
   3. Reference layout polarity & background parity via `measure_slide_layout.py` when
      `--ref-dir` and `Pillow` are present.
   4. Honest verification tier reporting (`structural_html`, `structural_pptx`, `ref_parity`,
@@ -28,6 +27,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _pptx_copy_gate as copy_gate
 import _runtime_utils as ru
 import extract_pptx_lite as epl
 import html_to_pptx as h2p
@@ -119,6 +119,7 @@ def verify_deliverables(
 
     # 3. Optional Native PPTX Parity Audit
     pptx_report: dict[str, Any] | None = None
+    text_parity: dict[str, Any] | None = None
     if pptx_path is not None and not skip_pptx:
         p_abs = pptx_path.resolve()
         if not p_abs.is_file():
@@ -133,6 +134,13 @@ def verify_deliverables(
             )
             issues.extend(audit["issues"])
             extracted = epl.extract_pptx_package(p_abs)
+            text_parity = copy_gate.check_copy(raw_html, extracted['slides'], slides_filter)
+            if text_parity['checked_slides']:
+                verified_tiers.append('pptx_text_parity')
+            for missing in text_parity['missing']:
+                text = missing['text']
+                excerpt = text if len(text) <= 120 else text[:117] + '…'
+                issues.append(f"slide {missing['slide']}: pptx-missing-text ({missing['kind']}) {excerpt!r}")
             for idx, h_sl in enumerate(html_slides):
                 s_num = idx + 1
                 if slides_filter and s_num not in slides_filter:
@@ -146,13 +154,6 @@ def verify_deliverables(
                     issues.append(
                         f"slide {s_num}: pptx-table-mismatch (HTML has {len(html_tbls)}, PPTX has {len(p_sl['tables'])})"
                     )
-                # Check primary heading text exists in PPTX slide text
-                h_titles = [e["text"] for e in h_sl["elements"] if e["kind"] == "text" and e.get("is_title")]
-                pptx_all_text = " ".join([p_sl["title"]] + p_sl["texts"])
-                for ht in h_titles:
-                    snippet = ht[:18].strip()
-                    if snippet and snippet not in pptx_all_text:
-                        issues.append(f"slide {s_num}: missing headline text {snippet!r} in compiled PPTX")
                 if html_imgs:
                     # Only flag missing images if source image actually existed on disk
                     existing_imgs = [
@@ -209,6 +210,7 @@ def verify_deliverables(
             t for t in ("browser_screenshots", "soffice_pptx_render") if t not in verified_tiers
         ],
         "pptx_audit": pptx_report,
+        "pptx_text_parity": text_parity,
         "ref_summary": ref_summary,
         "screenshots": rendered_shots,
         "contact_sheet": contact_sheet,

@@ -8,7 +8,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/zh-CN/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="./assets/readme/zh-CN/hero-light.svg">
-    <img src="./assets/readme/zh-CN/hero-light.svg" width="100%" alt="otto-slide 中文主视觉：左侧展示 16:9、3:4、9:16 与 1:1 多画幅双轨幻灯片与图文组卡定位，右侧样张对照 Track A 52 类放大 SVG 图谱与 Track B 母图换镜头派生，并列出 16x8 矩阵最低 4.65:1 对比度、原生 OOXML 编译与 12 项单测通过读数">
+    <img src="./assets/readme/zh-CN/hero-light.svg" width="100%" alt="otto-slide 中文主视觉：左侧展示 16:9、3:4、9:16 与 1:1 多画幅双轨幻灯片与图文组卡定位，右侧样张对照 Track A 52 类放大 SVG 图谱与 Track B 母图换镜头派生，并列出 16x8 矩阵最低 4.65:1 对比度、原生 OOXML 编译与 Tier 0 + Tier 1 单测门禁读数">
   </picture>
 </p>
 
@@ -33,7 +33,7 @@ Tier 0 核心层仅依赖 **Python 3.10+ 标准库**（Windows 常用 `python` �
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-**Done when:** 终端输出 `Ran 12 tests ... OK` 且退出码为 `0`（本机装有 `Pillow` 时会一并运行 Tier 1 媒体裁切与骨架测量测试，未安装则自动跳过）。
+**Done when:** 测试退出码为 `0` 且无失败用例（输出 `OK` 或 `OK (skipped=...)`；缺少 `Pillow`、`playwright` 等可选依赖时允许对应测试跳过）。
 
 ### 2. 配置要求
 
@@ -77,6 +77,14 @@ python scripts/verify_contrast.py --export-theme corporate:paired > web/theme.js
 python scripts/deck_shell.py --slides-dir assets/layouts --theme web/theme.json --out web/index.html
 python scripts/lint_deck.py web/index.html --offline --strict-svg
 ```
+
+如果不想只凭封面选风格，可以生成 **3 × 3 叙事预览**（仅 16:9）：
+
+```bash
+python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.json --out preview/story-options.html
+```
+
+离线打开 `preview/story-options.html`。三种方向使用完全相同的封面、证据和结论，点任一页可放大。要换成自己的内容，复制[示例 JSON](assets/previews/global-ev-sales.zh-CN.json)，填简短文案和 2–4 项非负数值；`highlight` 是从 0 开始的重点项索引。示例数据来自 [IEA《Global EV Outlook 2025》](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/)。选定后从同名 JSON 取 `options[].theme`；预览板不是正式演示或 PPTX 导出的输入。不传 `--story` 时仍生成封面预览。
 
 直接在浏览器打开 `web/index.html`：支持方向键与触屏滑动翻页，按 **`O`** 打开去重 ID 实时缩略图总览，按 **`S`** 开关演讲者备注浮层，按 `Ctrl/Cmd + P` 直接导出零黑边 `16:9` 矢量 PDF。也可以直接向 Agent 提需求：
 
@@ -167,12 +175,12 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/doctor.py`](./scripts/doctor.py) | Tier 0（标准库） | 探测 Python 依赖、本机浏览器 / LibreOffice 路径及生图环境变量配置状态（密钥零回显） |
 | [`scripts/verify_contrast.py`](./scripts/verify_contrast.py) | Tier 0（标准库） | 校验 `16×8` 全矩阵对比度、自定义 Hex 组合、Client Profile 或 `--export-theme` 导出主题 JSON |
 | [`scripts/extract_pptx_lite.py`](./scripts/extract_pptx_lite.py) | Tier 0（标准库） | 基于 `zipfile` + XML 零依赖拆解存量 `.pptx` 标题、正文、表格、演讲备注与 SHA-256 去重媒体图 |
-| [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0（标准库） | 生成 3 套版式与配色差异鲜明的 HTML 封面对比看板，低对比品牌色自动拉升至 `≥ 4.5:1` |
+| [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0（标准库） | 生成 3 套 HTML 封面对比看板或 `--story` `3 × 3` 叙事预览，低对比品牌色自动拉升至 `≥ 4.5:1` |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0（标准库） | 宿主中立可选生图 CLI（支持 `GEMINI_API_KEY` / `OPENAI_API_KEY`、`--ref` 参考图与 `--dry-run`） |
 | [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0（标准库） | 将 `web/slides/s01..sNN.html` 与 `web/theme.json` 合并为单文件离线 `web/index.html`（含 `O` 全览、`S` 备注、弹簧与 PDF 打印） |
 | [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0（标准库） | 校验离线无外链安全、SVG `viewBox`/无障碍命名、根变量对比度、单页字数预算与反模板感禁令 |
 | [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 将 HTML/SVG 演示稿或 `--from-manifest` 编译为原生可编辑 OOXML `.pptx`（可选联动 Playwright 补充实时 DOM 坐标） |
-| [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | 对账 HTML ↔ `.pptx` 页数、标题、表格数、嵌入图与出血贴边约束，支持按需无头浏览器截图 |
+| [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | 逐页核对 HTML ↔ `.pptx` 结构与可编辑文字（含 SVG 标签和表格单元格），支持按需无头浏览器截图 |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1（`Pillow`） | 聚合 `brand-ref`、`prepare-ref`、`stitch`、`crop`（遮罩/边缘渐隐/纯色底合成/出血检测）、`sheet-slice` 与 `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1（`Pillow`） | 吸取设计稿主色、判断底图纹理能量（`backdrop_recommendation`）、提取左右内容包围盒与标题估算字高 |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | 参考规范 | 多画幅像素换算（`2px = 1pt`）、四路素材路由协议与 HTML / PPTX 双端一镜到底约定 |
@@ -210,7 +218,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **宿主兼容** | 宿主中立 `SKILL.md`，兼容任意支持标准技能目录的编码与对话智能体 |
 | **Tier 0 运行时** | Python 3.10+ 纯标准库，零 `pip` / 零 `npm` 依赖即可完成 HTML 演示稿、旧稿拆解与静态 OOXML `.pptx` 构建 |
 | **Tier 1 运行时** | 安装 `Pillow` 解锁设计稿吸色测量、羽化裁切与图片包导出；安装 `playwright` + Chromium 可选增强实时 DOM 几何测量 |
-| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + 本地 Chrome）实机通过全部 12 项单元测试与双主题 README 浏览器渲染 QA |
+| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + Playwright/Chromium + 本地 Chrome）实机通过全量单元测试与双主题 README 浏览器渲染 QA |
 | **macOS / Linux** | 基于跨平台 `pathlib`、UTF-8 标准流与通用浏览器 / LibreOffice 路径探测实现（待原生机器实测验证） |
 
 ### 数据隐私与写盘边界

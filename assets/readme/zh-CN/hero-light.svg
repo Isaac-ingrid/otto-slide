@@ -69,6 +69,6 @@
     <text x="538" y="301" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">可编辑文本 · SVG 形状 · Morph</text>
 
     <text x="26" y="332" fill="#383E4C" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="18">单测与邻近路由</text>
-    <text x="538" y="332" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">12 / 12 通过 · 13 邻近零冲突</text>
+    <text x="538" y="332" text-anchor="end" fill="#131620" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">退出码 0 · Tier 0 + Tier 1</text>
   </g>
 </svg>

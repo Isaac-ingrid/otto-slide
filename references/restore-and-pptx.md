@@ -53,16 +53,21 @@
 
 ## 四、原生可编辑 `.pptx` 编译与双端核验（Tier 1）
 
-当用户需要 `.pptx` 交付时，先查看 `doctor.py` 的 `pptx_mode`：
+交付 `.pptx` 前，先看 `doctor.py` 的 `pptx_mode`。无论走哪条编译路径，交付前都运行 `verify_deck.py --html web/index.html --pptx dist/deck.pptx --out-dir verify`：它会逐页回读可编辑文字与表格单元格，核对标题、正文、独立标签及 SVG `<text>`；缺失报告写在 `pptx_text_parity.missing`，命令退出码为 1。`--skip-render` 只跳过截图，不跳过文字验收。编译器自己的结构审计通过，不代表文字保真。
+
+文字验收基于静态 HTML，忽略空白及换行差异，不计自动生成的舞台页眉、讲稿备注、SVG 无障碍描述和显式隐藏的内容（`hidden`、`aria-hidden="true"` 或内联 `display:none` / `visibility:hidden`）。它不解析样式表可见性、脚本生成文字、伪元素或图片中的文字，也不证明阅读顺序、布局和字体一致。核验失败时，不把 PPTX 草稿当成品交付；修正后重验，或先交付已验证的 HTML/PDF。
+
+按运行时选择：
 
 1. **标准 DOM 几何 + 原生 SVG 图元编译**（`pptx_mode == "dom-playwright"`，已安装 `python-pptx` + `Pillow` + `lxml` + `playwright` 及浏览器）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --html web/index.html --out dist/deck.pptx --audit --json
    <python> "<SKILL_DIR>/scripts/verify_deck.py" --html web/index.html --pptx dist/deck.pptx --out-dir verify --json
    ```
-   * 所有文字经 DOM `Range.getClientRects()` 转为原生可编辑文本框（零文字栅格化，粗体英文大标与 KPI 保持 `letter-spacing: 0` 防粘连）；
+   * 普通 HTML 可见文字用 Chromium 的 DOM Range 量测，独立标签与内联文字都可导出为原生文本框；保留测得的位置、换行、基本字号和颜色。长段落或混合样式可能拆成多个可编辑文本框。此路径不会把所有 CSS 边框、背景、排版、网页链接和字体原样移植到 PowerPoint，需另做版面复核；
    * 规则内联 `<svg>`（仅含 `<rect>`、`<circle>`、`<ellipse>`、`<line>`、`<polyline>`、`<polygon>`、`<text>` 的纯几何架构/柱状图）优先映射为原生 PowerPoint 矢量形状与可编辑文本框；带复杂贝塞尔曲线、渐变或遮罩的 `<svg>` 自动以 `2x DPR` 高清透明图兜底；
-   * 相邻页带相同 `data-morph-id="hero"` 的锚点元素自动写入 `!!hero` 命名配对与 `<p159:morph option="byObject"/>` 平滑切换。
+   * `data-morph-id="<id>"` 文本锚点必须挂在能明确对应**单个可编辑文本框**的元素上（如单行标题 `<h1>`/`<h2>` 或独立名称 `<strong data-morph-id="steward">Steward</strong>`），图片锚点直接挂在单个 `<img data-morph-id="...">`（或 manifest `image` 元素）上，HTML 与 PPTX 共用同一属性，不新增网页或 PPTX 专用属性。若文本容器含多个候选、元素文字拆成多个文本框或同页 ID 重复，导出器保留全部文字、不生成 `!!<id>`（不静默赋给第一个子文本），并在 `diagnostics` 中输出带页码与 ID 的诊断；
+   * 转场按目标页 `transition` 判断：`none` 不得因共享 ID 写入 Morph；`auto` 或 `morph` 仅在找到有效相邻配对（文本配文本、图片配图片）时写入 `!!<id>` 与 `<p159:morph option="byObject"/>`；显式 `morph` 找不到有效配对时自动降级为 `<p:fade/>` 淡入、报告原因，且不计入 `morph_transitions`。网页端页内 CSS/WAAPI 动画与点击步进不会导出为 PPTX `<p:timing>` 序列（导出页收敛为静态终态），关键比较关系须留在静态画面里，且 HTML 与 PowerPoint/WPS 需分开核验。
 2. **无无头浏览器回退路径**（`pptx_mode == "manifest-fallback"`，有 `python-pptx` + `Pillow` 但无法启动无头 Chromium）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --from-manifest deck-manifest.json --out dist/deck.pptx --audit --json

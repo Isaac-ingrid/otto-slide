@@ -25,6 +25,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import _runtime_utils as ru
+import _story_preview as sp
 import deck_shell as ds
 import verify_contrast as vc
 
@@ -217,9 +218,15 @@ def generate_style_preview(
     brand_color: str | None = None,
     presets: list[str] | None = None,
     ratio: str = "16:9",
+    story_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Generate a 3-option visual style chooser HTML and sibling JSON theme presets."""
+    """Generate a 3-option cover or story comparison and sibling JSON theme presets."""
     canvas_w, canvas_h, ratio_str = ds.resolve_canvas_dimensions(ratio=ratio)
+    if story_path is not None and ratio_str != "16:9":
+        raise ValueError("--story currently supports only the 16:9 canvas")
+    story = sp.load_story(story_path) if story_path is not None else None
+    if story is not None:
+        title = story["title"]
     directions = [dict(d) for d in DEFAULT_DIRECTIONS]
     if presets:
         for i, spec in enumerate(presets[:3]):
@@ -262,6 +269,19 @@ def generate_style_preview(
             "tokens": resolved["tokens"],
         }
 
+        options_summary.append(
+            {
+                "id": d["id"],
+                "badge": d["badge"] if story is None else sp.DIRECTION_NAMES[idx - 1],
+                "skin": resolved["skin"],
+                "palette": resolved["palette"],
+                "font_style": d["font_style"],
+                "brand_color_adjusted": brand_adjusted,
+                "theme": theme_export,
+            }
+        )
+        if story is not None:
+            continue
         inner_slide = _render_card_canvas_inner(
             d,
             resolved,
@@ -294,19 +314,7 @@ def generate_style_preview(
       </article>"""
         )
 
-        options_summary.append(
-            {
-                "id": d["id"],
-                "badge": d["badge"],
-                "skin": resolved["skin"],
-                "palette": resolved["palette"],
-                "font_style": d["font_style"],
-                "brand_color_adjusted": brand_adjusted,
-                "theme": theme_export,
-            }
-        )
-
-    page_html = f"""<!DOCTYPE html>
+    page_html = sp.render_story(story, options_summary) if story is not None else f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -504,7 +512,8 @@ def generate_style_preview(
 
 def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Generate a 3-direction HTML cover style preview board.")
+    parser = argparse.ArgumentParser(description="Compare three visual directions as covers or 3-page stories.")
+    parser.add_argument("--story", type=Path, help="Story JSON (16:9 only; supplies all slide copy and data)")
     parser.add_argument("--title", type=str, default="Deterministic Slide Architecture", help="Cover headline")
     parser.add_argument("--subtitle", type=str, default="Dual-track visual synthesis with 16x8 WCAG contrast and native PPTX.", help="Cover subtitle")
     parser.add_argument("--kicker", type=str, default="OTTO-SLIDE PREVIEW", help="Top eyebrow / kicker text")
@@ -529,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
             brand_color=args.brand_color,
             presets=preset_list,
             ratio=args.ratio,
+            story_path=args.story,
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)

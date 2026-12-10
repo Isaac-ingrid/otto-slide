@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$heading · $title</title>
+<link rel="icon" href="data:,">
+<style>
+$font_faces
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(20px, 4vw, 64px); color: #232820; background: #f2f0e9; font-family: system-ui, 'Microsoft YaHei', sans-serif; }
+.board-head, .board { max-width: 1600px; margin-inline: auto; }
+.board-head { padding-block: 0 22px; border-bottom: 1px solid #b2b3a8; margin-bottom: 22px; }
+.eyebrow { color: #455442; font: 700 12px/1.4 ui-monospace, monospace; letter-spacing: .16em; }
+h1 { font-size: clamp(30px, 4vw, 57px); letter-spacing: -.035em; margin: .14em 0; line-height: 1.14; }
+.board-head p { margin: 10px 0 0; color: #505b4e; line-height: 1.5; }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2vw, 30px); }
+.direction { min-width: 0; }
+.direction-head { display: flex; gap: 12px; align-items: center; min-height: 58px; }
+.direction-head h2 { font-size: 15px; line-height: 1.4; margin: 0; }
+.direction-head p { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: #505b4e; }
+.index { background: #222b23; color: #fff; font: 700 13px/32px ui-monospace, monospace; text-align: center; width: 32px; flex: none; }
+.specimen { margin: 0 0 14px; }
+.specimen figcaption { font-size: 12px; margin: 6px 0; color: #505b4e; }
+.specimen figcaption span { font: 700 11px ui-monospace, monospace; margin-right: .5em; }
+.viewport { position: relative; width: 100%; aspect-ratio: 16 / 9; container-type: inline-size; }
+.slide { height: 100%; min-width: 0; background: var(--bg); color: var(--ink); font: 500 2.9cqw/1.42 var(--body); padding: 5cqw 6cqw; display: grid; grid-template-rows: auto 1fr; gap: 3cqw; overflow: hidden; overflow-wrap: anywhere; }
+.slide h3, .slide p { margin: 0; }
+.slide h3 { font: 780 6.8cqw/1.12 var(--heading); letter-spacing: -.027em; text-wrap: balance; }
+.slide p { color: var(--ink_muted); }
+.folio { display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; color: var(--accent); font-size: 1.95cqw; font-weight: 750; }
+.folio span:last-child { flex: none; font-family: var(--num); color: var(--ink_muted); }
+.cover-copy p, .takeaway p { margin-top: 2.6cqw; max-width: 53cqw; }
+.metric { display: grid; gap: .35cqw; align-content: end; }
+.metric strong { font: 850 6.4cqw/1.06 var(--num); letter-spacing: -.035em; color: var(--accent); }
+.metric span { color: var(--ink_muted); font-size: 2.5cqw; }
+.evidence { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 2cqw; }
+.evidence-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5cqw; }
+.evidence-heading h3 { font-size: 5.2cqw; }
+.evidence-heading > span { flex: 0 1 auto; color: var(--ink_muted); font-size: 2.3cqw; }
+.observations { padding: 0; list-style: none; margin: 0; min-height: 0; }
+.observation { min-width: 0; }
+.period { font-weight: 650; }
+.reading { font: 750 3.5cqw/1.1 var(--num); color: var(--ink); }
+.featured .reading, .featured .period { color: var(--accent); font-weight: 850; }
+.bar-slot { display: none; }
+.bar-slot i { display: block; background: var(--ink_muted); }
+.featured .bar-slot i { background: var(--accent); }
+p.source { font-size: 1.95cqw; line-height: 1.32; }
+.takeaway { align-self: center; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A / Paper: asymmetric cover, ruled data ledger, marginal takeaway. */
+.editorial .slide { border-top: .7cqw solid var(--ink); }
+.editorial .cover { grid-template: auto 1fr / 1.17fr 1fr; align-items: end; }
+.editorial .folio { border-bottom: 1px solid var(--border); padding-bottom: 1.25cqw; grid-column: 1 / -1; }
+.editorial .cover-copy { align-self: center; }
+.editorial .cover h3 { font-weight: 730; text-wrap: wrap; }
+.editorial .metric { border-left: 1px solid var(--border); padding-left: 3cqw; min-height: 15cqw; }
+.editorial .metric strong { font-size: 5.1cqw; }
+.editorial .observations { display: grid; align-content: center; }
+.editorial .observation { border-bottom: 1px solid var(--border); padding: 1.2cqw 0; display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; }
+.editorial .takeaway { display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: 5cqw; padding-block: 3cqw; border-block: 1px solid var(--border); }
+.editorial .takeaway h3 { font-size: 6.15cqw; }
+.editorial .takeaway p { margin: 0; }
+
+/* B / Research: annotated grid, aligned values, decision headline. */
+.research .slide { border-left: .8cqw solid var(--accent); }
+.research .cover-copy { align-self: end; max-width: 74cqw; }
+.research .metric { grid-template-columns: auto 1fr; align-items: baseline; gap: 3cqw; border-top: 1px solid var(--border); padding-top: 1.7cqw; }
+.research .metric strong { font-size: 5.5cqw; }
+.research .observations { display: grid; align-content: center; gap: 1.7cqw; }
+.research .observation { display: grid; grid-template-columns: 15cqw minmax(0, 1fr) 20cqw; align-items: center; gap: 2cqw; }
+.research .bar-slot { display: block; background: var(--border); }
+.research .bar-slot i { width: var(--extent); height: 1.5cqw; }
+.research .reading { text-align: right; }
+.research .takeaway { border-left: .65cqw solid var(--accent); padding-left: 3.5cqw; }
+
+/* C / Stage: asymmetric opening, columns, centered final statement. */
+.stage .cover { grid-template-rows: auto auto 1fr; }
+.stage .cover h3 { max-width: 76cqw; }
+.stage .metric { padding-bottom: 1cqw; }
+.stage .metric strong { font-size: 10cqw; }
+.stage .observations { display: flex; gap: 4cqw; justify-content: space-between; }
+.stage .observation { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; text-align: center; gap: .6cqw; font-size: 2.45cqw; }
+.stage .reading { grid-row: 1; }
+.stage .period { grid-row: 3; }
+.stage .bar-slot { grid-row: 2; display: flex; justify-content: center; align-items: flex-end; border-bottom: 1px solid var(--ink_muted); }
+.stage .bar-slot i { width: 50%; height: var(--extent); }
+.stage .takeaway { text-align: center; border-top: .5cqw solid var(--accent); padding: 3.4cqw 1cqw 0; }
+.stage .takeaway p { margin-inline: auto; }
+
+.open { position: absolute; inset: 0; border: 0; background: transparent; cursor: zoom-in; text-align: right; }
+.open span { position: absolute; right: 5px; bottom: 5px; padding: 2px 6px; color: #fff; background: #283129; line-height: 1.35; }
+.open:focus-visible, .close:focus-visible { outline: 3px solid #24707b; outline-offset: 3px; }
+dialog { width: min(94vw, 1450px, calc((100dvh - 75px) * 16 / 9)); max-width: none; max-height: none; border: 0; padding: 0; background: #f2f0e9; color: #232820; }
+dialog::backdrop { background: #151c18df; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; font-size: 13px; }
+.close { padding: 6px 10px; border: 1px solid #6c7669; color: #232820; background: transparent; font: inherit; cursor: pointer; }
+@media (max-width: 780px) {
+  .board { grid-template-columns: 1fr; max-width: 620px; }
+  .direction + .direction { border-top: 1px solid #b2b3a8; padding-top: 12px; }
+}
+</style>
+</head>
+<body>
+<header class="board-head">
+  <div class="eyebrow">OTTO–SLIDE / STUDY · 3 × 3</div>
+  <h1>$heading</h1>
+  <p>$intro</p>
+</header>
+<main class="board">$directions</main>
+<dialog aria-labelledby="zoom-title">
+  <div class="dialog-head"><strong id="zoom-title"></strong><form method="dialog"><button class="close" autofocus>$close</button></form></div>
+  <div class="zoom-content"></div>
+</dialog>
+<script>
+(() => {
+  const dialog = document.querySelector('dialog');
+  const stage = dialog.querySelector('.zoom-content');
+  document.querySelectorAll('.open').forEach(button => button.addEventListener('click', () => {
+    const direction = button.closest('.direction');
+    const viewport = document.createElement('div');
+    viewport.className = 'viewport';
+    viewport.append(button.previousElementSibling.cloneNode(true));
+    stage.className = direction.className;
+    stage.style.cssText = direction.style.cssText;
+    stage.replaceChildren(viewport);
+    dialog.querySelector('#zoom-title').textContent = direction.querySelector('h2').textContent + ' · ' + button.dataset.label;
+    dialog.showModal();
+  }));
+  dialog.addEventListener('close', () => stage.replaceChildren());
+})();
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+from _pptx_dom import EXTRACT_JS
 import _runtime_utils as ru
 
 try:
@@ -694,58 +695,56 @@ class _StaticDeckParser(HTMLParser):
 # ---------------------------------------------------------------------------
 # Optional Live Playwright DOM Enricher (when `playwright` + browser exist)
 # ---------------------------------------------------------------------------
-_DOM_EXTRACT_JS = """
-() => {
-  const stage = document.getElementById('deck-stage') || document.querySelector('.deck-stage');
-  const active = stage ? stage.querySelector('.slide.is-active') : document.querySelector('.slide');
-  if (!active) return null;
-  const sr = active.getBoundingClientRect();
-  const cw = active.offsetWidth || 1920;
-  const ch = active.offsetHeight || 1080;
-  const sx = sr.width > 0 ? cw / sr.width : 1;
-  const sy = sr.height > 0 ? ch / sr.height : 1;
-  const toBox = (r) => ({
-    x: (r.left - sr.left) * sx,
-    y: (r.top - sr.top) * sy,
-    w: r.width * sx,
-    h: r.height * sy
-  });
-  const svgs = Array.from(active.querySelectorAll('svg')).map((el) => toBox(el.getBoundingClientRect()));
-  const tables = Array.from(active.querySelectorAll('table')).map((el) => toBox(el.getBoundingClientRect()));
-  const imgs = Array.from(active.querySelectorAll('img')).map((el) => ({ src: el.getAttribute('src') || '', ...toBox(el.getBoundingClientRect()) }));
-  return { svgs, tables, imgs };
-}
-"""
-
-
 def _try_enrich_with_playwright(html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int) -> bool:
     if not HAS_PLAYWRIGHT:
         return False
+    staged = []
     try:
         file_url = html_path.resolve().as_uri()
         with pw_sync.sync_playwright() as p:
             browser = ru.launch_chromium(p, headless=True)
-            context = browser.new_context(viewport={"width": canvas_w, "height": canvas_h}, device_scale_factor=1)
+            context = browser.new_context(viewport={"width": canvas_w, "height": canvas_h},
+                                          device_scale_factor=1, offline=True, reduced_motion="reduce")
             page = context.new_page()
             for sl in slides_ir:
                 s_idx = sl["slide_number"]
                 page.goto(f"{file_url}?slide={s_idx}", wait_until="load", timeout=15000)
-                dom_data = page.evaluate(_DOM_EXTRACT_JS)
+                page.wait_for_function("document.fonts.status === 'loaded'", timeout=5000)
+                dom_data = page.evaluate(EXTRACT_JS, s_idx)
                 if not isinstance(dom_data, dict):
-                    continue
-                svg_boxes = [b for b in (dom_data.get("svgs") or []) if b.get("w", 0) > 40 and b.get("h", 0) > 40]
-                svg_els = [e for e in sl["elements"] if e["kind"] == "svg"]
-                for el, box in zip(svg_els, svg_boxes):
-                    el.update({"x": box["x"], "y": box["y"], "w": box["w"], "h": box["h"]})
-                tbl_boxes = [b for b in (dom_data.get("tables") or []) if b.get("w", 0) > 40]
-                tbl_els = [e for e in sl["elements"] if e["kind"] == "table"]
-                for el, box in zip(tbl_els, tbl_boxes):
-                    el.update({"x": box["x"], "y": box["y"], "w": box["w"], "h": box["h"]})
+                    return False
+                artwork = []
+                for el in sl["elements"]:
+                    if el["kind"] not in ("text", "image"):
+                        copied = dict(el)
+                        copied.pop("morph_id", None)
+                        artwork.append(copied)
+                for el in dom_data["text"]:
+                    el["color"] = resolve_color_hex(el.pop("css_color"), {}, sl["bg_hex"])
+                for kind, key in (("svg", "svgs"), ("table", "tables")):
+                    elements = [el for el in artwork if el["kind"] == kind]
+                    boxes = dom_data[key]
+                    if len(elements) == len(boxes):
+                        for el, bounds in zip(elements, boxes):
+                            if bounds["w"] > 0 and bounds["h"] > 0:
+                                el.update(bounds)
+                dom_images = [dict(im) for im in (dom_data.get("images") or [])]
+                text, title_count = dom_data["text"], dom_data["titleCount"]
+                staged.append((
+                    text[:title_count] + artwork + dom_images + text[title_count:],
+                    list(dom_data.get("morphDiagnostics") or []),
+                    list(dom_data.get("attemptedMorphIds") or []),
+                ))
             context.close()
             browser.close()
-        return True
-    except Exception:
+    except (pw_sync.Error, KeyError, TypeError, ValueError, RuntimeError):
         return False
+    # Commit only a complete DOM pass; never mix static and live text across slides.
+    for sl, (elements, morph_diags, attempted_ids) in zip(slides_ir, staged):
+        sl["elements"] = elements
+        sl["_morph_diagnostics"] = morph_diags
+        sl["_attempted_morph_ids"] = attempted_ids
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -804,10 +803,14 @@ def _make_text_sp_xml(
     color_hex: str,
     align: str = "l",
     is_title: bool = False,
+    latin_font: str = "",
+    single_line: bool = False,
 ) -> str:
     ph_xml = '<p:ph type="title"/>' if is_title else ""
     b_attr = ' b="1"' if bold else ' b="0"'
-    latin_font = "Arial Black" if (bold and fs_px >= 72) else ("Segoe UI" if not bold else "Segoe UI Semibold")
+    if not latin_font or latin_font.lower() in {"serif", "sans-serif", "monospace", "system-ui"}:
+        latin_font = "Arial Black" if (bold and fs_px >= 72) else ("Segoe UI" if not bold else "Segoe UI Semibold")
+    wrap = "none" if single_line else "square"
     sz = px_sz_hundredths(fs_px)
     algn = {"c": "ctr", "ctr": "ctr", "middle": "ctr", "r": "r", "end": "r"}.get(align, "l")
     return f"""<p:sp>
@@ -822,14 +825,14 @@ def _make_text_sp_xml(
     <a:noFill/>
   </p:spPr>
   <p:txBody>
-    <a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr>
+    <a:bodyPr wrap="{wrap}" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr>
     <a:lstStyle/>
     <a:p>
       <a:pPr algn="{algn}"/>
       <a:r>
         <a:rPr lang="zh-CN" altLang="en-US" sz="{sz}"{b_attr} spc="0" dirty="0">
           <a:solidFill><a:srgbClr val="{color_hex}"/></a:solidFill>
-          <a:latin typeface="{latin_font}"/>
+          <a:latin typeface="{_xml_esc(latin_font)}"/>
           <a:ea typeface="Microsoft YaHei"/>
         </a:rPr>
         <a:t>{_xml_esc(text)}</a:t>
@@ -1034,6 +1037,187 @@ def _compile_table_xml(
 </p:graphicFrame>"""
 
 
+def _plan_slide_morphs(slides_ir: list[dict[str, Any]]) -> tuple[list[set[str]], list[str], list[dict[str, Any]]]:
+    """Validate single-textbox / single-image morph anchors and resolve transitions per target slide."""
+    diagnostics: list[dict[str, Any]] = []
+    valid_maps: list[dict[str, str]] = []
+    attempted_sets: list[set[str]] = []
+
+    for idx, sl in enumerate(slides_ir):
+        s_num = idx + 1
+        slide_diags = [dict(d) for d in (sl.get("_morph_diagnostics") or [])]
+        diagnosed_ids = {str(d.get("morph_id") or "").strip() for d in slide_diags if str(d.get("morph_id") or "").strip()}
+        attempted = {str(m).strip() for m in (sl.get("_attempted_morph_ids") or []) if str(m).strip()}
+        candidates_by_id: dict[str, list[dict[str, Any]]] = {}
+
+        for el in sl["elements"]:
+            mid = str(el.get("morph_id") or "").strip()
+            if not mid:
+                continue
+            attempted.add(mid)
+            ekind = el.get("kind")
+            if ekind == "text":
+                candidates_by_id.setdefault(mid, []).append(el)
+            elif ekind == "image":
+                if "_media_rec" in el and el.get("_media_rec") is None:
+                    el["morph_id"] = ""
+                    if mid not in diagnosed_ids:
+                        diagnosed_ids.add(mid)
+                        slide_diags.append({
+                            "slide": s_num,
+                            "morph_id": mid,
+                            "reason": "missing_morph_image",
+                            "message": f"slide {s_num}: image with data-morph-id '{mid}' could not be embedded; morph anchor skipped",
+                        })
+                    continue
+                candidates_by_id.setdefault(mid, []).append(el)
+            else:
+                el["morph_id"] = ""
+                if mid not in diagnosed_ids:
+                    diagnosed_ids.add(mid)
+                    slide_diags.append({
+                        "slide": s_num,
+                        "morph_id": mid,
+                        "reason": "no_editable_textbox",
+                        "message": f"slide {s_num}: data-morph-id '{mid}' on {ekind} does not map to a single editable text box or picture; morph anchor skipped",
+                    })
+
+        for mid, items in candidates_by_id.items():
+            if len(items) > 1:
+                for it in items:
+                    it["morph_id"] = ""
+                if mid not in diagnosed_ids:
+                    diagnosed_ids.add(mid)
+                    slide_diags.append({
+                        "slide": s_num,
+                        "morph_id": mid,
+                        "reason": "duplicate_morph_id",
+                        "message": f"slide {s_num}: duplicate data-morph-id '{mid}' appears {len(items)} times on the same slide; morph anchor skipped",
+                    })
+
+        valid_maps.append({
+            str(e.get("morph_id") or "").strip(): str(e.get("kind"))
+            for e in sl["elements"]
+            if e.get("kind") in ("text", "image") and str(e.get("morph_id") or "").strip()
+        })
+        attempted_sets.append(attempted)
+        diagnostics.extend(slide_diags)
+
+    active_morphs: list[set[str]] = [set() for _ in slides_ir]
+    transitions: list[str] = ["none" for _ in slides_ir]
+    suppressed_by_none: list[set[str]] = [set() for _ in slides_ir]
+    reported_unpaired: set[tuple[int, str]] = set()
+
+    for idx, sl in enumerate(slides_ir):
+        s_num = idx + 1
+        raw_trans = str(sl.get("transition") or "auto").strip().lower()
+        if idx > 0:
+            prev_map = valid_maps[idx - 1]
+            curr_map = valid_maps[idx]
+            common_ids = set(prev_map) & set(curr_map)
+            shared = {m for m in common_ids if prev_map[m] == curr_map[m]}
+            mismatched = sorted(common_ids - shared)
+        else:
+            prev_map = {}
+            curr_map = valid_maps[0] if valid_maps else {}
+            shared = set()
+            mismatched = []
+
+        if raw_trans == "none":
+            transitions[idx] = "none"
+            if idx > 0:
+                suppressed_by_none[idx] |= shared
+                suppressed_by_none[idx - 1] |= shared
+        elif raw_trans == "morph":
+            for m in mismatched:
+                reported_unpaired.add((idx - 1, m))
+                reported_unpaired.add((idx, m))
+                diagnostics.append({
+                    "slide": s_num,
+                    "morph_id": m,
+                    "reason": "mismatched_morph_kind",
+                    "message": f"slide {s_num}: data-morph-id '{m}' pairs {prev_map[m]} on slide {s_num - 1} with {curr_map[m]} on slide {s_num}; morph anchor skipped",
+                })
+            if idx == 0:
+                transitions[idx] = "fade"
+                cand = sorted(attempted_sets[0])
+                mid_str = cand[0] if len(cand) == 1 else ",".join(cand)
+                for m in cand:
+                    reported_unpaired.add((0, m))
+                diagnostics.append({
+                    "slide": s_num,
+                    "morph_id": mid_str,
+                    "reason": "no_previous_slide",
+                    "message": f"slide {s_num}: explicit transition='morph' has no previous slide to pair with; degraded to fade",
+                })
+            else:
+                if shared:
+                    transitions[idx] = "morph"
+                    active_morphs[idx - 1] |= shared
+                    active_morphs[idx] |= shared
+                else:
+                    transitions[idx] = "fade"
+                    only_prev = sorted(set(prev_map) - set(curr_map))
+                    only_curr = sorted(set(curr_map) - set(prev_map))
+                    unpaired = only_prev + [m for m in only_curr if m not in only_prev]
+                    if unpaired:
+                        for m in only_prev:
+                            reported_unpaired.add((idx - 1, m))
+                        for m in only_curr:
+                            reported_unpaired.add((idx, m))
+                        mid_str = unpaired[0] if len(unpaired) == 1 else ",".join(unpaired)
+                        parts = []
+                        if only_prev:
+                            parts.append(f"slide {s_num - 1} only has {only_prev}")
+                        if only_curr:
+                            parts.append(f"slide {s_num} only has {only_curr}")
+                        diagnostics.append({
+                            "slide": s_num,
+                            "morph_id": mid_str,
+                            "reason": "unpaired_morph_id",
+                            "message": f"slide {s_num}: explicit transition='morph' found no valid adjacent pair ({'; '.join(parts)}); degraded to fade",
+                        })
+                    else:
+                        cand = sorted(attempted_sets[idx - 1] | attempted_sets[idx])
+                        mid_str = cand[0] if len(cand) == 1 else ",".join(cand)
+                        reason = "no_valid_morph_pair" if cand else "no_morph_anchors"
+                        detail = f"for data-morph-id {cand}" if cand else f"on slides {s_num - 1}..{s_num}"
+                        diagnostics.append({
+                            "slide": s_num,
+                            "morph_id": mid_str,
+                            "reason": reason,
+                            "message": f"slide {s_num}: explicit transition='morph' found no valid adjacent pair {detail}; degraded to fade",
+                        })
+        elif raw_trans in ("auto", "") and idx > 0:
+            for m in mismatched:
+                reported_unpaired.add((idx - 1, m))
+                reported_unpaired.add((idx, m))
+                diagnostics.append({
+                    "slide": s_num,
+                    "morph_id": m,
+                    "reason": "mismatched_morph_kind",
+                    "message": f"slide {s_num}: data-morph-id '{m}' pairs {prev_map[m]} on slide {s_num - 1} with {curr_map[m]} on slide {s_num}; morph anchor skipped",
+                })
+            if shared:
+                transitions[idx] = "morph"
+                active_morphs[idx - 1] |= shared
+                active_morphs[idx] |= shared
+
+    for idx, vmap in enumerate(valid_maps):
+        s_num = idx + 1
+        for mid in sorted(vmap):
+            if mid in active_morphs[idx] or mid in suppressed_by_none[idx] or (idx, mid) in reported_unpaired:
+                continue
+            diagnostics.append({
+                "slide": s_num,
+                "morph_id": mid,
+                "reason": "unpaired_morph_id",
+                "message": f"slide {s_num}: data-morph-id '{mid}' has no valid adjacent pair; morph anchor skipped",
+            })
+
+    return active_morphs, transitions, diagnostics
+
+
 def _write_ooxml_pptx(
     slides_ir: list[dict[str, Any]],
     out_path: Path,
@@ -1049,11 +1233,14 @@ def _write_ooxml_pptx(
     media_reg = _MediaRegistry(assets_root)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    # Pre-scan morph IDs per slide to determine adjacent pairs
-    slide_morph_sets: list[set[str]] = []
-    for sl in slides_ir:
-        mset = {str(e.get("morph_id") or "").strip() for e in sl["elements"] if str(e.get("morph_id") or "").strip()}
-        slide_morph_sets.append(mset)
+    for idx, sl in enumerate(slides_ir):
+        s_num = idx + 1
+        sl["_bg_media_rec"] = media_reg.register(sl.get("bg_image", ""), s_num) if sl.get("bg_image") else None
+        for el in sl["elements"]:
+            if el.get("kind") == "image":
+                el["_media_rec"] = media_reg.register(el.get("src", ""), s_num)
+
+    active_morphs_per_slide, transitions_per_slide, morph_diagnostics = _plan_slide_morphs(slides_ir)
 
     slide_xml_map: dict[str, str] = {}
     slide_rels_map: dict[str, str] = {}
@@ -1069,14 +1256,9 @@ def _write_ooxml_pptx(
         acc_hex = resolve_color_hex("var(--accent)", tokens, bg_hex, "1D4ED8") or "1D4ED8"
         brd_hex = resolve_color_hex("var(--border)", tokens, bg_hex, "CBD5E1") or "CBD5E1"
 
-        active_morphs = set()
-        if idx > 0:
-            active_morphs |= (slide_morph_sets[idx] & slide_morph_sets[idx - 1])
-        if idx + 1 < len(slides_ir):
-            active_morphs |= (slide_morph_sets[idx] & slide_morph_sets[idx + 1])
-        has_incoming_morph = idx > 0 and (
-            bool(slide_morph_sets[idx] & slide_morph_sets[idx - 1]) or sl.get("transition") == "morph"
-        )
+        active_morphs = active_morphs_per_slide[idx]
+        eff_transition = transitions_per_slide[idx]
+        has_incoming_morph = eff_transition == "morph"
 
         rels_entries: list[str] = [
             '<Relationship Id="rIdLayout" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
@@ -1093,7 +1275,7 @@ def _write_ooxml_pptx(
             return rid
 
         # Background (<p:bg>)
-        bg_rec = media_reg.register(sl.get("bg_image", ""), s_num) if sl.get("bg_image") else None
+        bg_rec = sl.pop("_bg_media_rec", None)
         if bg_rec is not None:
             bg_rid = _add_img_rel(bg_rec)
             bg_xml = f"""<p:bg><p:bgPr>
@@ -1105,12 +1287,20 @@ def _write_ooxml_pptx(
 
         shapes_xml: list[str] = []
         sid = 2
-        st_counts = {"slide": s_num, "text_boxes": 0, "tables": 0, "pictures": 0, "vector_shapes": 0, "morph": has_incoming_morph}
+        st_counts = {
+            "slide": s_num,
+            "text_boxes": 0,
+            "tables": 0,
+            "pictures": 0,
+            "vector_shapes": 0,
+            "transition": eff_transition,
+            "morph": has_incoming_morph,
+        }
 
         for el in sl["elements"]:
             ekind = el["kind"]
             mid = str(el.get("morph_id") or "").strip()
-            morph_name = f"!!{mid}" if (mid and mid in active_morphs) else ""
+            morph_name = f"!!{mid}" if (ekind in ("text", "image") and mid and mid in active_morphs) else ""
             if ekind == "text":
                 sname = morph_name or ("Title 1" if el.get("is_title") else f"TextBox {sid}")
                 shapes_xml.append(
@@ -1127,6 +1317,8 @@ def _write_ooxml_pptx(
                         color_hex=el.get("color") or ink_hex,
                         align=el.get("align", "l"),
                         is_title=bool(el.get("is_title")),
+                        latin_font=el.get("latin_font", ""),
+                        single_line=bool(el.get("single_line")),
                     )
                 )
                 sid += 1
@@ -1145,7 +1337,7 @@ def _write_ooxml_pptx(
                 st_counts["vector_shapes"] += sc["vector_shapes"]
                 st_counts["text_boxes"] += sc["svg_texts"]
             elif ekind == "image":
-                rec = media_reg.register(el["src"], s_num)
+                rec = el.pop("_media_rec", None)
                 if rec is not None:
                     rid = _add_img_rel(rec)
                     pname = morph_name or f"Picture {sid}"
@@ -1160,11 +1352,13 @@ def _write_ooxml_pptx(
                     st_counts["pictures"] += 1
 
         trans_xml = ""
-        if has_incoming_morph:
+        if eff_transition == "morph":
             trans_xml = """<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main">
   <mc:Choice Requires="p159"><p:transition spd="med"><p159:morph option="byObject"/></p:transition></mc:Choice>
   <mc:Fallback><p:transition spd="med"><p:fade/></p:transition></mc:Fallback>
 </mc:AlternateContent>"""
+        elif eff_transition == "fade":
+            trans_xml = '<p:transition spd="med"><p:fade/></p:transition>'
 
         notes_txt = str(sl.get("notes") or "").strip()
         if notes_txt:
@@ -1413,6 +1607,7 @@ def _write_ooxml_pptx(
         "compiled_slides": per_slide_stats,
         "media_embedded": len(media_reg.items),
         "dropped_images": media_reg.dropped,
+        "diagnostics": morph_diagnostics,
     }
 
 
@@ -1659,6 +1854,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
+        for diag in res.get("diagnostics") or []:
+            print(f"Morph diagnostic: {diag['message']}", file=sys.stderr)
         print(
             f"html_to_pptx ({res['mode']}): ok={res['ok']} slides={res['slide_count']} "
             f"out={res['out']} ({res['bytes']} bytes)"

@@ -1,0 +1,231 @@
+"""Chromium measurement for native PPTX text and supported artwork."""
+
+EXTRACT_JS = r"""
+(expectedSlide) => {
+  const active = document.querySelector('.deck-stage .slide.is-active, #deck-stage .slide.is-active');
+  if (!active || Number(active.dataset.slide) !== expectedSlide) return null;
+  const sr = active.getBoundingClientRect();
+  if (!sr.width || !sr.height) return null;
+  const sx = active.offsetWidth / sr.width;
+  const sy = active.offsetHeight / sr.height;
+  const box = r => ({x: (r.left - sr.left) * sx, y: (r.top - sr.top) * sy,
+                    w: r.width * sx, h: r.height * sy});
+  const visible = el => {
+    const own = getComputedStyle(el);
+    if (own.visibility !== 'visible') return false;
+    for (let p = el; p; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.display === 'none' || Number(cs.opacity) === 0 || cs.contentVisibility === 'hidden') return false;
+      if (p === active) break;
+    }
+    return true;
+  };
+  const zeroSizedImg = el => {
+    const aw = el.getAttribute('width');
+    const ah = el.getAttribute('height');
+    if ((aw !== null && aw.trim() !== '' && Number(aw) === 0) ||
+        (ah !== null && ah.trim() !== '' && Number(ah) === 0)) return true;
+    const sw = el.style.width.trim();
+    const sh = el.style.height.trim();
+    return sw === '0' || sw === '0px' || sh === '0' || sh === '0px';
+  };
+  const imgItemByEl = new Map();
+  const images = [];
+  for (const el of active.querySelectorAll('img')) {
+    if (el.closest('svg,table,script,style,template,noscript,aside.notes') || !visible(el)) continue;
+    const src = (el.getAttribute('src') || '').trim();
+    if (!src || zeroSizedImg(el)) continue;
+    const b = box(el.getBoundingClientRect());
+    const brokenUnloaded = !el.complete || el.naturalWidth === 0;
+    if ((b.w <= 0 || b.h <= 0) && !brokenUnloaded) continue;
+    const item = {
+      kind: 'image',
+      src,
+      x: b.w > 0 ? b.x : 1080,
+      y: b.h > 0 ? b.y : 136,
+      w: b.w > 0 ? b.w : (Number(el.getAttribute('width')) || 640),
+      h: b.h > 0 ? b.h : (Number(el.getAttribute('height')) || 420),
+      morph_id: '',
+    };
+    imgItemByEl.set(el, item);
+    images.push(item);
+  }
+  const anchorEls = Array.from(active.querySelectorAll('[data-morph-id]')).filter(el => {
+    if (el.closest('script,style,template,noscript,aside.notes')) return false;
+    if (el.closest('svg[aria-hidden="true"]')) return false;
+    if (!visible(el)) return false;
+    if (el.tagName.toLowerCase() === 'img' && Boolean((el.getAttribute('src') || '').trim()) && !imgItemByEl.has(el)) {
+      return false;
+    }
+    return Boolean((el.getAttribute('data-morph-id') || '').trim());
+  });
+  const anchorIndex = new Map(anchorEls.map((el, idx) => [el, idx]));
+  const idCounts = new Map();
+  for (const el of anchorEls) {
+    const id = el.getAttribute('data-morph-id').trim();
+    idCounts.set(id, (idCounts.get(id) || 0) + 1);
+  }
+  const anchorRecords = anchorEls.map(el => ({
+    el,
+    id: el.getAttribute('data-morph-id').trim(),
+    tag: el.tagName.toLowerCase(),
+    hasNestedMorph: Array.from(el.querySelectorAll('[data-morph-id]')).some(ch => anchorIndex.has(ch)),
+    hasNonText: el.matches('svg,table,img') || Array.from(el.querySelectorAll('svg,table,img')).some(ch => {
+      const t = ch.tagName.toLowerCase();
+      if (t === 'img') return imgItemByEl.has(ch);
+      if (t === 'svg' && ch.getAttribute('aria-hidden')?.toLowerCase() === 'true') return false;
+      return visible(ch);
+    }),
+    boxes: [],
+    sourceEls: new Set(),
+  }));
+  const headingSelector = 'h1,h2,h3,h4,h5,h6';
+  const textAtomTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'span', 'strong', 'em', 'b', 'i', 'a', 'label', 'code']);
+  const walker = document.createTreeWalker(active, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const body = [], title = [];
+  let primaryHeading = null;
+  let node;
+  while ((node = walker.nextNode())) {
+    const el = node.parentElement;
+    const raw = node.data;
+    if (!raw.trim() || !el || el.closest('svg,table,script,style,template,noscript,aside.notes') || !visible(el)) continue;
+    const cs = getComputedStyle(el);
+    const heading = el.closest(headingSelector);
+    range.selectNodeContents(node);
+    const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+    if (!rects.length) continue;
+    if (!primaryHeading && heading) primaryHeading = heading;
+    const isHeading = Boolean(heading && heading === primaryHeading);
+    const lines = isHeading ? title : body;
+    const add = (lo, hi) => {
+      const chunk = raw.slice(lo, hi);
+      const from = chunk.search(/\S/u);
+      if (from === -1) return;
+      const to = chunk.trimEnd().length;
+      range.setStart(node, lo + from);
+      range.setEnd(node, lo + to);
+      const b = box(range.getBoundingClientRect());
+      if (!b.w || !b.h) return;
+      const item = {...b, kind: 'text', text: chunk.trim().replace(/\s+/gu, ' '), fs: parseFloat(cs.fontSize),
+                    bold: Number(cs.fontWeight) >= 650, css_color: cs.color,
+                    latin_font: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
+                    morph_id: '', is_title: isHeading && !title.length, single_line: true};
+      lines.push(item);
+      for (let p = el; p; p = p.parentElement) {
+        const aIdx = anchorIndex.get(p);
+        if (aIdx !== undefined) {
+          anchorRecords[aIdx].boxes.push(item);
+          anchorRecords[aIdx].sourceEls.add(el);
+        }
+        if (p === active) break;
+      }
+    };
+    if (rects.length === 1 || cs.whiteSpace === 'nowrap') {
+      add(0, raw.length);
+      continue;
+    }
+    // DOM offsets are UTF-16 indices; iterating code points keeps surrogate pairs intact.
+    // Split only when the browser actually changed line; a shaped inline run may
+    // produce several rects on the same baseline (e.g. bidirectional text).
+    let start = 0, cursor = 0, top = null;
+    for (const ch of raw) {
+      const end = cursor + ch.length;
+      if (/\S/u.test(ch)) {
+        range.setStart(node, cursor);
+        range.setEnd(node, end);
+        const r = range.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          if (top !== null && Math.abs(r.top - top) > 0.5) {
+            add(start, cursor);
+            start = cursor;
+          }
+          top = r.top;
+        }
+      }
+      cursor = end;
+    }
+    add(start, cursor);
+  }
+  const morphDiagnostics = [];
+  const reportedDuplicates = new Set();
+  for (const rec of anchorRecords) {
+    const count = idCounts.get(rec.id) || 0;
+    if (count > 1) {
+      if (!reportedDuplicates.has(rec.id)) {
+        reportedDuplicates.add(rec.id);
+        morphDiagnostics.push({
+          slide: expectedSlide,
+          morph_id: rec.id,
+          reason: 'duplicate_morph_id',
+          message: `slide ${expectedSlide}: duplicate data-morph-id '${rec.id}' appears ${count} times on the same slide; morph anchor skipped`,
+        });
+      }
+      continue;
+    }
+    if (rec.tag === 'img') {
+      const imgItem = imgItemByEl.get(rec.el);
+      if (!imgItem) {
+        morphDiagnostics.push({
+          slide: expectedSlide,
+          morph_id: rec.id,
+          reason: 'no_editable_textbox',
+          message: `slide ${expectedSlide}: data-morph-id '${rec.id}' on img without valid src cannot be exported; morph anchor skipped`,
+        });
+        continue;
+      }
+      imgItem.morph_id = rec.id;
+      continue;
+    }
+    if (rec.hasNestedMorph || (rec.hasNonText && rec.boxes.length > 0)) {
+      morphDiagnostics.push({
+        slide: expectedSlide,
+        morph_id: rec.id,
+        reason: 'multiple_candidates',
+        message: `slide ${expectedSlide}: data-morph-id '${rec.id}' wraps multiple candidate elements; morph anchor skipped`,
+      });
+      continue;
+    }
+    if (rec.hasNonText || rec.boxes.length === 0) {
+      morphDiagnostics.push({
+        slide: expectedSlide,
+        morph_id: rec.id,
+        reason: 'no_editable_textbox',
+        message: `slide ${expectedSlide}: data-morph-id '${rec.id}' does not map to an editable text box; morph anchor skipped`,
+      });
+      continue;
+    }
+    if (rec.boxes.length > 1) {
+      const multiChild = !textAtomTags.has(rec.tag) && rec.sourceEls.size > 1;
+      const reason = multiChild ? 'multiple_candidates' : 'split_text_boxes';
+      const detail = multiChild
+        ? `contains ${rec.boxes.length} candidate text boxes across ${rec.sourceEls.size} elements`
+        : `split into ${rec.boxes.length} exported text boxes`;
+      morphDiagnostics.push({
+        slide: expectedSlide,
+        morph_id: rec.id,
+        reason,
+        box_count: rec.boxes.length,
+        message: `slide ${expectedSlide}: data-morph-id '${rec.id}' ${detail}; morph anchor skipped`,
+      });
+      continue;
+    }
+    rec.boxes[0].morph_id = rec.id;
+  }
+  const svgs = Array.from(active.querySelectorAll('svg'))
+    .filter(el => !el.parentElement.closest('svg') && el.getAttribute('aria-hidden')?.toLowerCase() !== 'true')
+    .map(el => box(el.getBoundingClientRect()));
+  const tables = Array.from(active.querySelectorAll('table')).map(el => box(el.getBoundingClientRect()));
+  // Place all fragments of the primary heading first. The PPTX reader extracts
+  // the actual title placeholder before other text, and its continuations follow.
+  return {
+    text: [...title, ...body],
+    titleCount: title.length,
+    images,
+    svgs,
+    tables,
+    morphDiagnostics,
+    attemptedMorphIds: Array.from(idCounts.keys()),
+  };
+}
+"""

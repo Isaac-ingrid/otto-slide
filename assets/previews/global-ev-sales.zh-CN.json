@@ -1,0 +1,19 @@
+{
+  "lang": "zh-CN",
+  "kicker": "全球电动汽车观察",
+  "title": "电动汽车销量再创新高",
+  "subtitle": "从 2022 到 2024，全球电动汽车销量连续两年增长。",
+  "metric": "超 1,700 万辆",
+  "metric_label": "2024 年全球销量",
+  "evidence_title": "三年销量阶梯式上升",
+  "unit": "万辆",
+  "observations": [
+    {"label": "2022", "value": 1030, "display": "1,030"},
+    {"label": "2023", "value": 1400, "display": "近 1,400"},
+    {"label": "2024", "value": 1700, "display": "超 1,700"}
+  ],
+  "highlight": 2,
+  "source": "来源：IEA《Global EV Outlook 2025》；按报告公布的近似量级绘制。",
+  "conclusion": "全球销量在涨，下一步看各地区",
+  "takeaway": "全球总量能说明市场在扩大，但不能说明各地增长速度相同。按地区拆开，才能看清增长来自哪里。"
+}

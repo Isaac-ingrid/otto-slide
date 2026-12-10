@@ -6,7 +6,7 @@ license: MIT
 compatibility: >-
   宿主中立，兼容任意支持 SKILL.md 的智能体；Tier 0 核心层（环境探测、16x8 WCAG 对比度校验、存量 PPTX 拆解、三方向风格小样、多文件 HTML 舞台组装、静态反模板感体检与可选标准环境变量 HTTP 生图）仅依赖 Python 3.10+ 标准库，零第三方包。Tier 1 高保真媒体裁切、像素骨架量测与原生可编辑 PPTX 编译按需使用 Pillow、python-pptx、lxml 及可选 Playwright/浏览器与 LibreOffice。已在 Windows 实测单元测试，macOS 与 Linux 遵循标准库路径语义。
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # otto-slide
@@ -44,14 +44,16 @@ metadata:
   ```text
   <python> "<SKILL_DIR>/scripts/preview_styles.py" --title "<标题>" --subtitle "<副标>" --kicker "<眉题>" --metric "<核心指标>" --metric-label "<说明>" --out preview/style-options.html --json
   ```
+- **用内页选风格（16:9）**：若已有短大纲且证据适合 2–4 项非负数值比较，优先按 [`assets/previews/global-ev-sales.zh-CN.json`](assets/previews/global-ev-sales.zh-CN.json) 准备用户自己的 `story.json`，运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --story story.json --out preview/story-options.html --json`。三种方向都用同一份「封面 → 证据 → 结论」，比较正文、数据重点和留白；不要为了凑条形图捏造数值。定下方向后，从同名 JSON 的 `options[].theme` 取主题，按 Step 2 重建正式分片；预览板本身不是导出输入。无可比数值或非 16:9 时，保留封面预览，必要时另给一张真实内页小样。
 - **Track B 出母图**：按 [Track B 艺术生图规范](references/track-b-art-direction.md) 的三级路由（**宿主原生生图优先 → `scripts/gen_image_api.py` 可选环境变量接口 → 无生图通道时切换 Track A 或交付 6 段提示词包**）并附上 [`assets/design-baseline.txt`](assets/design-baseline.txt) 生成封面候选，选定母图 `s1.png` 后星型派生后续页（每批 ≤ 4 张，超 15 页分批确认）；若做 `3:4` 竖版且用户“只要图片”，运行 `scripts/media_tools.py export-images` 导出高清图片包即完成交付。
 
 ### Step 2：按页分片编写与四路素材路由（严禁单文件堆砌）
 
 1. 读取 [阶段二还原与 PPTX 协议](references/restore-and-pptx.md)：
    - Track B 设计稿还原前，先逐张看清原图并运行 `<python> "<SKILL_DIR>/scripts/measure_slide_layout.py" --ref-dir assets/reference --out verify/layout-skeleton.json --json`，用 `scripts/media_tools.py` 处理无字净板、透明物件切片与精准裁切（**严禁将带字参考图 `<deck>/assets/reference/sN.png` 直嵌进 HTML**）。
+   - Track A / C 内页定版式前，先判断这页主要给人听，还是给人查；两者兼顾时也先定主用法，见 [讲述型与查阅型](references/track-a-editorial-svg.md#三先选阅读方式再选版式骨架)。
    - Track A / C 架构、流程、数据与对比页参考 [`assets/layouts/s01-editorial-cover.html`](assets/layouts/s01-editorial-cover.html) 至 [`assets/layouts/s04-hero-metric-split.html`](assets/layouts/s04-hero-metric-split.html) 及 [`assets/icons-and-mockups.svg`](assets/icons-and-mockups.svg) 样机外框，相邻两页主动切换构图骨架，杜绝“三列圆角灰卡片墙”与任何网页表单控件（`<input>` / `<select>` / `<textarea>`）。
-2. 写入 `web/theme.json`（跨页共享类放入 `global_css`，默认 `"motion": "none"` 静态，需动效或 `data-morph-id` 一镜到底时设 `"refined"`）与每页独立的 `web/slides/s01.html .. sNN.html`（演讲备注放入 `<aside class="notes">`）。
+2. 写入 `web/theme.json`（跨页共享类放入 `global_css`；默认 `"motion": "none"` 静态，关键比较关系须留在静态画面里；确需 `data-morph-id` 对象延续或 `data-anim-trigger="click"` 讲者触发提示时设 `"refined"`，不靠翻页计时播完即退）与每页独立的 `web/slides/s01.html .. sNN.html`（演讲备注放入 `<aside class="notes">`）。
 
 ### Step 3：确定性壳组装与必跑质量门禁
 
