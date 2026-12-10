@@ -27,6 +27,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _layout_guards as lg
 import _pptx_copy_gate as copy_gate
 import _runtime_utils as ru
 import extract_pptx_lite as epl
@@ -126,6 +127,11 @@ def verify_deliverables(
             issues.append(f"PPTX file not found: {p_abs}")
         else:
             verified_tiers.append("structural_pptx")
+            if lg.read_pptx_compile_mode(p_abs) == "static-ooxml-fallback":
+                warnings.append(
+                    "degraded-to-static-ooxml: PPTX was compiled without live browser DOM measurement; "
+                    "install 'playwright' for exact line-break geometry or pass --no-browser if intentional"
+                )
             audit = h2p.audit_compiled_pptx(
                 p_abs,
                 expected_slides=len(html_slides),

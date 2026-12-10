@@ -32,6 +32,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _layout_guards as lg
 import _runtime_utils as ru
 import verify_contrast as vc
 
@@ -83,6 +84,7 @@ class DeckInspector(HTMLParser):
         self.all_ids: list[str] = []
         self.svg_stack: list[dict[str, Any]] = []
         self.root_svgs: list[dict[str, Any]] = []
+        self.svg_text_tracker = lg.SvgTextCollisionTracker()
         self.capture_svg_tag: str | None = None
         self.capture_svg_buf: list[str] = []
         self.capture_svg_id: str | None = None
@@ -153,6 +155,10 @@ class DeckInspector(HTMLParser):
                 self.heading_buf = []
 
         if tag_l == "svg":
+            track_ov = (
+                (len(self.svg_stack) == 0 and self.in_overview == 0 and self.in_notes_aside == 0 and self.in_style_or_script == 0)
+                or (bool(self.svg_stack) and bool(self.svg_stack[0].get("track_overlap")))
+            )
             entry = {
                 "attrs": attr_map,
                 "depth": len(self.svg_stack),
@@ -162,11 +168,17 @@ class DeckInspector(HTMLParser):
                 "title_text": None,
                 "desc_id": None,
                 "desc_text": None,
+                "track_overlap": track_ov,
+                "text_boxes": [],
             }
             self.svg_stack.append(entry)
+            if track_ov:
+                self.svg_text_tracker.on_starttag(tag_l, attr_map)
             return
 
         if self.svg_stack:
+            if self.svg_stack[0].get("track_overlap"):
+                self.svg_text_tracker.on_starttag(tag_l, attr_map)
             top = self.svg_stack[-1]
             if top["first_child_tag"] is None:
                 top["first_child_tag"] = tag_l
@@ -181,6 +193,8 @@ class DeckInspector(HTMLParser):
             self.capture_svg_buf.append(data)
         if self.in_style_or_script > 0 or self.in_notes_aside > 0 or self.in_overview > 0:
             return
+        if self.svg_stack and self.svg_stack[0].get("track_overlap") and self.capture_svg_tag is None:
+            self.svg_text_tracker.on_data(data)
         if self.heading_tag is not None:
             self.heading_buf.append(data)
         if self.current_slide is not None and not self.svg_stack:
@@ -219,14 +233,38 @@ class DeckInspector(HTMLParser):
             self.capture_svg_buf = []
             self.capture_svg_id = None
 
+        if self.svg_stack and self.svg_stack[0].get("track_overlap"):
+            self.svg_text_tracker.on_endtag(tag_l)
+
         if tag_l == "svg" and self.svg_stack:
             done = self.svg_stack.pop()
             if done["depth"] == 0:
+                if done.get("track_overlap") and self.svg_text_tracker.completed_svgs:
+                    done["text_boxes"] = self.svg_text_tracker.completed_svgs.pop(0)
                 self.root_svgs.append(done)
 
         if tag_l == "section" and self.current_slide is not None:
+            self._flush_unclosed_svgs(f"end of slide {self.current_slide['slide']}")
             self.slides_stats.append(self.current_slide)
             self.current_slide = None
+
+    def _flush_unclosed_svgs(self, boundary: str) -> None:
+        if not self.svg_stack:
+            return
+        root_entry = self.svg_stack[0]
+        s_tag = f"slide {root_entry['slide']}: " if root_entry.get("slide") else ""
+        self.errors.append(f"{s_tag}unclosed <svg> element before {boundary}")
+        if root_entry.get("track_overlap"):
+            root_entry["text_boxes"] = self.svg_text_tracker.force_close_all()
+        self.root_svgs.append(root_entry)
+        self.svg_stack.clear()
+        self.capture_svg_tag = None
+        self.capture_svg_buf = []
+        self.capture_svg_id = None
+
+    def close(self) -> None:
+        super().close()
+        self._flush_unclosed_svgs("end of document")
 
 
 def _audit_root_token_contrast(html_text: str) -> tuple[list[str], list[str]]:
@@ -320,6 +358,9 @@ def lint_deck_file(
             expected = [x for x in (svg["title_id"], svg["desc_id"]) if x]
             if not labelledby or not expected or any(x not in labelledby for x in expected):
                 errors.append(prefix + "aria-labelledby must reference <title> and <desc> IDs")
+        if not is_hidden:
+            for ov_err in lg.find_svg_text_overlaps(svg.get("text_boxes") or []):
+                errors.append(prefix + ov_err)
 
     # Slide text density checks
     for sl in inspector.slides_stats:

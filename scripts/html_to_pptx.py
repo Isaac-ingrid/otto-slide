@@ -46,6 +46,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 from _pptx_dom import EXTRACT_JS
+import _layout_guards as lg
 import _runtime_utils as ru
 
 try:
@@ -305,6 +306,8 @@ class _StaticDeckParser(HTMLParser):
                 "transition": amap.get("data-transition", "auto"),
                 "elements": [],
                 "_cursor_y": 136.0,
+                "_stat_cursor_y": 420.0,
+                "_has_split": False,
             }
             return
 
@@ -482,8 +485,11 @@ class _StaticDeckParser(HTMLParser):
 
         if tag_l == "div":
             props = self._lookup_props(s_num, tag_l, classes, amap.get("style", ""))
-            is_kpi = any("kpi" in c.lower() and "split" not in c.lower() and "box" not in c.lower() and "stat" not in c.lower() for c in classes)
-            self.div_stack.append({"classes": classes, "props": props, "morph_id": amap.get("data-morph-id", "").strip()})
+            toks = lg.class_tokens(classes)
+            if "split" in toks:
+                self.cur_slide["_has_split"] = True
+            is_kpi = ("kpi" in toks) and not (toks & {"split", "box", "stat", "stats", "grid", "chart"})
+            self.div_stack.append({"classes": classes, "tokens": toks, "props": props, "morph_id": amap.get("data-morph-id", "").strip()})
             if is_kpi and self.cur_text_block is None:
                 fs = _parse_num(props.get("font-size"), 160.0)
                 col = resolve_color_hex(props.get("color"), self.tokens, bg_hex, resolve_color_hex("var(--accent)", self.tokens, bg_hex, "1D4ED8"))
@@ -594,8 +600,8 @@ class _StaticDeckParser(HTMLParser):
                     if not popped["hidden"] and popped["primitives"]:
                         cy = max(240.0, self.cur_slide["_cursor_y"])
                         avail_h = max(320.0, self.canvas_h - cy - 84.0)
-                        has_left_kpi = any(e.get("tag") == "kpi" for e in self.cur_slide["elements"])
-                        sx = float(self.canvas_w * 0.46) if has_left_kpi else 112.0
+                        has_left_kpi = any(e.get("tag") == "kpi" for e in self.cur_slide["elements"]) or bool(self.cur_slide.get("_has_split"))
+                        sx = float(self.canvas_w * 0.48) if has_left_kpi else 112.0
                         sw = float(self.canvas_w - sx - 112.0)
                         if has_left_kpi:
                             cy = 180.0
@@ -643,6 +649,8 @@ class _StaticDeckParser(HTMLParser):
 
         if tag_l == "section" and self.cur_slide is not None:
             self.cur_slide.pop("_cursor_y", None)
+            self.cur_slide.pop("_stat_cursor_y", None)
+            self.cur_slide.pop("_has_split", None)
             self.slides.append(self.cur_slide)
             self.cur_slide = None
 
@@ -656,21 +664,21 @@ class _StaticDeckParser(HTMLParser):
             return
         props = blk["props"]
         fs = blk["fs"]
-        is_right_stat = any("stat" in c or "ed-stat" in c for d in self.div_stack for c in d["classes"])
-        if is_right_stat:
-            x = float(self.canvas_w * 0.62)
-            w = float(self.canvas_w - x - 112.0)
-            y = 440.0 if blk["tag"] == "kpi" else 640.0
-            h = max(fs * 1.35, 72.0)
+        anc_toks = {t for d in self.div_stack for t in d.get("tokens", set())}
+        anc_cls = {c.lower() for d in self.div_stack for c in d["classes"]}
+        if anc_toks & {"stat", "stats"}:
+            x, w = float(self.canvas_w * 0.60), float(self.canvas_w * 0.40 - 112.0)
+            y = float(self.cur_slide.get("_stat_cursor_y", 420.0))
+            lines = max(1, len(lg.estimate_wrapped_lines(txt, fs, w, bold=blk["bold"])))
+            h = max(fs * 1.32 * lines, 48.0)
+            self.cur_slide["_stat_cursor_y"] = y + h + 22.0
         else:
             x = _parse_num(props.get("left"), 112.0)
-            has_right_col = any(
-                "grid" in c or "split" in c for d in self.div_stack for c in d["classes"]
-            )
-            w = float(self.canvas_w * 0.52) if (has_right_col and blk["tag"] in ("h1", "p", "kpi")) else float(self.canvas_w - 224)
+            in_split = "split" in anc_toks
+            in_cover_grid = bool(anc_cls & {"ed-grid", "cover-grid", "hero-grid", "asymmetric-grid"})
+            w = float(self.canvas_w * 0.40) if in_split else (float(self.canvas_w * 0.50) if in_cover_grid else float(self.canvas_w - 224))
             y = _parse_num(props.get("top"), self.cur_slide["_cursor_y"])
-            est_chars_per_line = max(8.0, w / max(18.0, fs * 0.75))
-            lines = max(1, math.ceil(len(txt) / est_chars_per_line))
+            lines = max(1, len(lg.estimate_wrapped_lines(txt, fs, w, bold=blk["bold"])))
             h = max(fs * 1.38 * lines, 48.0)
             self.cur_slide["_cursor_y"] = y + h + (28.0 if blk["tag"] in ("h1", "h2") else 18.0)
 
@@ -940,7 +948,8 @@ def _compile_svg_primitives_xml(
         elif kind == "text":
             fs_px = max(14.0, prim["fs"] * scale)
             txt = prim["text"]
-            est_w = max(fs_px * 3.0, len(txt) * fs_px * 0.72 + 28.0)
+            is_bold = bool(prim.get("bold"))
+            est_w = max(fs_px * 2.5, lg.estimate_text_width_px(txt, fs_px, bold=is_bold) + 20.0)
             est_h = fs_px * 1.45
             tx = _mx(prim["x"])
             ty = _my(prim["y"]) - fs_px * 0.92
@@ -959,9 +968,10 @@ def _compile_svg_primitives_xml(
                     w=est_w,
                     h=est_h,
                     fs_px=fs_px,
-                    bold=bool(prim.get("bold")),
+                    bold=is_bold,
                     color_hex=prim["color"],
                     align=anc,
+                    single_line=True,
                 )
             )
             sid += 1
@@ -1227,6 +1237,7 @@ def _write_ooxml_pptx(
     canvas_h: int,
     assets_root: Path,
     tokens: dict[str, str],
+    compile_mode: str = "static-ooxml",
 ) -> dict[str, Any]:
     slide_w_emu = px_emu(canvas_w)
     slide_h_emu = px_emu(canvas_h)
@@ -1482,6 +1493,7 @@ def _write_ooxml_pptx(
             f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
   <Application>otto-slide</Application>
+  <Manager>{_xml_esc(compile_mode)}</Manager>
   <Slides>{len(slides_ir)}</Slides>
 </Properties>""",
         )
@@ -1645,11 +1657,16 @@ def audit_compiled_pptx(pptx_path: Path, *, expected_slides: int, expected_w_emu
                 if cx != expected_w_emu or cy != expected_h_emu:
                     issues.append(f"Slide size EMU mismatch: got {cx}x{cy}, expected {expected_w_emu}x{expected_h_emu}")
 
-        slide_files = sorted(n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+        slide_files = sorted(
+            (n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+            key=lambda p: int(re.search(r"slide(\d+)\.xml$", p).group(1)),  # type: ignore[union-attr]
+        )
         if len(slide_files) != expected_slides:
             issues.append(f"Slide count mismatch: got {len(slide_files)}, expected {expected_slides}")
 
         for sf in slide_files:
+            m_num = re.search(r"slide(\d+)\.xml$", sf)
+            s_idx = int(m_num.group(1)) if m_num else 1
             raw_xml = zf.read(sf).decode("utf-8", errors="replace")
             if "p159:morph" in raw_xml:
                 morph_slides += 1
@@ -1663,6 +1680,7 @@ def audit_compiled_pptx(pptx_path: Path, *, expected_slides: int, expected_w_emu
             total_vectors += len(sroot.findall(".//p:cxnSp", ns))
             total_tables += len(sroot.findall(".//a:tbl", ns))
             total_pics += len(sroot.findall(".//p:pic", ns))
+            issues.extend(lg.audit_ooxml_slide_overlaps(sroot, s_idx, ns))
 
     return {
         "ok": len(issues) == 0,
@@ -1699,10 +1717,18 @@ def compile_html_to_pptx(
     if not parser.slides:
         raise ValueError(f"No <section class=\"slide\"> elements found in {html_abs}")
 
+    warnings: list[str] = []
     used_playwright = False
     if not no_browser:
         used_playwright = _try_enrich_with_playwright(html_abs, parser.slides, cw, ch)
+        if not used_playwright:
+            reason = "Python 'playwright' package is not installed" if not HAS_PLAYWRIGHT else "headless Chromium DOM measurement failed"
+            warnings.append(
+                f"degraded-to-static-ooxml: {reason}; exported via static layout estimator "
+                "(install 'playwright' for exact browser line-break geometry, or pass --no-browser when intentional)"
+            )
 
+    compile_mode = "dom-playwright" if used_playwright else ("static-ooxml" if no_browser else "static-ooxml-fallback")
     pkg = _write_ooxml_pptx(
         parser.slides,
         out_path,
@@ -1711,11 +1737,13 @@ def compile_html_to_pptx(
         canvas_h=ch,
         assets_root=html_abs.parent,
         tokens=tokens,
+        compile_mode=compile_mode,
     )
     res: dict[str, Any] = {
         "ok": True,
         "mode": "dom-playwright" if used_playwright else "static-ooxml",
         "html": str(html_abs),
+        "warnings": warnings,
         **pkg,
     }
     if do_audit:
@@ -1754,23 +1782,33 @@ def build_pptx_from_manifest(
     for idx, raw_sl in enumerate(data.get("slides") or [], start=1):
         bg_hex = resolve_color_hex(raw_sl.get("bg") or data.get("bg") or "#FFFFFF", {}, "FFFFFF", "FFFFFF") or "FFFFFF"
         els: list[dict[str, Any]] = []
+        cy = 272.0
         if raw_sl.get("title"):
+            t_str = str(raw_sl["title"])
+            t_fs = 72.0 if idx == 1 else 54.0
+            t_w = float(cw - 224)
+            t_lines = max(1, len(lg.estimate_wrapped_lines(t_str, t_fs, t_w, bold=True)))
+            t_h = max(110.0, t_fs * 1.35 * t_lines)
             els.append({
-                "kind": "text", "tag": "h1", "is_title": True, "text": str(raw_sl["title"]),
-                "x": 112.0, "y": 132.0, "w": float(cw - 224), "h": 110.0,
-                "fs": 72.0 if idx == 1 else 54.0, "bold": True,
+                "kind": "text", "tag": "h1", "is_title": True, "text": t_str,
+                "x": 112.0, "y": 132.0, "w": t_w, "h": t_h,
+                "fs": t_fs, "bold": True,
                 "color": resolve_color_hex(raw_sl.get("ink") or "#1E293B", {}, bg_hex, "1E293B"),
                 "morph_id": raw_sl.get("morph_id", ""),
             })
-        cy = 272.0
+            cy = max(272.0, 132.0 + t_h + 28.0)
         for line in raw_sl.get("texts") or []:
+            l_str = str(line)
+            l_w = float(cw - 224)
+            l_lines = max(1, len(lg.estimate_wrapped_lines(l_str, 28.0, l_w, bold=False)))
+            l_h = max(52.0, 28.0 * 1.38 * l_lines)
             els.append({
-                "kind": "text", "tag": "p", "is_title": False, "text": str(line),
-                "x": 112.0, "y": cy, "w": float(cw - 224), "h": 52.0,
+                "kind": "text", "tag": "p", "is_title": False, "text": l_str,
+                "x": 112.0, "y": cy, "w": l_w, "h": l_h,
                 "fs": 28.0, "bold": False,
                 "color": resolve_color_hex(raw_sl.get("ink_muted") or "#475569", {}, bg_hex, "475569"),
             })
-            cy += 64.0
+            cy += l_h + 16.0
         for tbl in raw_sl.get("tables") or []:
             rows_ir = [
                 [{"text": str(c), "is_header": r_i == 0, "bold": r_i == 0, "accent": False} for c in row]
@@ -1802,8 +1840,9 @@ def build_pptx_from_manifest(
         canvas_h=ch,
         assets_root=root_dir,
         tokens={},
+        compile_mode="manifest",
     )
-    res: dict[str, Any] = {"ok": True, "mode": "manifest", "manifest": str(m_abs), **pkg}
+    res: dict[str, Any] = {"ok": True, "mode": "manifest", "manifest": str(m_abs), "warnings": [], **pkg}
     if do_audit:
         audit = audit_compiled_pptx(
             Path(pkg["out"]),
@@ -1854,6 +1893,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
+        for warn in res.get("warnings") or []:
+            print(f"[WARN] {warn}", file=sys.stderr)
         for diag in res.get("diagnostics") or []:
             print(f"Morph diagnostic: {diag['message']}", file=sys.stderr)
         print(

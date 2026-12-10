@@ -72,5 +72,5 @@
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --from-manifest deck-manifest.json --out dist/deck.pptx --audit --json
    ```
-   或直接通过 `html_to_pptx.py --html web/index.html --no-browser --out dist/deck.pptx` 调用内置纯静态分片解析回退器生成可编辑 `.pptx`，并在交付报告中如实说明未执行浏览器像素截图对比。
+   或直接通过 `html_to_pptx.py --html web/index.html --no-browser --out dist/deck.pptx` 调用内置纯静态分片解析回退器生成可编辑 `.pptx`（若未显式传 `--no-browser` 而被动降级，编译器与 `verify_deck.py` 均会发出 `degraded-to-static-ooxml` 告警，并对导出 `slideN.xml` 执行启发式 `pptx-shape-overlap` 文本框/表格碰撞审计），同时在交付报告中如实说明未执行浏览器像素截图对比。
 3. **纯 Tier 0 零第三方包环境**（`pptx_mode == "html-print-pdf"`）：直接交付通过 `lint_deck.py` 校验的离线单文件 `web/index.html`（支持浏览器一键另存零黑边 `16:9` PDF），并给出单行可选依赖安装命令 `pip install python-pptx pillow lxml playwright`。
