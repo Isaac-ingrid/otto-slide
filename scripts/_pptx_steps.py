@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 import re
 from typing import Any
 
-from _deck_css import _NESTABLE_AT_RULE_RE, _split_css_top_level, extract_and_strip_notes
+from _deck_css import STAGE_CHROME_IDS, _NESTABLE_AT_RULE_RE, _split_css_top_level, extract_and_strip_notes
 
 _ATTR_RE = re.compile(r'([a-zA-Z0-9_:-]+)\s*(?:=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?')
 _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
@@ -47,7 +47,7 @@ class _SlideSectionLocator(HTMLParser):
             if tag_l not in _VOID_TAGS:
                 self.in_overview += 1
             return
-        if "deck-overview" in cls_set or amap.get("id") in ("deck-overview", "deck-controls", "deck-notes-hud"):
+        if "deck-overview" in cls_set or amap.get("id") in STAGE_CHROME_IDS:
             if tag_l not in _VOID_TAGS:
                 self.in_overview = 1
             return

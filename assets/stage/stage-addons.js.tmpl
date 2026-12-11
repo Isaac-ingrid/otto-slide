@@ -1,0 +1,273 @@
+      const presenterOpenBtn = document.getElementById('deck-presenter-btn');
+      const lightboxEl = document.getElementById('deck-lightbox');
+      const lightboxContent = document.getElementById('deck-lightbox-content');
+      const lightboxCaption = document.getElementById('deck-lightbox-caption');
+      const lightboxClose = document.getElementById('deck-lightbox-close');
+      const blackoutEl = document.getElementById('deck-blackout');
+      const presCounter = document.getElementById('presenter-counter');
+      const presBlackoutBadge = document.getElementById('presenter-blackout-badge');
+      const presBlackoutBtn = document.getElementById('presenter-blackout-btn');
+      const presTimerEl = document.getElementById('presenter-timer');
+      const presTimerToggle = document.getElementById('presenter-timer-toggle');
+      const presTimerReset = document.getElementById('presenter-timer-reset');
+      const presPrevBtn = document.getElementById('presenter-prev');
+      const presNextBtn = document.getElementById('presenter-next');
+      const presCurVp = document.getElementById('presenter-current-vp');
+      const presCurInner = document.getElementById('presenter-current-inner');
+      const presNextVp = document.getElementById('presenter-next-vp');
+      const presNextInner = document.getElementById('presenter-next-inner');
+      const presCurLabel = document.getElementById('presenter-cur-label');
+      const presNextLabel = document.getElementById('presenter-next-label');
+      const presNotesEl = document.getElementById('presenter-notes');
+
+      function fitPresenterThumbs() {{
+        [[presCurVp, presCurInner], [presNextVp, presNextInner]].forEach((pair) => {{
+          const vp = pair[0], inner = pair[1];
+          if (!vp || !inner) return;
+          const w = vp.clientWidth;
+          if (w > 0) inner.style.transform = `scale(${{(w / {canvas_w}).toFixed(5)}})`;
+        }});
+      }}
+
+      function renderPresenterViews() {{
+        if (!presenterMode || !presCurInner || !presNextInner) return;
+        if (presCounter) presCounter.textContent = formatCounter(currentIndex);
+        const stepSuffix = clickGroups.length > 0 ? ` · Step ${{clickStepIndex}}/${{clickGroups.length}}` : '';
+        if (presCurLabel) presCurLabel.textContent = `Current · Slide ${{currentIndex + 1}}/${{total}}${{stepSuffix}}`;
+        presCurInner.innerHTML = '';
+        const active = slides[currentIndex];
+        if (active) {{
+          const curClone = active.cloneNode(true);
+          isolateCloneIds(curClone, 'pres-cur');
+          curClone.classList.add('is-active');
+          curClone.classList.remove('is-leaving', 'is-entering');
+          curClone.style.display = 'block';
+          presCurInner.appendChild(curClone);
+          const rawNotes = (active.getAttribute('data-notes') || '').trim();
+          if (presNotesEl) presNotesEl.textContent = rawNotes || 'No speaker notes for this slide.';
+        }}
+        presNextInner.innerHTML = '';
+        if (currentIndex + 1 < total) {{
+          if (presNextLabel) presNextLabel.textContent = `Next · Slide ${{currentIndex + 2}}/${{total}}`;
+          const nxtClone = slides[currentIndex + 1].cloneNode(true);
+          isolateCloneIds(nxtClone, 'pres-next');
+          nxtClone.classList.add('is-active');
+          nxtClone.classList.remove('is-leaving', 'is-entering');
+          nxtClone.style.display = 'block';
+          nxtClone.querySelectorAll('.is-step-hidden, .is-focus-dimmed').forEach((n) => {{
+            n.classList.remove('is-step-hidden', 'is-focus-dimmed');
+          }});
+          presNextInner.appendChild(nxtClone);
+        }} else {{
+          if (presNextLabel) presNextLabel.textContent = 'Next · End of Deck';
+          const endDiv = document.createElement('div');
+          endDiv.className = 'deck-presenter-end';
+          endDiv.textContent = 'END OF DECK';
+          presNextInner.appendChild(endDiv);
+        }}
+        if (presBlackoutBadge) {{
+          presBlackoutBadge.textContent = blackoutOpen ? 'BLACKOUT ACTIVE (B)' : 'LIVE STAGE';
+          presBlackoutBadge.classList.toggle('is-blackout', blackoutOpen);
+        }}
+        if (presBlackoutBtn) presBlackoutBtn.classList.toggle('is-active', blackoutOpen);
+        fitPresenterThumbs();
+      }}
+
+      function formatElapsed(sec) {{
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${{String(m).padStart(2, '0')}}:${{String(s).padStart(2, '0')}}`;
+      }}
+
+      function startPresenterTimer() {{
+        if (timerHandle) clearInterval(timerHandle);
+        if (presTimerEl) presTimerEl.textContent = formatElapsed(timerSeconds);
+        timerHandle = setInterval(() => {{
+          if (!timerPaused) {{
+            timerSeconds += 1;
+            if (presTimerEl) presTimerEl.textContent = formatElapsed(timerSeconds);
+          }}
+        }}, 1000);
+      }}
+
+      function isAuthorizedPresenterSource(src) {{
+        if (!src) return false;
+        if (presenterPopup && !presenterPopup.closed && src === presenterPopup) return true;
+        if (window.opener && !window.opener.closed && src === window.opener) return true;
+        return false;
+      }}
+
+      function broadcastDeckState(extra) {{
+        if (suppressSyncBroadcast || document.body.classList.contains('capture-mode')) return;
+        const msg = Object.assign({{
+          type: 'otto-deck:presenter-sync',
+          sender: syncSenderId,
+          index: currentIndex,
+          stepIndex: clickStepIndex,
+          blackout: blackoutOpen,
+        }}, extra || {{}});
+        if (syncChannel) {{ try {{ syncChannel.postMessage(msg); }} catch (_e) {{}} }}
+        if (presenterPopup && !presenterPopup.closed) {{ try {{ presenterPopup.postMessage(msg, '*'); }} catch (_e) {{}} }}
+        if (window.opener && !window.opener.closed) {{ try {{ window.opener.postMessage(msg, '*'); }} catch (_e) {{}} }}
+      }}
+
+      function toggleBlackout(force, fromSync) {{
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        blackoutOpen = typeof force === 'boolean' ? force : !blackoutOpen;
+        if (blackoutEl) {{
+          blackoutEl.classList.toggle('is-open', blackoutOpen);
+          blackoutEl.setAttribute('aria-hidden', blackoutOpen ? 'false' : 'true');
+        }}
+        if (presenterMode) renderPresenterViews();
+        if (!fromSync) broadcastDeckState();
+        return blackoutOpen;
+      }}
+
+      function openLightbox(targetEl) {{
+        if (!targetEl || !lightboxEl || !lightboxContent) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed') || presenterMode) return false;
+        const active = slides[currentIndex];
+        lightboxContent.innerHTML = '';
+        if (active) {{
+          const acs = getComputedStyle(active);
+          ['--bg', '--ink', '--ink-muted', '--accent', '--surface', '--border'].forEach((tok) => {{
+            const v = acs.getPropertyValue(tok);
+            if (v) lightboxContent.style.setProperty(tok, v.trim());
+          }});
+          lightboxContent.style.background = active.getAttribute('data-bg') || acs.backgroundColor || '#111827';
+          lightboxContent.style.color = acs.color;
+        }}
+        const clone = targetEl.cloneNode(true);
+        isolateCloneIds(clone, 'lightbox');
+        clone.removeAttribute('data-lightbox');
+        const tag = (clone.tagName || '').toLowerCase();
+        const rect = targetEl.getBoundingClientRect();
+        clone.style.position = 'static';
+        clone.style.left = 'auto';
+        clone.style.top = 'auto';
+        clone.style.right = 'auto';
+        clone.style.bottom = 'auto';
+        clone.style.margin = '0';
+        clone.style.transform = 'none';
+        clone.style.color = getComputedStyle(targetEl).color;
+        if (tag === 'svg') {{
+          const vb = (clone.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+          const ratio = (vb.length === 4 && vb[2] > 0 && vb[3] > 0) ? (vb[2] / vb[3]) : ((rect.width > 0 && rect.height > 0) ? (rect.width / rect.height) : (16 / 9));
+          const maxW = window.innerWidth * 0.86;
+          const maxH = window.innerHeight * 0.75;
+          const fitW = Math.min(maxW, maxH * ratio);
+          const fitH = fitW / Math.max(0.1, ratio);
+          clone.style.width = `${{Math.round(fitW)}}px`;
+          clone.style.height = `${{Math.round(fitH)}}px`;
+        }} else if (tag === 'img') {{
+          clone.style.maxWidth = '86vw';
+          clone.style.maxHeight = '75vh';
+          clone.style.width = 'auto';
+          clone.style.height = 'auto';
+          clone.style.objectFit = 'contain';
+        }} else {{
+          clone.style.maxWidth = '86vw';
+          clone.style.maxHeight = '75vh';
+        }}
+        lightboxContent.appendChild(clone);
+        const svgTitle = targetEl.querySelector && targetEl.querySelector('title');
+        const cap = targetEl.getAttribute('data-lightbox-title')
+          || targetEl.getAttribute('aria-label')
+          || (svgTitle ? svgTitle.textContent : '')
+          || targetEl.getAttribute('alt')
+          || '';
+        if (lightboxCaption) lightboxCaption.textContent = (cap || '').trim();
+        lightboxOpen = true;
+        lightboxEl.classList.add('is-open');
+        return true;
+      }}
+
+      function closeLightbox() {{
+        if (!lightboxEl) return false;
+        lightboxOpen = false;
+        lightboxEl.classList.remove('is-open');
+        if (lightboxContent) lightboxContent.innerHTML = '';
+        return false;
+      }}
+
+      function openPresenter() {{
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (presenterMode) return true;
+        let targetUrl = '?presenter=1';
+        try {{
+          const u = new URL(window.location.href);
+          u.searchParams.delete('slide');
+          u.searchParams.set('presenter', '1');
+          targetUrl = u.toString();
+        }} catch (_e) {{}}
+        if (presenterPopup && !presenterPopup.closed) {{
+          try {{ presenterPopup.focus(); }} catch (_e) {{}}
+          broadcastDeckState();
+          return true;
+        }}
+        try {{
+          presenterPopup = window.open(targetUrl, 'otto-slide-presenter', 'popup=yes,width=1280,height=820');
+        }} catch (_e) {{
+          presenterPopup = null;
+        }}
+        broadcastDeckState();
+        return Boolean(presenterPopup);
+      }}
+
+      function handlePresenterSync(msg) {{
+        if (!msg || typeof msg !== 'object' || msg.sender === syncSenderId) return;
+        if (document.body.classList.contains('capture-mode')) return;
+        if (msg.type === 'otto-deck:presenter-hello') {{
+          if (!presenterMode) broadcastDeckState();
+          return;
+        }}
+        if (msg.type !== 'otto-deck:presenter-sync') return;
+        suppressSyncBroadcast = true;
+        try {{
+          if (typeof msg.blackout === 'boolean' && msg.blackout !== blackoutOpen) {{
+            toggleBlackout(msg.blackout, true);
+          }}
+          if (typeof msg.index === 'number' && Number.isFinite(msg.index) && total > 0) {{
+            const target = Math.max(0, Math.min(total - 1, Math.trunc(msg.index)));
+            if (target !== currentIndex) goTo(target, {{ instant: presenterMode }});
+          }}
+          if (typeof msg.stepIndex === 'number' && Number.isFinite(msg.stepIndex)) {{
+            const targetStep = Math.max(0, Math.trunc(msg.stepIndex));
+            while (clickStepIndex < targetStep && hasNextStep()) {{
+              const grp = clickGroups[clickStepIndex++];
+              if (grp.reveal.length) revealClickGroup(grp.reveal);
+              if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+            }}
+            while (clickStepIndex > targetStep && clickStepIndex > 0) {{
+              clickStepIndex -= 1;
+              clickGroups[clickStepIndex].reveal.forEach((el) => el.classList.add('is-step-hidden'));
+              if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+            }}
+          }}
+          if (presenterMode) renderPresenterViews();
+        }} finally {{
+          suppressSyncBroadcast = false;
+        }}
+      }}
+
+      function wireStageAddonControls() {{
+        if (presenterOpenBtn) presenterOpenBtn.addEventListener('click', (e) => {{ e.stopPropagation(); openPresenter(); }});
+        if (lightboxClose) lightboxClose.addEventListener('click', (e) => {{ e.stopPropagation(); closeLightbox(); }});
+        if (lightboxEl) lightboxEl.addEventListener('click', (e) => {{
+          if (e.target === lightboxEl) {{ e.stopPropagation(); closeLightbox(); }}
+        }});
+        if (blackoutEl) blackoutEl.addEventListener('click', (e) => {{ e.stopPropagation(); toggleBlackout(false); }});
+        if (presPrevBtn) presPrevBtn.addEventListener('click', (e) => {{ e.stopPropagation(); prev(); }});
+        if (presNextBtn) presNextBtn.addEventListener('click', (e) => {{ e.stopPropagation(); next(); }});
+        if (presBlackoutBtn) presBlackoutBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleBlackout(); }});
+        if (presTimerToggle) presTimerToggle.addEventListener('click', (e) => {{
+          e.stopPropagation();
+          timerPaused = !timerPaused;
+          presTimerToggle.textContent = timerPaused ? 'Resume' : 'Pause';
+        }});
+        if (presTimerReset) presTimerReset.addEventListener('click', (e) => {{
+          e.stopPropagation();
+          timerSeconds = 0;
+          if (presTimerEl) presTimerEl.textContent = '00:00';
+        }});
+      }}

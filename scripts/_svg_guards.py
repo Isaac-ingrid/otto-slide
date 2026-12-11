@@ -241,6 +241,14 @@ class SvgTextCollisionTracker:
             if rw > 8.0 and rh > 8.0:
                 bx0, by0, bx1, by1 = _apply_affine_bbox(mat, rx, ry, rx + rw, ry + rh)
                 self._active_svg["rects"].append({"x0": bx0, "y0": by0, "x1": bx1, "y1": by1})
+        elif tag_l in ("polyline", "polygon") and has_stroke:
+            nums = [float(v) for v in _NUM_RE.findall(attr_map.get("points") or "")]
+            pts = [_apply_pt(mat, nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+            if len(pts) >= 2:
+                for i in range(len(pts) - 1):
+                    self._active_svg["lines"].append({"x1": pts[i][0], "y1": pts[i][1], "x2": pts[i + 1][0], "y2": pts[i + 1][1]})
+                if tag_l == "polygon" and len(pts) >= 3:
+                    self._active_svg["lines"].append({"x1": pts[-1][0], "y1": pts[-1][1], "x2": pts[0][0], "y2": pts[0][1]})
 
     def on_starttag(self, tag_l: str, attr_map: dict[str, str]) -> None:
         if tag_l == "svg" and not self._stack:
@@ -257,7 +265,7 @@ class SvgTextCollisionTracker:
             return
         if not self._stack:
             return
-        if tag_l in ("line", "rect"):
+        if tag_l in ("line", "rect", "polyline", "polygon"):
             self._record_primitive(tag_l, attr_map, self._stack[-1])
             return
         if tag_l not in SVG_CONTAINER_TAGS:

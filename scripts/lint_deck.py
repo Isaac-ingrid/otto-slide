@@ -32,6 +32,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+from _deck_css import STAGE_CHROME_IDS
 import _layout_guards as lg
 from _pptx_svg_path import tokenize_svg_path_checked
 import _runtime_utils as ru
@@ -118,7 +119,7 @@ class DeckInspector(HTMLParser):
         attr_map = {k.lower(): (v or "") for k, v in attrs}
         cls_tokens = set(attr_map.get("class", "").split())
 
-        if "deck-overview" in cls_tokens or attr_map.get("id") == "deck-overview":
+        if "deck-overview" in cls_tokens or attr_map.get("id") in STAGE_CHROME_IDS:
             self.in_overview += 1
         elif self.in_overview > 0 and tag_l in ("div", "section", "nav", "aside"):
             self.in_overview += 1

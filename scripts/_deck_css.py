@@ -4,8 +4,26 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 import math
+from pathlib import Path
 import re
 from typing import Any
+
+STAGE_CHROME_IDS = frozenset({
+    "deck-overview", "deck-controls", "deck-notes-hud",
+    "deck-lightbox", "deck-blackout", "deck-presenter",
+})
+
+
+def load_stage_template(stage_dir: Path) -> str:
+    """Compose `stage.html.tmpl` with modular presenter/lightbox addon fragments."""
+    raw = (stage_dir / "stage.html.tmpl").read_text(encoding="utf-8")
+    for marker, fname in (
+        ("/*__STAGE_ADDONS_CSS__*/", "stage-addons.css.tmpl"),
+        ("<!--__STAGE_ADDONS_HTML__-->", "stage-addons.html.tmpl"),
+        ("/*__STAGE_ADDONS_JS__*/", "stage-addons.js.tmpl"),
+    ):
+        raw = raw.replace(marker, (stage_dir / fname).read_text(encoding="utf-8"))
+    return raw
 
 HEX_RE = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 RGB_RE = re.compile(r"rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})", re.IGNORECASE)

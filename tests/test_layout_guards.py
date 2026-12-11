@@ -295,6 +295,80 @@ class TestLayoutAndOverlapGuards(unittest.TestCase):
             mp_issues = lg.audit_ooxml_slide_overlaps(multi_p_xml, 1, ns)
             self.assertTrue(any("pptx-shape-overlap" in iss for iss in mp_issues), mp_issues)
 
+    def test_25d_spatial_polygon_and_diagonal_polyline_callout_guards_and_pptx_polygons(self) -> None:
+        ns = {
+            "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+            "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            theme = verify_contrast.resolve_slide_theme("corporate", "paired")
+
+            # 1. Diagonal <polyline> elbow leader crossing callout copy AND <text> crossing 2.5D <polygon> edge are flagged
+            bad_25d_html = td_path / "bad-25d-callout.html"
+            deck_shell.compose_deck_file(
+                [
+                    {
+                        "slide_number": 1,
+                        "html": """<svg viewBox="0 0 1200 420" role="img" aria-labelledby="b25-t b25-d">
+  <title id="b25-t">2.5D Callout Collision Regression</title>
+  <desc id="b25-d">Diagonal polyline elbow leader strikes right label and label strikes isometric polygon border.</desc>
+  <polygon points="360,60 720,115 410,190 50,135" fill="var(--accent)" fill-opacity="0.14" stroke="var(--accent)" stroke-width="2.5"/>
+  <text x="540" y="96" text-anchor="middle" font-size="24" font-weight="700">Edge Crossing Plane Copy</text>
+  <polyline points="724,115 830,72 980,72" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+  <text x="800" y="80" font-size="24" font-weight="700">02 / Guarded Tunnel Layer</text>
+</svg>""",
+                    }
+                ],
+                bad_25d_html,
+                theme=theme,
+            )
+            bad_rep = lint_deck.lint_deck_file(bad_25d_html, offline=True, strict_svg=True)
+            self.assertEqual(bad_rep["status"], "FAIL")
+            line_errs = [e for e in bad_rep["errors"] if "svg-text-line-overlap" in e]
+            self.assertGreaterEqual(len(line_errs), 2, bad_rep["errors"])
+            self.assertTrue(any("Edge Crossing Plane Copy" in e for e in line_errs), line_errs)
+            self.assertTrue(any("02 / Guarded Tunnel Layer" in e for e in line_errs), line_errs)
+
+            # 2. Clean 2.5D isometric <polygon> plane + elbow <polyline> callout passes lint & compiles to OOXML polygons
+            good_25d_html = td_path / "good-25d-callout.html"
+            good_25d_pptx = td_path / "good-25d-callout.pptx"
+            deck_shell.compose_deck_file(
+                [
+                    {
+                        "slide_number": 1,
+                        "include_header": False,
+                        "html": """<h2>2.5D Spatial Plane</h2>
+<svg viewBox="0 0 1200 420" role="img" aria-labelledby="g25-t g25-d">
+  <title id="g25-t">Clean 2.5D Spatial Plane</title>
+  <desc id="g25-d">Isometric slab with front bevels and non-colliding right-side elbow callout.</desc>
+  <polygon points="360,60 720,115 410,190 50,135" fill="var(--accent)" fill-opacity="0.15" stroke="var(--accent)" stroke-width="2.8"/>
+  <polygon points="50,135 410,190 410,202 50,147" fill="var(--accent)" fill-opacity="0.25" stroke="none"/>
+  <polygon points="410,190 720,115 720,127 410,202" fill="var(--accent)" fill-opacity="0.34" stroke="none"/>
+  <text x="385" y="132" text-anchor="middle" fill="var(--ink)" font-size="24" font-weight="700">L2 · Guarded Bridge</text>
+  <polyline points="728,115 786,82 854,82" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+  <text x="872" y="90" fill="var(--ink)" font-size="25" font-weight="700">02 / Outbound Tunnel</text>
+</svg>""",
+                    }
+                ],
+                good_25d_html,
+                theme=theme,
+            )
+            good_rep = lint_deck.lint_deck_file(good_25d_html, offline=True, strict_svg=True)
+            self.assertEqual(good_rep["status"], "OK", good_rep["errors"])
+            self.assertEqual(good_rep["warnings"], [])
+
+            comp_rep = html_to_pptx.compile_html_to_pptx(good_25d_html, good_25d_pptx, no_browser=True, do_audit=True)
+            self.assertTrue(comp_rep["ok"], comp_rep.get("audit"))
+            with zipfile.ZipFile(good_25d_pptx, "r") as zf:
+                sroot = ET.fromstring(zf.read("ppt/slides/slide1.xml"))
+            poly_shapes = [
+                sp for sp in sroot.findall(".//p:sp", ns)
+                if (sp.find("p:nvSpPr/p:cNvPr", ns) is not None and "SVG polygon" in sp.find("p:nvSpPr/p:cNvPr", ns).get("name", ""))
+                and sp.find("p:spPr/a:custGeom/a:pathLst/a:path/a:close", ns) is not None
+            ]
+            self.assertEqual(len(poly_shapes), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

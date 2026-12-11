@@ -35,6 +35,7 @@ from _deck_css import (
     find_baked_reference_embeds,
     infer_polarity as _infer_polarity,
     lint_deck_html,
+    load_stage_template,
     scope_slide_css,
     synthesize_spring_linear,
     type_scale_defaults as _type_scale_defaults,
@@ -397,7 +398,7 @@ def assemble_deck_html(
             f"{header_snippet}{slide_html}\n      </section>"
         )
 
-    tmpl = _STAGE_TMPL_PATH.read_text(encoding="utf-8")
+    tmpl = load_stage_template(_STAGE_TMPL_PATH.parent)
     return tmpl.format(
         escaped_lang=html_lib.escape(resolve_deck_lang(slides, title=deck_title, theme=theme_cfg, lang=lang), quote=True),
         escaped_title=html_lib.escape(deck_title),
