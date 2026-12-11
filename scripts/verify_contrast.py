@@ -274,8 +274,9 @@ def resolve_slide_theme(
     semantic_tokens = okc.derive_semantic_tokens(t["wbg"], t["wcard"], t["wink"], accent_hex, wpol)
 
     tokens: dict[str, str] = {
+        **semantic_tokens,
         "--paper": t["wbg"],
-        "--paper-2": t["b2"] if t["pol"] == wpol else t["wcard"],
+        "--paper-2": t["b2"] if t["pol"] == wpol else semantic_tokens["--paper-2"],
         "--well-card": t["wcard"],
         "--well-ink": t["wink"],
         "--well-muted": t["wmut"],
@@ -283,7 +284,6 @@ def resolve_slide_theme(
         "--well-on-accent": on_accent,
         "--well-link": t["wlnk"],
         "--well-rule": t["wrule"],
-        **semantic_tokens,
     }
     for idx, sw in enumerate(swatches, start=1):
         tokens[f"--cat-{idx}"] = sw

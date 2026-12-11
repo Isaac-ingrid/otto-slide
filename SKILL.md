@@ -51,7 +51,7 @@ metadata:
 
 1. 读取 [阶段二还原与 PPTX 协议](references/restore-and-pptx.md)：
    - Track B 还原前逐张核对原图并运行 `<python> "<SKILL_DIR>/scripts/measure_slide_layout.py" --ref-dir assets/reference --out verify/layout-skeleton.json --json`，用 `scripts/media_tools.py` 处理净板、透明切片与裁切（**严禁将带字草稿 `<deck>/assets/reference/sN.png` 直嵌进 HTML**）。
-   - Track A / C 先定每页阅读主模式（讲述型 vs 查阅型），在 [`assets/layouts/s01-editorial-cover.html`](assets/layouts/s01-editorial-cover.html) 至 [`assets/layouts/s09-portrait-editorial-card.html`](assets/layouts/s09-portrait-editorial-card.html) 九套骨架（含 `"variant": "inverse"` 反极性章节页、前后演进对照、里程碑横轨、CLI 批注页与 `3:4` 摘要卡）及 [`assets/icons-and-mockups.svg`](assets/icons-and-mockups.svg) 大字阶样机框间切换节奏；单色图标直接写 `<svg data-icon="agent" class="icon-md"></svg>`（64 图标库自动内联展开），杜绝“三列圆角灰卡片墙”、`< 18px` 蚂蚁字与任何网页表单控件（`<input>` / `<select>` / `<textarea>`）。
+   - Track A / C 先定每页阅读主模式（讲述型 vs 查阅型），在 [`assets/layouts/s01-editorial-cover.html`](assets/layouts/s01-editorial-cover.html) 至 [`assets/layouts/s11-quadrant-matrix.html`](assets/layouts/s11-quadrant-matrix.html) 十一套骨架（含 `"variant": "inverse"` 反极性章节页、前后演进对照、里程碑横轨、CLI 批注页、`3:4` 摘要卡、大片留白核心论断页与 `2×2` 矢量象限矩阵页）及 [`assets/icons-and-mockups.svg`](assets/icons-and-mockups.svg) 大字阶样机框间切换节奏；单色图标直接写 `<svg data-icon="agent" class="icon-md"></svg>`（64 图标库自动内联展开），杜绝“三列圆角灰卡片墙”、`< 18px` 蚂蚁字与任何网页表单控件（`<input>` / `<select>` / `<textarea>`）。
 2. 写入 `web/theme.json`（设置 `font_style` 同步网页与 PPTX 字族；默认 `"motion": "none"` 静态，按需设 `"refined"` 配合跨页 HTML/SVG 原子图元 `data-morph-id`、讲者聚光灯 `data-focus-step="1..N"`、`data-anim-trigger="click"` 或终值安全的 `data-count-up`）及每页独立的 `web/slides/s01.html .. sNN.html`（备注放入 `<aside class="notes">`）。
 
 ### Step 3：确定性壳组装与必跑质量门禁

@@ -64,7 +64,7 @@ git clone https://github.com/Isaac-ingrid/otto-slide.git
 
 ### 4. Try the stdlib pipeline or prompt your agent
 
-Assemble the shipped 9-slide starter deck (`assets/layouts/s01..s09.html`, including paired inverse-polarity chapter dividers, before/after deltas, milestone rails, annotated CLI receipts, and `3:4`-ready editorial cards) and run offline gates using pure Python stdlib:
+Assemble the shipped 11-slide starter deck (`assets/layouts/s01..s11.html`, including paired inverse-polarity chapter dividers, before/after deltas, milestone rails, annotated CLI receipts, `3:4`-ready editorial cards, high-whitespace thesis quotes, and `2×2` vector quadrant matrices) and run offline gates using pure Python stdlib:
 
 ```bash
 python scripts/preview_styles.py \
@@ -109,8 +109,8 @@ AI-generated slide decks often fail in two opposite ways: code-only generators t
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <strong>1. Topic-driven visual routing &amp; 9 layouts</strong><br>
-      Route engineering and data decks to Track A (9 anti-slop layouts <code>s01..s09</code>, 52 SVG diagram types scaled to <code>22–36px</code> projector type, <code>1px</code> Swiss ledgers, and 64 build-time <code>data-icon</code> vector icons), brand keynotes to Track B, or combine both in Hybrid Track C.
+      <strong>1. Topic-driven visual routing &amp; 11 layouts</strong><br>
+      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code>, 52 SVG diagram types scaled to <code>22–36px</code> projector type, <code>1px</code> Swiss ledgers, and 64 build-time <code>data-icon</code> vector icons), brand keynotes to Track B, or combine both in Hybrid Track C.
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG matrix &amp; OKLCH hue lock</strong><br>
@@ -166,7 +166,7 @@ otto-slide doctor (Python 3.14.6 on win32)
 
 | Track | Best fit | Visual anchor | Primary reference |
 | --- | --- | --- | --- |
-| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 9 Swiss/editorial layouts (`s01..s09`) + `16×8` WCAG/OKLCH skins + 64 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
+| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 11 Swiss/editorial layouts (`s01..s11`) + `16×8` WCAG/OKLCH skins + 64 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
 | **Track B · Art-Directed Master** | Product keynotes, narrative talks, story decks, `3:4` portrait social card bundles | Named art genres + brand-first card + master `s1.png` camera-angle derivation + 4-way restoration | [`references/track-b-art-direction.md`](./references/track-b-art-direction.md) |
 | **Track C · Hybrid Roadshow** | Technical launches and pitch decks needing both brand atmosphere and exact diagrams | Art-directed full-bleed cover/chapter plates + matching-palette SVG architecture and chart slides | Both Track A & Track B guides |
 

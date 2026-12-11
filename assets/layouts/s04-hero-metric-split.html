@@ -1,37 +1,42 @@
 <!-- slide: {"slide_number": 4} -->
 <style>
 .kpi-split {
-  padding: 136px 112px 84px;
+  box-sizing: border-box;
+  padding: 132px 112px 84px;
   height: 100%;
   display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 84px;
+  grid-template-columns: 0.88fr 1.12fr;
+  gap: 80px;
   align-items: center;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
 }
 .kpi-num {
-  font-family: var(--font-num);
-  font-size: 204px;
+  font-family: var(--font-num, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  font-size: 196px;
   font-weight: 900;
   line-height: 0.92;
-  color: var(--accent);
+  color: var(--accent, #1d4ed8);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .kpi-headline {
-  font-family: var(--font-display);
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
   font-size: 52px;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: var(--lh-heading, 1.15);
+  letter-spacing: var(--ls-heading, -0.01em);
   margin: 24px 0 20px;
 }
 .kpi-note {
   font-size: 26px;
-  line-height: 1.48;
-  color: var(--ink-muted);
+  line-height: var(--lh-body, 1.48);
+  color: var(--ink-muted, #475569);
   margin: 0;
 }
 .kpi-chart-box {
-  border-top: 2px solid var(--ink);
-  padding-top: 32px;
+  border-top: 1.5px solid var(--ink, #1e293b);
+  padding-top: 28px;
 }
 </style>
 <div class="kpi-split">
@@ -41,22 +46,42 @@
     <p class="kpi-note">Measured across 12-slide hybrid architecture briefings (illustrative benchmark; replace with verified project figures).</p>
   </div>
   <div class="kpi-chart-box">
-    <svg viewBox="0 0 860 520" role="img" aria-labelledby="s04-bar-t s04-bar-d" style="width:100%;height:auto;display:block;">
+    <svg viewBox="0 0 880 520" role="img" aria-labelledby="s04-bar-t s04-bar-d" style="width:100%;height:auto;display:block;">
       <title id="s04-bar-t">Turnaround time comparison across three workflows</title>
-      <desc id="s04-bar-d">Bar chart comparing Manual Layout at 145 minutes, Image-Only Drafts at 68 minutes, and Otto-Slide Hybrid at 30 minutes.</desc>
-      <line x1="80" y1="430" x2="820" y2="430" stroke="var(--ink)" stroke-width="2"/>
-      <!-- Bar 1 -->
-      <rect data-draw="bar" x="140" y="90" width="140" height="340" rx="8" fill="var(--border)"/>
-      <text x="210" y="72" text-anchor="middle" fill="var(--ink-muted)" font-size="24" font-weight="700">145 min</text>
-      <text x="210" y="472" text-anchor="middle" fill="var(--ink)" font-size="23">Manual PPT</text>
-      <!-- Bar 2 -->
-      <rect data-draw="bar" x="380" y="270" width="140" height="160" rx="8" fill="var(--border)"/>
-      <text x="450" y="252" text-anchor="middle" fill="var(--ink-muted)" font-size="24" font-weight="700">68 min</text>
-      <text x="450" y="472" text-anchor="middle" fill="var(--ink)" font-size="23">Raster Only</text>
-      <!-- Bar 3 (Focal Accent) -->
-      <rect data-draw="bar" x="620" y="360" width="140" height="70" rx="8" fill="var(--accent)"/>
-      <text x="690" y="340" text-anchor="middle" fill="var(--accent)" font-size="28" font-weight="800">30 min</text>
-      <text x="690" y="472" text-anchor="middle" fill="var(--accent)" font-size="24" font-weight="800">Otto Hybrid</text>
+      <desc id="s04-bar-d">Strokeless top-rounded bar chart comparing Manual PPT at 145 minutes, Raster Only at 68 minutes, and Otto Hybrid at 30 minutes (-79%).</desc>
+
+      <!-- Quiet Y-axis reference ticks -->
+      <text x="104" y="65" text-anchor="end" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20">180m</text>
+      <line x1="120" y1="58" x2="846" y2="58" stroke="var(--border, #cbd5e1)" stroke-width="1.5" stroke-dasharray="5 7"/>
+      <text x="104" y="191" text-anchor="end" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20">120m</text>
+      <line x1="120" y1="184" x2="846" y2="184" stroke="var(--border, #cbd5e1)" stroke-width="1.5" stroke-dasharray="5 7"/>
+      <text x="104" y="317" text-anchor="end" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20">60m</text>
+      <line x1="120" y1="310" x2="846" y2="310" stroke="var(--border, #cbd5e1)" stroke-width="1.5" stroke-dasharray="5 7"/>
+
+      <!-- Bar 1: Manual PPT (145 min) - Pure Strokeless Tinted Slab Flush on y=436 -->
+      <path data-draw="bar" d="M 166 436 L 166 142 Q 166 132 176 132 L 292 132 Q 302 132 302 142 L 302 436 Z" fill="var(--ink-muted, #475569)" opacity="0.22"/>
+      <text x="234" y="112" text-anchor="middle" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="24" font-weight="700">145 min</text>
+      <text x="234" y="476" text-anchor="middle" fill="var(--ink, #1e293b)" font-size="23">Manual PPT</text>
+
+      <!-- Bar 2: Raster Only (68 min) -->
+      <path data-draw="bar" d="M 402 436 L 402 303 Q 402 293 412 293 L 528 293 Q 538 293 538 303 L 538 436 Z" fill="var(--ink-muted, #475569)" opacity="0.22"/>
+      <text x="470" y="273" text-anchor="middle" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="24" font-weight="700">68 min</text>
+      <text x="470" y="476" text-anchor="middle" fill="var(--ink, #1e293b)" font-size="23">Raster Only</text>
+
+      <!-- Optical Delta Bridge (-79% / -115 min from Manual PPT baseline y=132) -->
+      <rect x="612" y="84" width="188" height="34" rx="17" fill="var(--status-ok-tint, #e3f2ee)"/>
+      <text x="706" y="108" text-anchor="middle" fill="var(--status-ok, #0b7256)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="800">-79% (-115m)</text>
+      <line x1="638" y1="132" x2="774" y2="132" stroke="var(--status-ok, #0b7256)" stroke-width="2.2" stroke-dasharray="6 5"/>
+      <line x1="706" y1="142" x2="706" y2="306" stroke="var(--status-ok, #0b7256)" stroke-width="2.5"/>
+      <polygon points="706,316 699,303 713,303" fill="var(--status-ok, #0b7256)"/>
+
+      <!-- Bar 3: Otto Hybrid (30 min - High-Density Solid Focal Accent) -->
+      <path data-draw="bar" d="M 638 436 L 638 383 Q 638 373 648 373 L 764 373 Q 774 373 774 383 L 774 436 Z" fill="var(--accent, #1d4ed8)"/>
+      <text x="706" y="353" text-anchor="middle" fill="var(--accent, #1d4ed8)" font-family="var(--font-mono, monospace)" font-size="27" font-weight="800">30 min</text>
+      <text x="706" y="476" text-anchor="middle" fill="var(--accent, #1d4ed8)" font-size="24" font-weight="800">Otto Hybrid</text>
+
+      <!-- Crisp Seamless Baseline Drawn Over Flush Bar Bottoms -->
+      <line x1="120" y1="436" x2="846" y2="436" stroke="var(--ink, #1e293b)" stroke-width="2.2"/>
     </svg>
   </div>
 </div>

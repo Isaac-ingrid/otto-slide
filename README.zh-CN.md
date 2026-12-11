@@ -64,7 +64,7 @@ git clone https://github.com/Isaac-ingrid/otto-slide.git
 
 ### 4. 本地试跑或自然语言直接调用
 
-用纯 Python 标准库生成带 OKLCH 品牌色校准的 3 套封面预览、组装内置的 **9 页反模板感起始模板**（`assets/layouts/s01..s09.html`，含反极性章节页、前后演进对照、里程碑横轨、CLI 批注页与 `3:4` 兼容摘要卡），并运行离线门禁与原生 `.pptx` 编译：
+用纯 Python 标准库生成带 OKLCH 品牌色校准的 3 套封面预览、组装内置的 **11 页反模板感起始模板**（`assets/layouts/s01..s11.html`，含反极性章节页、前后演进对照、里程碑横轨、CLI 批注页、`3:4` 兼容摘要卡、大片留白核心论断页与 `2×2` 矢量象限矩阵页），并运行离线门禁与原生 `.pptx` 编译：
 
 ```bash
 python scripts/preview_styles.py \
@@ -109,8 +109,8 @@ python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.j
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <strong>1. 双轨三模与 9 套反模板骨架</strong><br>
-      架构评审与数据汇报走 Track A（<code>s01..s09</code> 九套版式骨架、52 类 <code>22–36px</code> 放大字阶 SVG 图谱、<code>1px</code> 无框瑞士细线表与 64 个构建期 <code>data-icon</code> 单色图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
+      <strong>1. 双轨三模与 11 套反模板骨架</strong><br>
+      架构评审与数据汇报走 Track A（<code>s01..s11</code> 十一套版式骨架、52 类 <code>22–36px</code> 放大字阶 SVG 图谱、<code>1px</code> 无框瑞士细线表与 64 个构建期 <code>data-icon</code> 单色图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG 矩阵与 OKLCH 保色相校准</strong><br>
@@ -166,7 +166,7 @@ otto-slide doctor (Python 3.14.6 on win32)
 
 | 视觉轨道 | 适用题材与环境 | 核心视觉载体 | 对应参考规范 |
 | --- | --- | --- | --- |
-| **Track A · 编辑网格与矢量图谱** | 架构评审、故障复盘、学术课件、咨询数据报告，或无生图接口环境 | 9 套反模板骨架（`s01..s09`）+ `16×8` WCAG/OKLCH 皮肤 + 64 类 `data-icon` 图标 + 52 类 SVG 图谱 | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
+| **Track A · 编辑网格与矢量图谱** | 架构评审、故障复盘、学术课件、咨询数据报告，或无生图接口环境 | 11 套反模板骨架（`s01..s11`）+ `16×8` WCAG/OKLCH 皮肤 + 64 类 `data-icon` 图标 + 52 类 SVG 图谱 | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
 | **Track B · 艺术母图生图还原** | 新品发布会、主题演讲、故事绘本分享、`3:4` 小红书竖版图文组卡 | 有名字的艺术流派 + 品牌参考卡 + 封面母图 `s1.png` 星型换镜头派生 + 四路净板还原 | [`references/track-b-art-direction.md`](./references/track-b-art-direction.md) |
 | **Track C · 混合路演（常用）** | 既要品牌海报张力、又有硬核架构与跑分数据的技术产品发布 | 封面与章节转场页走 Track B 艺术净板；架构、对比与图表内页同色系走 Track A 矢量 SVG | 同时参考 Track A 与 Track B |
 

@@ -1,43 +1,48 @@
 <!-- slide: {"slide_number": 3} -->
 <style>
 .ledger-slide {
+  box-sizing: border-box;
   padding: 132px 112px 84px;
   height: 100%;
   display: flex;
   flex-direction: column;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
 }
 .ledger-slide h2 {
-  font-family: var(--font-display);
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
   font-size: 56px;
   font-weight: 800;
+  line-height: var(--lh-heading, 1.15);
   margin: 0 0 18px;
 }
 .ledger-lead {
   font-size: 27px;
-  color: var(--ink-muted);
+  line-height: var(--lh-body, 1.48);
+  color: var(--ink-muted, #475569);
   margin: 0 0 48px;
 }
 .swiss-table {
   width: 100%;
   border-collapse: collapse;
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  border-top: 2px solid var(--ink, #1e293b);
+  border-bottom: 2px solid var(--ink, #1e293b);
 }
 .swiss-table th {
   text-align: left;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 21px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ink-muted);
+  color: var(--ink-muted, #475569);
   padding: 22px 20px;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink, #1e293b);
 }
 .swiss-table td {
   font-size: 27px;
   line-height: 1.4;
   padding: 28px 20px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border, #cbd5e1);
   vertical-align: top;
 }
 .swiss-table tr:last-child td {
@@ -45,7 +50,7 @@
 }
 .swiss-highlight {
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent, #1d4ed8);
 }
 </style>
 <div class="ledger-slide">

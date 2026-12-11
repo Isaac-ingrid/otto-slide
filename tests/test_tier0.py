@@ -412,8 +412,11 @@ class TestTier0Scripts(unittest.TestCase):
             assembled = Path(td) / "starter-deck.html"
             res = deck_shell.assemble_from_slides_dir(layouts_dir, assembled, theme_path=theme_file, ratio="16:9")
             self.assertTrue(res["ok"])
-            self.assertEqual(res["slide_count"], 9)
+            self.assertEqual(res["slide_count"], 11)
             self.assertEqual(res["warnings"], [])
+            assembled_html = assembled.read_text(encoding="utf-8")
+            self.assertIn("html:lang(zh)", assembled_html)
+            self.assertIn("--lh-display: 1.22;", assembled_html)
 
             deck_rep = lint_deck.lint_deck_file(assembled, offline=True, strict_svg=True)
             self.assertEqual(deck_rep["status"], "OK", deck_rep["errors"])

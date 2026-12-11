@@ -237,11 +237,13 @@ def derive_semantic_tokens(
         cal_hex, _, _ = calibrate_brand_accent_oklch(seed, tough_bg, seed, min_ratio=min_ratio)
         status_hexes[role] = cal_hex
 
+    ink_clean = _extract_hex_or(ink_hex, "#f4f7fb" if pol == "dark" else "#1e293b")
     tint_alpha = 0.11 if pol == "light" else 0.17
-    elev_target = "#ffffff" if pol == "light" else _extract_hex_or(ink_hex, "#f4f7fb")
+    elev_target = "#ffffff" if pol == "light" else ink_clean
     elev_alpha = 0.65 if pol == "light" else 0.07
 
     return {
+        "--paper-2": blend_hex(ink_clean, bg_clean, 0.055 if pol == "light" else 0.09),
         "--status-ok": status_hexes["ok"],
         "--status-warn": status_hexes["warn"],
         "--status-danger": status_hexes["danger"],

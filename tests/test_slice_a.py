@@ -64,7 +64,7 @@ class TestSliceAColorTypographyAndLayouts(unittest.TestCase):
                     self.assertIn(st_key, toks)
                     self.assertGreaterEqual(verify_contrast.contrast_ratio(toks[st_key], theme_obj["bg"]), 4.5)
                     self.assertGreaterEqual(verify_contrast.contrast_ratio(toks[st_key], theme_obj["surface"]), 4.5)
-                for solid_key in ("--accent-tint", "--surface-elevated", "--status-ok-tint"):
+                for solid_key in ("--paper-2", "--accent-tint", "--surface-elevated", "--status-ok-tint"):
                     self.assertRegex(toks[solid_key], hex6_re)
 
     def test_inverse_chapter_slide_and_font_style_pptx_roundtrip(self) -> None:
@@ -198,6 +198,66 @@ class TestSliceAColorTypographyAndLayouts(unittest.TestCase):
             self.assertTrue(any("--status-warn" in e for e in m_rep["errors"]), m_rep["errors"])
             micro_warns = [w for w in m_rep["warnings"] if "micro-text" in w]
             self.assertEqual(len(micro_warns), 2, m_rep["warnings"])
+
+    def test_s10_thesis_s11_quadrant_and_full_11_layouts_dom_and_static_export(self) -> None:
+        layouts_dir = ROOT / "assets" / "layouts"
+        bare_var_re = re.compile(r"var\(\s*--[a-zA-Z0-9_-]+\s*\)")
+        for lf in sorted(layouts_dir.glob("*.html")):
+            raw_lf = lf.read_text(encoding="utf-8")
+            self.assertEqual(
+                bare_var_re.findall(raw_lf),
+                [],
+                f"{lf.name} has bare CSS var() without standalone browser fallback",
+            )
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            theme_file = td_path / "theme.json"
+            theme_obj = verify_contrast.resolve_slide_theme("flexoki", "observable")
+            theme_obj["font_style"] = "editorial"
+            theme_file.write_text(json.dumps(theme_obj), encoding="utf-8")
+
+            deck_html = td_path / "all-11-layouts.html"
+            ds_rep = deck_shell.assemble_from_slides_dir(layouts_dir, deck_html, theme_path=theme_file, ratio="16:9")
+            self.assertTrue(ds_rep["ok"])
+            self.assertEqual(ds_rep["slide_count"], 11)
+            self.assertEqual(ds_rep["warnings"], [])
+
+            l_rep = lint_deck.lint_deck_file(deck_html, offline=True, strict_svg=True)
+            self.assertEqual(l_rep["status"], "OK", l_rep["errors"])
+            self.assertEqual(l_rep["warnings"], [])
+
+            # Skinless custom dark theme derives dark --paper-2 (no bright #EEF2F7 leak) and keeps s05 inner bg transparent
+            skinless_html = td_path / "skinless-dark-11.html"
+            skinless_pptx = td_path / "skinless-dark-11.pptx"
+            raw_slides = [
+                deck_shell.parse_slide_fragment_html(p.read_text(encoding="utf-8"), idx)
+                for idx, p in enumerate(sorted(layouts_dir.glob("*.html")), start=1)
+            ]
+            deck_shell.compose_deck_file(
+                raw_slides,
+                skinless_html,
+                theme={"bg": "#11161C", "ink": "#F4F7FB", "accent": "#7AA2F7", "polarity": "dark"},
+                ratio="16:9",
+            )
+            sk_text = skinless_html.read_text(encoding="utf-8")
+            self.assertIn("--paper-2: #", sk_text)
+            self.assertNotIn("background: var(--bg", sk_text)
+            sk_res = html_to_pptx.compile_html_to_pptx(skinless_html, skinless_pptx, no_browser=True, do_audit=True)
+            self.assertTrue(sk_res["ok"], sk_res.get("audit"))
+            with zipfile.ZipFile(skinless_pptx, "r") as zf:
+                s2_xml = zf.read("ppt/slides/slide2.xml").decode("utf-8")
+            self.assertNotIn("EEF2F7", s2_xml)
+
+            # Verify live browser DOM export (Playwright or zero-dep CDP) across all 11 layouts when available
+            if html_to_pptx.ru.find_browser():
+                dom_pptx = td_path / "all-11-dom.pptx"
+                dom_res = html_to_pptx.compile_html_to_pptx(deck_html, dom_pptx, no_browser=False, do_audit=True)
+                self.assertIn(dom_res["mode"], ("dom-playwright", "dom-cdp"))
+                self.assertTrue(dom_res["ok"], dom_res.get("audit"))
+                self.assertEqual(dom_res["slide_count"], 11)
+                v_rep = verify_deck.verify_deliverables(deck_html, pptx_path=dom_pptx, skip_render=True)
+                self.assertTrue(v_rep["verification_ok"], v_rep["issues"])
+                self.assertEqual(v_rep["pptx_text_parity"]["missing"], [])
 
 
 if __name__ == "__main__":

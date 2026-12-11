@@ -24,7 +24,20 @@
       --border: {default_border};
       --spring-snap: {SPRING_SNAP};
       --spring-glide: {SPRING_GLIDE};
-      --spring-flow: {SPRING_FLOW};{extra_tokens_block}
+      --spring-flow: {SPRING_FLOW};
+      --lh-display: 1.08;
+      --lh-heading: 1.15;
+      --lh-body: 1.48;
+      --ls-display: -0.02em;
+      --ls-heading: -0.01em;{extra_tokens_block}
+    }}
+
+    html:lang(zh) {{
+      --lh-display: 1.22;
+      --lh-heading: 1.26;
+      --lh-body: 1.62;
+      --ls-display: 0.01em;
+      --ls-heading: 0.01em;
     }}
 
     *, *::before, *::after {{
@@ -73,14 +86,36 @@
       overflow: hidden;
     }}
 
+    html:lang(zh) .slide {{
+      text-autospace: ideograph-alpha ideograph-numeric;
+    }}
+
+    .slide h1 {{
+      line-height: var(--lh-display);
+      letter-spacing: var(--ls-display);
+    }}
+
+    .slide h2, .slide h3 {{
+      line-height: var(--lh-heading);
+      letter-spacing: var(--ls-heading);
+    }}
+
     .slide h1, .slide h2, .slide h3 {{
       text-wrap: balance;
       hanging-punctuation: first allow-end;
     }}
 
     .slide p, .slide li, .slide td {{
+      line-height: var(--lh-body);
       text-wrap: pretty;
       hanging-punctuation: first allow-end;
+    }}
+
+    .cjk-lat {{
+      display: inline-block;
+      margin: 0 0.08em;
+      font-family: var(--font-num);
+      letter-spacing: -0.01em;
     }}
 
     .nowrap-metric, .tabular-nums {{

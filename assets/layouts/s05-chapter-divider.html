@@ -1,31 +1,38 @@
 <!-- slide: {"slide_number": 5, "variant": "inverse", "include_header": false} -->
 <style>
 .chap-slide {
+  box-sizing: border-box;
   padding: 96px 112px 84px;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  color: var(--ink, #ecf0f7);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+body > .chap-slide {
+  background: #2a303c;
+  min-height: 100vh;
 }
 .chap-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid var(--border);
+  border-bottom: 2px solid var(--border, #4b5568);
   padding-bottom: 22px;
 }
 .chap-kicker {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent, #fbbf24);
 }
 .chap-tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 21px;
-  color: var(--ink-muted);
+  color: var(--ink-muted, #b2bcd1);
 }
 .chap-main {
   display: grid;
@@ -34,41 +41,43 @@
   align-items: end;
 }
 .chap-num {
-  font-family: var(--font-num);
+  font-family: var(--font-num, system-ui, -apple-system, 'Segoe UI', sans-serif);
   font-size: 188px;
   font-weight: 900;
   line-height: 0.9;
-  color: var(--accent);
+  color: var(--accent, #fbbf24);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .chap-title {
-  font-family: var(--font-display);
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
   font-size: 76px;
   font-weight: 800;
-  line-height: 1.08;
+  line-height: var(--lh-display, 1.08);
+  letter-spacing: var(--ls-display, -0.02em);
   margin: 0 0 22px;
-  color: var(--ink);
+  color: var(--ink, #ecf0f7);
 }
 .chap-lead {
   font-size: 30px;
-  line-height: 1.45;
+  line-height: var(--lh-body, 1.45);
   margin: 0;
-  color: var(--ink-muted);
+  color: var(--ink-muted, #b2bcd1);
 }
 .chap-rail {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 36px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border, #4b5568);
   padding-top: 24px;
 }
 .chap-step {
   font-size: 23px;
-  color: var(--ink-muted);
+  color: var(--ink-muted, #b2bcd1);
 }
 .chap-step.is-current {
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent, #fbbf24);
 }
 </style>
 <div class="chap-slide">

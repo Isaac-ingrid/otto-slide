@@ -20,7 +20,7 @@
 
 ## 二、52 类 SVG 图谱、几何门禁与 64 图标构建期展开
 
-复用 `otto-diagram-studio` 的 52 类单焦点静态图谱体系，但**严禁直接照搬网页文档的小字号**。在 `1920×1080`（`16:9`）幻灯片画布上，所有 SVG 图谱必须按 **1.5×–1.8× 远距投影系数** 放大（舞台自动为标题注入 `text-wrap: balance`、正文 `text-wrap: pretty`，数值与单位可用 `.nowrap-metric` 防止拆行）：
+复用 `otto-diagram-studio` 的 52 类单焦点静态图谱体系，但**严禁直接照搬网页文档的小字号**。在 `1920×1080`（`16:9`）幻灯片画布上，所有 SVG 图谱必须按 **1.5×–1.8× 远距投影系数** 放大（舞台自动为标题注入 `text-wrap: balance`、正文 `text-wrap: pretty`，并在 `<html lang="zh-CN">` 下自动放宽中文光学行高 `--lh-display: 1.22` / `--lh-heading: 1.26` / `--lh-body: 1.62` 与中西文混排间距 `.cjk-lat`；数值与单位可用 `.nowrap-metric` 防止拆行）：
 
 | 演示意图 | 推荐 SVG 图型 | `1920×1080` 幻灯片 SVG 排版底线 |
 | --- | --- | --- |
@@ -54,17 +54,19 @@
 - **语义聚光灯降暗（`data-focus-step="1..N"`）**：全图初始完整可见；讲者每按一次下一步，当前步焦点组高亮（`.is-focused`），同页其余标记组平滑压暗至 `0.24` 透明度（在 `?slide=` 截图态、总览网格与 `@media print` 下自动保持全亮）。
 - **讲者点击揭示（`data-anim-trigger="click"`）** 与 **数据绘制（`data-draw="stroke|bar"`）** / **静态安全数字缓动（`data-count-up="520"`）**：`data-count-up` 的 DOM 文本字面量始终存放真实终值（如 `1,280 req/s`），翻页结算、复制粘贴、截图与 `.pptx` 导出均读取精确终值。若需在 PowerPoint 翻页笔下保留点击与聚光灯分步节奏，编译 `.pptx` 时可加 `--expand-click-steps`。
 
-### 九套反模板感版式骨架与投影级样机组件
+### 十一套反模板感版式骨架与投影级样机组件
 
 在 `assets/layouts/` 起始分片基础上按叙事逻辑切换相邻页骨架，**严禁连续两页套用“三列灰白圆角卡片墙”**：
 
-1. **非对称编辑封面页**（[`s01-editorial-cover.html`](../assets/layouts/s01-editorial-cover.html)）：顶部 `2px` 通栏主墨线 + 左大标题右超大锚点指标。
-2. **单焦点 SVG 图谱主角页**（[`s02-svg-topology.html`](../assets/layouts/s02-svg-topology.html)）：上方一句话 Action Title（`48–58px`）+ 下方 `70%` 画布留给高可读矢量图谱。
+1. **非对称编辑封面页**（[`s01-editorial-cover.html`](../assets/layouts/s01-editorial-cover.html)）：顶部 `1.5px` 通栏主墨线 + 瑞士十字基准线微肌理 + 左大标题右超大不折行锚点指标。
+2. **单焦点 SVG 图谱主角页**（[`s02-svg-topology.html`](../assets/layouts/s02-svg-topology.html)）：上方一句话 Action Title + 下方左对齐三层结构化节点、`12px` 端口呼吸连线与单焦点柔光外环。
 3. **无框 `1px` 细线瑞士账本页**（[`s03-swiss-ledger.html`](../assets/layouts/s03-swiss-ledger.html)）：零封闭卡片边框，靠 `2px` 顶底墨线、`1px` 行线与百分比/比例列宽对齐多维对比。
-4. **巨数独白 + 证据图表分屏页**（[`s04-hero-metric-split.html`](../assets/layouts/s04-hero-metric-split.html)）：左侧 `160–220px` 等宽大数字锁定核心结论，右侧配等比柱图/折线证据。
+4. **巨数独白 + 证据图表分屏页**（[`s04-hero-metric-split.html`](../assets/layouts/s04-hero-metric-split.html)）：左侧超大等宽数字锁定核心结论，右侧配顶部单侧圆角无缝贴合基线的无描边实色切面柱图与直连降幅桥。
 5. **反极性章节转场页**（[`s05-chapter-divider.html`](../assets/layouts/s05-chapter-divider.html)）：声明 `"variant": "inverse"` 翻转明暗极性，超大章节序号 + 核心命题 + 底栏三段议程进度轨。
 6. **非对称前后演进对照页**（[`s06-before-after-delta.html`](../assets/layouts/s06-before-after-delta.html)）：左窄栏（`--status-danger` 顶线）收束旧痛点，右宽栏（`--surface` + `--status-ok` 顶线）突出新方案不变量。
 7. **穿透主轴里程碑横轨页**（[`s07-milestone-rail.html`](../assets/layouts/s07-milestone-rail.html)）：连续水平主轴 + 上下交错引出杆，清晰区分已完成（`--status-ok`）、当前焦点（`--accent`）与后续阶段。
-8. **CLI 终端回执 + 编号批注页**（[`s08-annotated-terminal.html`](../assets/layouts/s08-annotated-terminal.html)）：左侧 `--surface-elevated` 等宽终端命令回执，右侧配左竖线编号架构保证解读。
-9. **`3:4` 与 `16:9` 通用编辑摘要卡**（[`s09-portrait-editorial-card.html`](../assets/layouts/s09-portrait-editorial-card.html)）：自适应 `--pad-x` / `--pad-y` 的杂志感眉题 + 核心对比图谱 + `--accent-tint` 底栏结论收口。
-10. **投影级主题响应样机框**（[`assets/icons-and-mockups.svg`](../assets/icons-and-mockups.svg)）：展示 Web 界面、CLI 终端、移动卡片或双栏工作台时，复用 `Browser / Code / Phone / Window` 四类 `20–26px` 大字阶语义色矢量外框；**严禁**放置 `<input>`、`<select>`、`<textarea>` 或假网页导航栏。
+8. **CLI 终端回执 + 编号批注页**（[`s08-annotated-terminal.html`](../assets/layouts/s08-annotated-terminal.html)）：左侧 `--paper-2` 等宽终端命令回执，右侧配左竖线编号架构保证解读。
+9. **`3:4` 与 `16:9` 通用编辑摘要卡**（[`s09-portrait-editorial-card.html`](../assets/layouts/s09-portrait-editorial-card.html)）：自适应 `--pad-x` / `--pad-y` 的杂志感眉题 + 单侧圆角贴轴对比条形图 + `--accent-tint` 底栏结论收口。
+10. **大片留白核心论断 / 金句收尾页**（[`s10-thesis-quote.html`](../assets/layouts/s10-thesis-quote.html)）：超六成负空间留白 + 左侧强调色竖线大字阶核心命题 + 底栏双端归属与验证注记，为高密度信息页之间提供视觉换气锚点。
+11. **单焦点 `2×2` 矢量象限矩阵页**（[`s11-quadrant-matrix.html`](../assets/layouts/s11-quadrant-matrix.html)）：纯矢量正交十字坐标轴 + 右上单焦点目标象限双环高亮，在不触发四宫格卡片墙与静态 PPTX 叠框的前提下清晰表达二维技术/战略定位。
+12. **投影级主题响应样机框**（[`assets/icons-and-mockups.svg`](../assets/icons-and-mockups.svg)）：展示 Web 界面、CLI 终端、移动卡片或双栏工作台时，复用 `Browser / Code / Phone / Window` 四类 `20–26px` 大字阶语义色矢量外框；**严禁**放置 `<input>`、`<select>`、`<textarea>` 或假网页导航栏。
