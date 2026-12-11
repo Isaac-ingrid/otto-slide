@@ -41,6 +41,7 @@ from _deck_css import (
 )
 from _icon_catalog import expand_data_icons
 import _runtime_utils as ru
+from _visual_styles import resolve_style, publish_style_assets
 import verify_contrast as vc
 
 _STAGE_TMPL_PATH = _SCRIPTS_DIR.parent / "assets" / "stage" / "stage.html.tmpl"
@@ -230,7 +231,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
 
 
 def serialize_slide_fragment_html(slide: dict[str, Any]) -> str:
-    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "notes", "include_header", "transition", "transition_dur")
+    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "notes", "include_header", "transition", "transition_dur", "visual_role")
     meta = {k: slide[k] for k in meta_keys if k in slide and slide[k] is not None}
     parts = [f"<!-- slide: {json.dumps(meta, ensure_ascii=False)} -->"] if meta else []
     if css := str(slide.get("css") or "").strip():
@@ -421,9 +422,11 @@ def compose_deck_file(
     *, ratio: str | None = None, width: int | None = None, height: int | None = None, lang: str | None = None,
 ) -> dict[str, Any]:
     canvas_w, canvas_h, ratio_str = resolve_canvas_dimensions(ratio=ratio, width=width, height=height, theme=theme)
+    theme, slides, style_assets = resolve_style(theme or {}, slides, (canvas_w, canvas_h))
     resolved_lang = resolve_deck_lang(slides, title=title, theme=theme, lang=lang)
     html_text = assemble_deck_html(slides=slides, theme=theme, title=title, ratio=ratio, width=width, height=height, lang=resolved_lang)
     out_abs = out_path.resolve()
+    publish_style_assets(out_abs.parent, style_assets)
     out_abs.parent.mkdir(parents=True, exist_ok=True)
     out_abs.write_text(html_text, encoding="utf-8")
     return {

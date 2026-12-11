@@ -46,6 +46,7 @@ metadata:
   ```text
   <python> "<SKILL_DIR>/scripts/preview_styles.py" --title "<标题>" --subtitle "<副标>" --kicker "<眉题>" --metric "<核心指标>" --metric-label "<说明>" --out preview/style-options.html --json
   ```
+- **渐变舞台与技术版式（16:9）**：从[八种视觉预设与三页可复用样稿](references/visual-styles.md)选 `theme.visual_style`。同一份封面、连接图、结论页一起看，再定整稿配色；高光让位给正文。
 - **用内页选风格（16:9）**：若已有短大纲且证据适合 2–4 项非负数值比较，可参考 [`assets/previews/global-ev-sales.zh-CN.json`](assets/previews/global-ev-sales.zh-CN.json) 准备真实 `story.json`（不捏造数值），运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --story story.json --out preview/story-options.html --json`。选定方向后从同名 JSON 的 `options[].theme` 取主题进入 Step 2（预览板本身不是导出输入）。
 - **Track B 出母图**：按 [Track B 艺术生图规范](references/track-b-art-direction.md) 三级路由（宿主原生生图优先 → `scripts/gen_image_api.py` 环境变量接口 → 无通道时切 Track A 或输出 6 段提示词包）并附上 [`assets/design-baseline.txt`](assets/design-baseline.txt) 生成封面候选，定稿母图 `s1.png` 后星型派生后续页（每批 ≤ 4 张，超 15 页分批确认）；`3:4` 竖版仅需图片时，Gemini/原生精确 `3:4`（`1104x1472`）直接运行 `scripts/media_tools.py export-images --deck . --ratio 3:4`，OpenAI 固定 `1024x1536`（`2:3`）预留边缘留白并加 `--fit crop` 居中裁切打包。
 

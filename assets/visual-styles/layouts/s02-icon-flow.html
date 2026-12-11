@@ -1,0 +1,10 @@
+<!-- slide: {"slide_number": 2, "visual_role": "diagram"} -->
+<p class="vs-mast">SYSTEMS BRIEF &nbsp;/&nbsp; CONNECTION PATH</p>
+<h2 class="vs-title">请求如何到达本机？</h2>
+<p class="vs-note">远程接入与本机权限是两道不同的边界。</p>
+<div class="vs-lane" style="left:5.8%"><svg data-icon="cloud" class="vs-symbol"></svg><h3>Gemini App</h3><p>网页或手机通过 HTTPS<br>发起远程 MCP 请求。</p></div>
+<svg class="vs-link" style="left:27%" viewBox="0 0 150 30" role="img" aria-labelledby="vs02-l1-t vs02-l1-d"><title id="vs02-l1-t">远程请求</title><desc id="vs02-l1-d">从客户端连到中间接入层。</desc><path d="M3 15H144 M132 5L144 15L132 25" stroke="currentColor" stroke-width="3" fill="none"/></svg>
+<div class="vs-lane" style="left:38.5%"><svg data-icon="shield-check" class="vs-symbol"></svg><h3>受控入口</h3><p>出站隧道转发；<br>OAuth 2.1 + PKCE 授权。</p></div>
+<svg class="vs-link" style="left:60%" viewBox="0 0 150 30" role="img" aria-labelledby="vs02-l2-t vs02-l2-d"><title id="vs02-l2-t">本机访问</title><desc id="vs02-l2-d">经入口到达 Windows 项目。</desc><path d="M3 15H144 M132 5L144 15L132 25" stroke="currentColor" stroke-width="3" fill="none"/></svg>
+<div class="vs-lane" style="left:71%"><svg data-icon="terminal" class="vs-symbol"></svg><h3>Windows 工作区</h3><p>仅访问白名单内项目。<br>本机客户端也可走 Stdio。</p></div>
+<p class="vs-rail">02 &nbsp;/&nbsp; CLIENT → GATEWAY → WORKSPACE</p>

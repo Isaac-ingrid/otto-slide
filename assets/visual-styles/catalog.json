@@ -1,0 +1,98 @@
+{
+  "ice-fog": {
+    "title": "Ice Fog",
+    "theme": {
+      "bg": "#F9FCFE",
+      "ink": "#102738",
+      "ink_muted": "#3F596B",
+      "accent": "#06569B",
+      "surface": "#F9FCFE",
+      "border": "#B4CBDA",
+      "polarity": "light"
+    }
+  },
+  "mint-glass": {
+    "title": "Mint Glass",
+    "theme": {
+      "bg": "#F7FAF7",
+      "ink": "#153530",
+      "ink_muted": "#405F58",
+      "accent": "#075E51",
+      "surface": "#F7FAF7",
+      "border": "#A9C9BF",
+      "polarity": "light"
+    }
+  },
+  "deep-aurora": {
+    "title": "Deep Aurora",
+    "theme": {
+      "bg": "#101222",
+      "ink": "#F4F3FF",
+      "ink_muted": "#C9CBE4",
+      "accent": "#9EEBDF",
+      "surface": "#101222",
+      "border": "#55647A",
+      "polarity": "dark"
+    }
+  },
+  "titanium": {
+    "title": "Graphite Titanium",
+    "theme": {
+      "bg": "#161C24",
+      "ink": "#F4F8FD",
+      "ink_muted": "#C3CED9",
+      "accent": "#9CD5FF",
+      "surface": "#161C24",
+      "border": "#627A8B",
+      "polarity": "dark"
+    }
+  },
+  "amber": {
+    "title": "Amber Beacon",
+    "theme": {
+      "bg": "#1D1714",
+      "ink": "#FFF6EA",
+      "ink_muted": "#E8D4C4",
+      "accent": "#FFCB84",
+      "surface": "#1D1714",
+      "border": "#866A55",
+      "polarity": "dark"
+    }
+  },
+  "cobalt": {
+    "title": "Cobalt Field",
+    "theme": {
+      "bg": "#112245",
+      "ink": "#F3F7FF",
+      "ink_muted": "#C6D7F5",
+      "accent": "#A5DEFF",
+      "surface": "#112245",
+      "border": "#5E7FAF",
+      "polarity": "dark"
+    }
+  },
+  "orchid": {
+    "title": "Orchid Spectrum",
+    "theme": {
+      "bg": "#FCFAFE",
+      "ink": "#2D2240",
+      "ink_muted": "#554664",
+      "accent": "#634293",
+      "surface": "#FCFAFE",
+      "border": "#C8B8D6",
+      "polarity": "light"
+    }
+  },
+  "rose": {
+    "title": "Rose Copper",
+    "theme": {
+      "bg": "#FCF7F2",
+      "ink": "#3B2828",
+      "ink_muted": "#63514E",
+      "accent": "#883F3B",
+      "surface": "#FCF7F2",
+      "border": "#CDB1A9",
+      "polarity": "light"
+    }
+  }
+}
