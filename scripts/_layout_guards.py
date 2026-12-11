@@ -77,14 +77,18 @@ def estimate_wrapped_lines(text: str, fs_px: float, box_w_px: float, *, bold: bo
 
 def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
     """Read `docProps/app.xml` via `BoundedOpcReader`, returning compile_mode, step_expanded, and error."""
-    out: dict[str, Any] = {"compile_mode": "", "step_expanded": False, "error": None}
+    out: dict[str, Any] = {"compile_mode": "", "step_expanded": False, "dom_text_grouping": None, "error": None}
     try:
         with zipfile.ZipFile(pptx_path, "r") as zf:
             opc = BoundedOpcReader(zf)
             if "docProps/app.xml" in opc.names:
-                raw_bytes, _ = opc.read_xml_bytes_and_tree("docProps/app.xml")
+                raw_bytes, root = opc.read_xml_bytes_and_tree("docProps/app.xml")
                 raw = raw_bytes.decode("utf-8", errors="replace")
-                out["step_expanded"] = "otto-slide:steps-expanded" in raw
+                tags = set(root.findtext("{*}Company", "").split(";"))
+                out["step_expanded"] = "otto-slide:steps-expanded" in tags
+                groupings = {g for g in ("line", "block") if f"otto-slide:text-grouping={g}" in tags}
+                if len(groupings) == 1:
+                    out["dom_text_grouping"] = groupings.pop()
                 for mode in ("static-ooxml-fallback", "dom-playwright", "dom-cdp", "static-ooxml", "manifest"):
                     if f"<Manager>{mode}</Manager>" in raw or mode in raw:
                         out["compile_mode"] = mode

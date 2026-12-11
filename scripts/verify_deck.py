@@ -31,7 +31,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import _cdp_dom as cdp_dom
 import _layout_guards as lg
 import _pptx_copy_gate as copy_gate
-from _pptx_parity import TransitionParity, check_media
+from _pptx_parity import TransitionParity, check_media, replay_parity_source
 from _pptx_parts import bind_slide_media
 from _pptx_steps import expand_html_click_steps, map_source_slide_filter_to_frames
 import _runtime_utils as ru
@@ -285,11 +285,23 @@ def verify_deliverables(
                     }
 
                 strict_notes = bool(eff_expand or actual_pptx_mode != "manifest")
-                media = bind_slide_media(parity_slides, html_abs.parent)
-                for item in media.dropped:
-                    if parity_filter is None or item['slide'] in parity_filter:
-                        issues.append(f"slide {item['slide']}: source-image-unavailable ({item['src']!r})")
-                transitions = TransitionParity(parity_slides, actual_pptx_mode)
+                dom_measured, skip_reason, replay_warning = replay_parity_source(
+                    html_abs, parity_slides, cw, ch, mode=actual_pptx_mode, grouping=app_meta.get("dom_text_grouping"),
+                    expanded_html=parity_html if step_expansion_meta and step_expansion_meta.get("expanded_slides_added") else None,
+                    lint_failed=bool(html_static_errors), skip_render=skip_render,
+                    has_selection=bool(parity_slides) and (parity_filter is None or bool(parity_filter)),
+                )
+                if replay_warning:
+                    warnings.append(replay_warning)
+                media_issues: list[str] = []
+                media_checked = False
+                if skip_reason is None:
+                    media = bind_slide_media(parity_slides, html_abs.parent)
+                    for item in media.dropped:
+                        if parity_filter is None or item['slide'] in parity_filter:
+                            media_issues.append(f"slide {item['slide']}: source-image-unavailable ({item['src']!r})")
+                transitions = TransitionParity(parity_slides, actual_pptx_mode, measured=dom_measured)
+                position_canvas = (cw, ch) if dom_measured or actual_pptx_mode in ('static-ooxml', 'static-ooxml-fallback') else None
                 for idx, h_sl in enumerate(parity_slides):
                     s_num = idx + 1
                     if parity_filter is not None and s_num not in parity_filter:
@@ -302,7 +314,9 @@ def verify_deliverables(
                         issues.append(
                             f"slide {s_num}: pptx-table-mismatch (HTML has {len(html_tbls)}, PPTX has {len(p_sl['tables'])})"
                         )
-                    issues.extend(check_media(s_num, h_sl, p_sl))
+                    if skip_reason is None:
+                        media_checked = True
+                        media_issues.extend(check_media(s_num, h_sl, p_sl, canvas=position_canvas))
                     fp_cur = frames_plan[idx] if (frames_plan and idx < len(frames_plan)) else None
                     _verify_slide_notes(
                         s_num=s_num, h_sl=h_sl, p_sl=p_sl, fp=fp_cur,
@@ -310,14 +324,28 @@ def verify_deliverables(
                     )
                     request = str(h_sl.get('transition') or 'auto').strip().lower()
                     issues.extend(transitions.check(idx, request, p_sl, followup=bool(fp_cur and fp_cur.get('is_followup_frame'))))
+                issues.extend(media_issues)
+                media_status = ('failed' if media_issues else 'passed') if media_checked or media_issues else 'skipped'
+                tier_status['pptx_media_parity'] = {
+                    'status': media_status,
+                    'reason': 'media_mismatch' if media_issues else ((skip_reason or 'no_matching_slides') if not media_checked else None),
+                }
                 tier_status['pptx_transition_parity'] = transitions.status()
-                if tier_status['pptx_transition_parity']['status'] == 'passed':
-                    verified_tiers.append('pptx_transition_parity')
+                if skip_reason and tier_status['pptx_transition_parity']['status'] == 'skipped':
+                    tier_status['pptx_transition_parity']['reason'] = skip_reason
+                if dom_measured:
+                    for tier in ('pptx_media_parity', 'pptx_transition_parity'):
+                        tier_status[tier]['engine'] = actual_pptx_mode
+                for tier in ('pptx_media_parity', 'pptx_transition_parity'):
+                    if tier_status[tier]['status'] == 'passed':
+                        verified_tiers.append(tier)
 
             tier_status["structural_pptx"] = {
                 "status": "passed" if len(issues) == pptx_errs_before else "failed",
                 "reason": None if len(issues) == pptx_errs_before else "PPTX structure, geometry, or parity mismatch",
             }
+
+    tier_status.setdefault('pptx_media_parity', dict(tier_status['pptx_transition_parity']))
 
     # 4. Optional Headless Browser Screenshot Capture (Playwright or zero-dep CDP + Pillow)
     rendered_shots: list[str] = []
@@ -421,7 +449,7 @@ def verify_deliverables(
         "canvas": {"width": cw, "height": ch},
         "verified_tiers": verified_tiers,
         "unverified_tiers": [
-            t for t in ("browser_screenshots", "soffice_pptx_render", "pptx_transition_parity")
+            t for t in ("browser_screenshots", "soffice_pptx_render", "pptx_transition_parity", "pptx_media_parity")
             if t in tier_status and tier_status[t]['status'] == 'skipped'
         ],
         "tier_status": tier_status,
@@ -453,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
     step_grp.add_argument("--expand-click-steps", dest="expand_click_steps", action="store_true", default=None, help="Verify PPTX against progressive click/focus step-expanded frames (auto-detected from PPTX metadata by default)")
     step_grp.add_argument("--no-expand-click-steps", dest="expand_click_steps", action="store_false", help="Force 1:1 slide count parity even if PPTX metadata marks step expansion")
     parser.add_argument("--skip-pptx", action="store_true", help="Verify HTML only")
-    parser.add_argument("--skip-render", action="store_true", help="Skip headless browser screenshot capture")
+    parser.add_argument("--skip-render", action="store_true", help="Skip browser screenshots and source DOM replay for PPTX parity")
     parser.add_argument("--allow-remote", action="store_true", help="Allow external HTTP(S) font/media links")
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
     args = parser.parse_args(argv)

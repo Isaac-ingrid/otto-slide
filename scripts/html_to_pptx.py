@@ -9,11 +9,12 @@ Progressive 3-tier geometry resolution:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import sys
 import tempfile
-from typing import Any
+from typing import Any, Iterator
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -181,6 +182,45 @@ def _try_enrich_with_cdp(
     return True
 
 
+@contextmanager
+def _dom_source(html_path: Path, expanded_html: str | None) -> Iterator[Path]:
+    """Keep temporary expanded frames beside the source so relative URLs still resolve."""
+    temporary = None
+    try:
+        if expanded_html is None:
+            yield html_path
+        else:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix=".otto-steps-",
+                                             suffix=".html", dir=html_path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(expanded_html)
+            yield temporary
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def measure_source_dom(
+    html_path: Path, slides: list[dict[str, Any]], width: int, height: int, *,
+    modes: tuple[str, ...], text_grouping: str, expanded_html: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Apply the first successful DOM measurement, in the caller's allowed engine order."""
+    errors: list[str] = []
+    try:
+        with _dom_source(html_path, expanded_html) as target:
+            for mode in modes:
+                if mode == "dom-playwright" and _try_enrich_with_playwright(target, slides, width, height, text_grouping=text_grouping):
+                    return mode, None
+                if mode == "dom-cdp" and _try_enrich_with_cdp(target, slides, width, height, text_grouping=text_grouping, err_out=errors):
+                    return mode, None
+    except OSError as exc:
+        return None, f"unable to stage temporary step-expanded HTML in {html_path.parent} ({exc})"
+    return None, errors[-1] if errors else f"DOM measurement unavailable for {', '.join(modes)}"
+
+
 def _predict_dom_mode(*, no_browser: bool) -> str:
     if no_browser:
         return "static-ooxml"
@@ -216,56 +256,26 @@ def compile_html_to_pptx(
 
     warnings: list[str] = list(parser.warnings)
     predicted_mode = _predict_dom_mode(no_browser=no_browser)
-    dom_mode = ""
+    dom_mode = None
+    is_step_expanded = bool(step_meta and step_meta.get("expanded_slides_added", 0) > 0)
     if not no_browser:
-        measure_target: Path | None = html_abs
-        temp_expanded: Path | None = None
-        stage_err: OSError | None = None
-        if step_meta and step_meta.get("expanded_slides_added", 0) > 0:
-            try:
-                with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", prefix=".otto-steps-", suffix=".html",
-                    dir=html_abs.parent, delete=False,
-                ) as tf:
-                    tf.write(raw_html)
-                    temp_expanded = Path(tf.name)
-                measure_target = temp_expanded
-            except OSError as exc:
-                stage_err = exc
-                measure_target = None
-        cdp_errs: list[str] = []
-        try:
-            if measure_target is not None and _try_enrich_with_playwright(measure_target, parser.slides, cw, ch, text_grouping=text_grouping):
-                dom_mode = "dom-playwright"
-            elif measure_target is not None and _try_enrich_with_cdp(measure_target, parser.slides, cw, ch, text_grouping=text_grouping, err_out=cdp_errs):
-                dom_mode = "dom-cdp"
-            else:
-                if stage_err is not None:
-                    reason = f"unable to write temporary step-expanded HTML in {html_abs.parent} ({stage_err})"
-                elif not ru.find_browser():
-                    reason = "no local Chrome/Edge/Chromium browser available"
-                elif cdp_errs:
-                    reason = f"headless browser DOM measurement failed ({cdp_errs[-1]})"
-                else:
-                    reason = "headless browser DOM measurement failed"
-                warnings.append(
-                    f"degraded-to-static-ooxml: {reason}; exported via static layout estimator "
-                    "(install Chrome/Chromium or 'playwright' for exact browser line-break geometry, or pass --no-browser when intentional)"
-                )
-        finally:
-            if temp_expanded is not None:
-                try:
-                    temp_expanded.unlink(missing_ok=True)
-                except OSError:
-                    pass
+        dom_mode, reason = measure_source_dom(
+            html_abs, parser.slides, cw, ch, modes=("dom-playwright", "dom-cdp"),
+            text_grouping=text_grouping, expanded_html=raw_html if is_step_expanded else None,
+        )
+        if dom_mode is None:
+            warnings.append(
+                f"degraded-to-static-ooxml: {reason}; exported via static layout estimator "
+                "(install Chrome/Chromium or 'playwright' for exact browser line-break geometry, or pass --no-browser when intentional)"
+            )
 
     mode = dom_mode or "static-ooxml"
     compile_mode = dom_mode or ("static-ooxml" if no_browser else "static-ooxml-fallback")
-    is_step_expanded = bool(step_meta and step_meta.get("expanded_slides_added", 0) > 0)
     pkg = write_ooxml_pptx(
         parser.slides, out_path, title=parser.doc_title, canvas_w=cw, canvas_h=ch,
         assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style,
         compile_mode=compile_mode, step_expanded=is_step_expanded, do_audit=do_audit,
+        dom_text_grouping=("block" if text_grouping == "block" else "line") if dom_mode else None,
     )
     res: dict[str, Any] = {
         "ok": pkg["audit"]["ok"] if "audit" in pkg else True,

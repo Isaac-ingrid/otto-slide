@@ -64,7 +64,7 @@ metadata:
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
    ```
 2. 若 `lint_deck.py` 报错或告警，对照 [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md) 修改分片后重跑，禁止直接手改 `web/index.html`。
-3. 需要 `.pptx` 时，运行三级渐进编译器与结构/文案/HTML 舞台截图核验（需在 PPT 中保留点击与聚光灯分步时加 `--expand-click-steps`，`verify_deck.py` 会按展开帧核对必显/禁显文案、表格、图片内容与次数、备注；静态 PPTX 以源稿重算 Morph，依赖 DOM 量测而未重算的转场报告为 `skipped`；`--slides` 按源 HTML 页号过滤；无浏览器服务器加 `--no-browser`；默认开启 `--audit` 且门禁通过才覆盖目标文件，需将语义段落合并为带内联样式 run 的可重排文本框时加 `--text-grouping block`）：
+3. 需要 `.pptx` 时，运行三级渐进编译器与结构/文案/HTML 舞台截图核验（需在 PPT 中保留点击与聚光灯分步时加 `--expand-click-steps`，`verify_deck.py` 会按展开帧核对必显/禁显文案、表格、图片内容与次数、备注；Morph 和图片对账复用导出时的源稿量测路径；无法重放 DOM 时报告 `skipped`（详见交付协议）；`--slides` 按源 HTML 页号过滤；无浏览器服务器加 `--no-browser`；默认开启 `--audit` 且门禁通过才覆盖目标文件，需将语义段落合并为带内联样式 run 的可重排文本框时加 `--text-grouping block`）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --html web/index.html --out dist/deck.pptx --audit --json
    <python> "<SKILL_DIR>/scripts/verify_deck.py" --html web/index.html --pptx dist/deck.pptx --out-dir verify --json

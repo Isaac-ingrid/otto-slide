@@ -277,7 +277,7 @@ def _compile_table_xml(
 def write_ooxml_pptx(
     slides_ir: list[dict[str, Any]], out_path: Path, *, title: str, canvas_w: int, canvas_h: int,
     assets_root: Path, tokens: dict[str, str], font_style: str = "sans", compile_mode: str = "static-ooxml",
-    step_expanded: bool = False, do_audit: bool = False,
+    step_expanded: bool = False, do_audit: bool = False, dom_text_grouping: str | None = None,
 ) -> dict[str, Any]:
     slide_w_emu, slide_h_emu = px_emu(canvas_w), px_emu(canvas_h)
     media_reg = bind_slide_media(slides_ir, assets_root)
@@ -420,6 +420,8 @@ def write_ooxml_pptx(
     ] + [f'<Relationship Id="rIdSlide{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{i}.xml"/>' for i in range(1, len(slides_ir) + 1)]
 
     company_tag = "otto-slide:steps-expanded" if step_expanded else "otto-slide"
+    if dom_text_grouping in ("line", "block"):
+        company_tag += f";otto-slide:text-grouping={dom_text_grouping}"
     xml_parts: dict[str, str] = {
         "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + "".join(ct_defaults + ct_overrides) + "</Types>",
         "_rels/.rels": ROOT_RELS_XML,
