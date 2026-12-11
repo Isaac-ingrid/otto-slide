@@ -51,8 +51,8 @@
 
 **动效编排**：默认保持静态（`"motion": "none"`），不做整页逐项飞入；关键比较关系必须留在静态画面里。开启 `"motion": "refined"` 时按需选用四类受控动效：
 - **跨页单锚点平滑形变（`data-morph-id`）**：不仅支持单框 HTML 标题/标签与 `<img>`，还支持在 `<svg>` 内部原子图元（`<rect>` / `<circle>` / `<ellipse>` / `<line>` / `<polygon>` / `<path>` / `<text>`）上标记 `data-morph-id="gate-box"`，在网页端（自动换算 `viewBox` 与 `fill-box`）与原生 `.pptx`（`!!gate-box`）双端实现架构节点跨页放大展开或 SVG 标签升格为下页标题。
-- **语义聚光灯降暗（`data-focus-step="1..N"`）**：全图初始完整可见；讲者每按一次下一步，当前步焦点组高亮（`.is-focused`），同页其余标记组平滑压暗至 `0.24` 透明度（在 `?slide=` 截图态、总览网格与 `@media print` 下自动保持全亮）。
-- **讲者点击揭示（`data-anim-trigger="click"`）** 与 **数据绘制（`data-draw="stroke|bar"`）** / **静态安全数字缓动（`data-count-up="520"`）**：`data-count-up` 的 DOM 文本字面量始终存放真实终值（如 `1,280 req/s`），翻页结算、复制粘贴、截图与 `.pptx` 导出均读取精确终值。若需在 PowerPoint 翻页笔下保留点击与聚光灯分步节奏，编译 `.pptx` 时可加 `--expand-click-steps`。
+- **语义聚光灯降暗（`data-focus-step="1..N"`）**：适用于**复杂空间拓扑 / 多层全景架构图**（支持挂在 HTML 块或 SVG `<g>`，跨层连线可写 `data-focus-step="1 2"`），全图初始完整可见以建立空间参照，讲者每按一步当前焦点组高亮（`.is-focused`），同页其余标记组平滑压暗至 `0.24`（在 `?slide=` 截图态、总览网格与 `@media print` 下自动保持全亮）。分层图编号与阅读/请求流向保持同向（如自上而下 `L1/01 → L2/02 → L3/03`），避免与前页流程序号倒挂。
+- **讲者点击揭示（`data-anim-trigger="click"`）** 与 **数据绘制（`data-draw="stroke|bar"`）** / **静态安全数字缓动（`data-count-up="520"`）**：**线性因果流程（如 `01 → 02 → 03`）优先用 `data-anim-trigger="click"` 渐进生长**（进页直接呈现 `01`，点击再逐段长出箭头与 `02`/`03`，避免先剧透全貌再倒退压暗）；`data-count-up` 的 DOM 文本字面量始终存放真实终值（如 `1,280 req/s`），翻页结算、复制粘贴、截图与 `.pptx` 导出均读取精确终值。若需在 PowerPoint 翻页笔下保留点击与聚光灯分步节奏，编译 `.pptx` 时可加 `--expand-click-steps`。
 
 ### 十一套反模板感版式骨架与投影级样机组件
 

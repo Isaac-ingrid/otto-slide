@@ -12,7 +12,7 @@
   </picture>
 </p>
 
-**Host-neutral Agent Skill for building and overhauling multi-slide presentations and social card decks (`16:9`, `3:4`, `9:16`, `1:1`).** `otto-slide` pairs Swiss-grid typography, `16×8` WCAG & OKLCH-calibrated palettes, 64 build-time inline vector icons, and 52 single-focal SVG diagram types (**Track A**) with art-directed master-image derivation and editable `.pptx` compilation (**Track B** and **Hybrid Track C**).
+**Host-neutral Agent Skill for building and overhauling multi-slide presentations and social card decks (`16:9`, `3:4`, `9:16`, `1:1`).** `otto-slide` pairs Swiss-grid typography, `16×8` WCAG & OKLCH-calibrated palettes, 8 opt-in `16:9` gradient `visual_style` plates, 96 build-time monochrome/duotone vector icons, and 52 single-focal SVG diagram types (**Track A**) with art-directed master-image derivation and editable `.pptx` compilation (**Track B** and **Hybrid Track C**).
 
 <p align="center">
   <a href="#quick-start--installation">Quick Start</a> |
@@ -80,15 +80,16 @@ python scripts/lint_deck.py web/index.html --offline --strict-svg
 python scripts/html_to_pptx.py --html web/index.html --out dist/starter.pptx --audit
 ```
 
-To judge interior pages alongside the cover, try the **3 × 3 story preview** (16:9 only):
+To judge interior pages alongside the cover, try the **3 × 3 story preview** or the **8 × 3 `visual_style` triptych board** (16:9 only):
 
 ```bash
 python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.json --out preview/story-options.html
+python scripts/preview_styles.py --visual-styles --title "From Cloud Prompt to Local Workspace" --out preview/visual-styles.html
 ```
 
-Open `preview/story-options.html` offline. Each direction uses the same cover, evidence, and conclusion content; select a slide to enlarge it. To use your own content, copy the [sample JSON](assets/previews/global-ev-sales.zh-CN.json) and replace the copy and 2–4 nonnegative observations (`highlight` is a zero-based index). Keep slide copy short. The sample uses [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) figures. Copy `options[].theme` from the sibling JSON after choosing a direction; the preview itself is not a deck or PPTX export input. Omitting `--story` keeps the cover-only workflow.
+Open `preview/story-options.html` or `preview/visual-styles.html` offline. Each `--story` direction uses the same cover, evidence, and conclusion content; `--visual-styles` renders all 8 `16:9` gradient presets (`ice-fog`, `mint-glass`, `deep-aurora`, `titanium`, `amber`, `cobalt`, `orchid`, `rose`) across `cover / diagram / reading` roles with one-click `theme.json` copy. To use your own story content, copy the [sample JSON](assets/previews/global-ev-sales.zh-CN.json) and replace the copy and 2–4 nonnegative observations (`highlight` is a zero-based index). Keep slide copy short. The sample uses [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) figures. Copy `options[].theme` from the sibling JSON after choosing a direction; preview boards are not deck or PPTX export inputs.
 
-Open `web/index.html` in any browser (`Arrow` keys or touch swipe to navigate, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
+Open `web/index.html` in any browser (`Arrow` keys or touch swipe to navigate, `P` for the `BroadcastChannel` dual-window presenter console with live timer and next-slide preview, `B` for audience blackout, click `[data-lightbox]` diagrams to zoom full-screen, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
 
 ```text
 Build a 6-slide 16:9 architecture review deck for our DAG dependency gate using otto-slide Track A (no image API) with an inverse chapter divider and inline data-icon badges, verify offline contrast and SVG geometry, and export an editable .pptx.
@@ -109,8 +110,8 @@ AI-generated slide decks often fail in two opposite ways: code-only generators t
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <strong>1. Topic-driven visual routing &amp; 11 layouts</strong><br>
-      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code>, 52 SVG diagram types scaled to <code>22–36px</code> projector type, <code>1px</code> Swiss ledgers, and 64 build-time <code>data-icon</code> vector icons), brand keynotes to Track B, or combine both in Hybrid Track C.
+      <strong>1. Topic-driven visual routing &amp; optical craft</strong><br>
+      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code> + 5 opt-in <code>visual_style</code> layouts <code>s01..s05</code> including 2.5D isometric <code>&lt;polygon&gt;</code> stacks &amp; light-seam comparisons, 52 SVG diagram types, and 96 monochrome/duotone <code>data-icon</code> symbols), brand keynotes to Track B, or combine both in Hybrid Track C.
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG matrix &amp; OKLCH hue lock</strong><br>
@@ -166,7 +167,7 @@ otto-slide doctor (Python 3.14.6 on win32)
 
 | Track | Best fit | Visual anchor | Primary reference |
 | --- | --- | --- | --- |
-| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 11 Swiss/editorial layouts (`s01..s11`) + `16×8` WCAG/OKLCH skins + 64 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
+| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 11 Swiss/editorial layouts (`s01..s11`) + 8 opt-in `16:9` `visual_style` presets (`s01..s05`) + `16×8` WCAG/OKLCH skins + 96 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
 | **Track B · Art-Directed Master** | Product keynotes, narrative talks, story decks, `3:4` portrait social card bundles | Named art genres + brand-first card + master `s1.png` camera-angle derivation + 4-way restoration | [`references/track-b-art-direction.md`](./references/track-b-art-direction.md) |
 | **Track C · Hybrid Roadshow** | Technical launches and pitch decks needing both brand atmosphere and exact diagrams | Art-directed full-bleed cover/chapter plates + matching-palette SVG architecture and chart slides | Both Track A & Track B guides |
 
@@ -177,15 +178,16 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/doctor.py`](./scripts/doctor.py) | Tier 0 (stdlib) | Probe Python packages, `pptx_mode` (`dom-playwright` / `dom-cdp` / `static-ooxml`), browser/LibreOffice binaries, and redacted image API status |
 | [`scripts/verify_contrast.py`](./scripts/verify_contrast.py) | Tier 0 (stdlib) | Audit `16×8` WCAG 2.x + semantic status matrix, OKLCH `--brand-color`, `--variant inverse`, or `--export-theme` JSON |
 | [`scripts/extract_pptx_lite.py`](./scripts/extract_pptx_lite.py) | Tier 0 (stdlib) | Unpack legacy `.pptx` titles, paragraphs, tables, speaker notes, and deduplicated media via `zipfile` + XML |
-| [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0 (stdlib) | Render 3 HTML cover options or `3 × 3` `--story` comparisons with OKLCH hue-locked brand calibration |
+| [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0 (stdlib) | Render 3 HTML cover options, `3 × 3` `--story` comparisons, or `8 × 3` `--visual-styles` triptych boards |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0 (stdlib) | Optional host-neutral image CLI (`GEMINI_API_KEY` or `OPENAI_API_KEY`) with `--ref` and `--dry-run` |
-| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0 (stdlib) | Assemble `s01..sNN.html` + `theme.json` into offline `web/index.html` (expands `data-icon`, scopes `variant: "inverse"`, `O` grid, `S` notes, spotlight, print PDF) |
+| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0 (stdlib) | Assemble `s01..sNN.html` + `theme.json` into offline `web/index.html` (`data-icon` mono/duotone, `P` dual-window presenter, `B` blackout, `data-lightbox`, `O` grid, `S` notes, print PDF) |
 | [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0 (stdlib) | Enforce offline safety, 4D SVG geometry collisions, `< 18px` micro-text warnings, semantic token contrast, copy density, and anti-slop rules |
 | [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 3-tier OOXML `.pptx` compiler (`dom-playwright` -> zero-dep `dom-cdp` -> `static-ooxml`) with curved SVG paths, HTML/SVG `!!morph`, `font_style` themes, and `--expand-click-steps` |
 | [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | Verify HTML ↔ `.pptx` structure, shape overlaps, and editable slide copy parity; capture headless PNG screenshots via Playwright or zero-dep CDP |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1 (`Pillow`) | `brand-ref`, `prepare-ref`, `stitch`, `crop` (masks, edge fades, matte bg, bleed CSS), `sheet-slice`, `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1 (`Pillow`) | Measure Stage-1 draft colors, texture energy (`backdrop_recommendation`), bounding boxes, and font heights |
-| [`assets/icons/catalog.json`](./assets/icons/catalog.json) | Asset (MIT) | 64 monochrome `24×24` `currentColor` icons across 5 categories (`python scripts/_icon_catalog.py --list`) |
+| [`assets/icons/catalog.json`](./assets/icons/catalog.json) | Asset (MIT) | 96 monochrome & duotone `24×24` `currentColor` icons with optical stroke scaling (`python scripts/_icon_catalog.py --list`) |
+| [`references/visual-styles.md`](./references/visual-styles.md) | Reference | 8 opt-in `16:9` gradient presets, 5 optical/2.5D starter layouts (`s01..s05`), dual-end `.vs-text-shine`, and signal pulse rules |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | Reference | Multi-ratio canvas math (`2px = 1pt`), 4-way asset routing, 3-tier OOXML compilation, and HTML/SVG Morph contract |
 | [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | Reference | 10 presentation failure modes (`P0`–`P2`) and mandatory pre-delivery gate commands |
 
@@ -193,8 +195,9 @@ otto-slide doctor (Python 3.14.6 on win32)
 <summary>Expand: Optional Tier 1 setup &amp; common media / PPTX CLI commands</summary>
 
 ```bash
-# Inspect all 64 built-in data-icon names by category (zero dependencies)
+# Inspect all 96 built-in data-icon names by category or render a duotone + halo SVG snippet (zero dependencies)
 python scripts/_icon_catalog.py --list
+python scripts/_icon_catalog.py --render oauth-key --variant duotone --frame halo
 
 # Compile HTML + curved SVG diagrams to editable .pptx (uses local Chrome CDP automatically if Playwright is absent)
 python scripts/html_to_pptx.py --html web/index.html --out dist/deck.pptx --audit
@@ -227,7 +230,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **Host agents** | Host-neutral `SKILL.md`; works with any coding or chat agent supporting standard skill folders |
 | **Tier 0 runtime** | Python 3.10+ standard library only; zero `pip` or `npm` packages required (includes `dom-cdp` live DOM measurement when local Chrome/Edge/Chromium is present) |
 | **Tier 1 runtime** | `Pillow` unlocks raster measurement, cropping, contact-sheet stitching, and image-pack export; `playwright` optionally provides managed Chromium |
-| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 31 unit tests |
+| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 68 unit tests |
 | **macOS / Linux** | Built on cross-platform `pathlib`, UTF-8 stdio, and standard browser/LibreOffice discovery paths (native machine verification pending) |
 
 ### Data Privacy & Write Boundaries
@@ -245,7 +248,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 
 ## Verification
 
-Run the full 31-test suite (Tier 0 stdlib + OKLCH/layouts + 64-icon curved SVG OOXML + SVG Morph/spotlight/step expansion):
+Run the full 68-test suite (Tier 0 stdlib + OKLCH/11+5 layouts + 96-icon mono/duotone curved SVG OOXML + SVG Morph/spotlight/presenter/step expansion):
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
