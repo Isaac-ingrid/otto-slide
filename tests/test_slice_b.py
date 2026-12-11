@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Slice B unit tests: 64-icon monochrome catalog, build-time `data-icon` inline expansion,
-projector-grade theme-reactive mockups, and curved SVG `<path>` (arcs/cubics/quadratics) OOXML compilation.
+"""Slice B unit tests: 96-icon monochrome/duotone catalog, build-time `data-icon` inline expansion,
+optical stroke scaling, geometric frames, projector-grade theme-reactive mockups, and curved SVG `<path>` OOXML compilation.
 """
 from __future__ import annotations
 
@@ -25,35 +25,80 @@ import verify_deck
 
 
 class TestSliceBIconsMockupsAndCurvedSvgPptx(unittest.TestCase):
-    def test_catalog_64_icons_aliases_and_full_pptx_vector_compilation(self) -> None:
+    def test_catalog_96_icons_duotone_optical_strokes_and_pptx_vectors(self) -> None:
         cat = ic.load_icon_catalog()
-        self.assertEqual(len(cat["icons"]), 64)
+        self.assertEqual(len(cat["icons"]), 96)
         self.assertEqual(
             set(cat["categories"]),
             {"ai_agents", "compute_cloud", "data_storage", "security_gates", "business_status"},
         )
 
-        # Alias resolution & fail-fast on unknown icon
+        # Alias resolution (legacy + newly added Slice 1 symbols) & fail-fast validation
         self.assertEqual(ic.resolve_icon("mcp")[0], "tool")
         self.assertEqual(ic.resolve_icon("icon-guard")[0], "shield-check")
         self.assertEqual(ic.resolve_icon("llm")[0], "brain")
+        self.assertEqual(ic.resolve_icon("pkce")[0], "oauth-key")
+        self.assertEqual(ic.resolve_icon("patch")[0], "diff-patch")
+        self.assertEqual(ic.resolve_icon("trash")[0], "recycle-bin")
+        self.assertEqual(ic.resolve_icon("p99")[0], "latency-gauge")
+        self.assertEqual(ic.resolve_icon("allowlist")[0], "policy-gate")
+        self.assertEqual(ic.resolve_icon("accelerator")[0], "gpu-chip")
         with self.assertRaises(ValueError):
             ic.expand_data_icons('<svg data-icon="nonexistent-icon-xyz"></svg>')
+        with self.assertRaises(ValueError):
+            ic.expand_data_icons('<svg data-icon="cloud" data-icon-variant="invalid"></svg>')
+        with self.assertRaises(ValueError):
+            ic.expand_data_icons('<svg data-icon="cloud" data-icon-frame="invalid"></svg>')
 
-        # Expand all 64 icons into a 2-slide deck, lint strictly, and compile to native OOXML vectors
+        # Optical stroke scaling by size class
+        for cls_name, expected_sw in (
+            ("icon-sm", "1.90"),
+            ("icon-md", "1.75"),
+            ("icon-lg", "1.60"),
+            ("icon-xl", "1.48"),
+            ("vs-symbol", "1.42"),
+        ):
+            rendered = ic.expand_data_icons(f'<svg data-icon="cloud" class="{cls_name}"></svg>')
+            self.assertIn(f'stroke-width="{expected_sw}"', rendered)
+
+        # Duotone anti-artifact rules: closed tone_paths vs open polyline soft disc fallback, plus frames
+        duo_closed = ic.expand_data_icons('<svg data-icon="shield-check" data-icon-variant="duotone" class="vs-symbol"></svg>')
+        self.assertIn('fill-opacity="0.16"', duo_closed)
+        self.assertNotIn('r="8.2"', duo_closed)
+
+        duo_open = ic.expand_data_icons('<svg data-icon="terminal" data-icon-variant="duotone" class="vs-symbol"></svg>')
+        self.assertIn('<circle cx="12" cy="12" r="8.2" fill="currentColor" fill-opacity="0.13" stroke="none"/>', duo_open)
+
+        duo_framed = ic.expand_data_icons(
+            '<svg data-icon="terminal" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg>'
+        )
+        self.assertIn('stroke-dasharray="2.2 2.4"', duo_framed)
+        self.assertNotIn('r="8.2"', duo_framed)
+        self.assertIn('rx="5.6"', ic.expand_data_icons('<svg data-icon="sandbox" data-icon-frame="tile"></svg>'))
+        self.assertIn('M2 6.2V2H6.2', ic.expand_data_icons('<svg data-icon="policy-gate" data-icon-frame="reticle"></svg>'))
+
+        # Expand all 96 icons across a 3-slide deck, lint strictly, and compile to native OOXML vectors
         names = sorted(cat["icons"])
         s1_icons = " ".join(f'<svg data-icon="{n}" class="icon-md" style="color: var(--accent);"></svg>' for n in names[:32])
-        s2_icons = " ".join(f'<svg data-icon="{n}" class="icon-md" style="color: var(--status-ok);"/>' for n in names[32:])
+        s2_icons = " ".join(
+            f'<svg data-icon="{n}" data-icon-variant="duotone" class="icon-md" style="color: var(--status-ok);"/>'
+            for n in names[32:64]
+        )
+        s3_icons = " ".join(
+            f'<svg data-icon="{n}" data-icon-variant="duotone" data-icon-frame="halo" class="icon-md" style="color: var(--accent);"></svg>'
+            for n in names[64:]
+        )
 
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
-            deck_html = td_path / "all-64-icons.html"
-            out_pptx = td_path / "all-64-icons.pptx"
+            deck_html = td_path / "all-96-icons.html"
+            out_pptx = td_path / "all-96-icons.pptx"
             theme = verify_contrast.resolve_slide_theme("corporate", "paired")
             deck_shell.compose_deck_file(
                 [
                     {"slide_number": 1, "html": f"<h2>Catalog Batch A</h2><div>{s1_icons}</div>"},
-                    {"slide_number": 2, "html": f"<h2>Catalog Batch B</h2><div>{s2_icons}</div>"},
+                    {"slide_number": 2, "html": f"<h2>Catalog Batch B Duotone</h2><div>{s2_icons}</div>"},
+                    {"slide_number": 3, "html": f"<h2>Catalog Batch C Duotone Halo</h2><div>{s3_icons}</div>"},
                 ],
                 deck_html,
                 theme=theme,
@@ -64,7 +109,7 @@ class TestSliceBIconsMockupsAndCurvedSvgPptx(unittest.TestCase):
 
             c_rep = html_to_pptx.compile_html_to_pptx(deck_html, out_pptx, no_browser=True, do_audit=True)
             self.assertTrue(c_rep["ok"], c_rep.get("audit"))
-            self.assertGreaterEqual(c_rep["audit"]["native_vector_shapes"], 100)
+            self.assertGreaterEqual(c_rep["audit"]["native_vector_shapes"], 220)
 
             with zipfile.ZipFile(out_pptx, "r") as zf:
                 s1_xml = zf.read("ppt/slides/slide1.xml").decode("utf-8")
