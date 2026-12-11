@@ -33,6 +33,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import _layout_guards as lg
+from _pptx_svg_path import tokenize_svg_path_checked
 import _runtime_utils as ru
 import verify_contrast as vc
 
@@ -47,6 +48,11 @@ _SCOPED_RULE_FS_RE = re.compile(
 )
 
 REMOTE_URL_RE = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
+CSS_URL_FUNC_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)""", re.IGNORECASE)
+CSS_IMPORT_RE = re.compile(
+    r"""@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)|"([^"]*)"|'([^']*)')""",
+    re.IGNORECASE,
+)
 JS_URL_RE = re.compile(r"^\s*javascript\s*:", re.IGNORECASE)
 BAKED_REF_RE = re.compile(
     r"assets/reference/(?:s\d+|deck-2x2|overview[^\s\"'()]*)\.(?:png|jpe?g|webp)",
@@ -96,6 +102,9 @@ class DeckInspector(HTMLParser):
         self.capture_svg_id: str | None = None
 
         self.in_style_or_script = 0
+        self.in_style_tag = 0
+        self.style_blocks: list[str] = []
+        self._cur_style_buf: list[str] = []
         self.in_notes_aside = 0
         self.in_overview = 0
 
@@ -128,7 +137,10 @@ class DeckInspector(HTMLParser):
 
         if tag_l in ("style", "script"):
             self.in_style_or_script += 1
-            if tag_l == "script":
+            if tag_l == "style":
+                self.in_style_tag += 1
+                self._cur_style_buf = []
+            elif tag_l == "script":
                 src = attr_map.get("src", "")
                 if src and REMOTE_URL_RE.match(src):
                     self.errors.append(f"remote <script src={src!r}> is forbidden in standalone slides")
@@ -136,20 +148,42 @@ class DeckInspector(HTMLParser):
         if self.offline:
             if tag_l == "link" and REMOTE_URL_RE.match(attr_map.get("href", "")):
                 self.errors.append(f"offline mode forbids external <link href={attr_map['href']!r}>")
-            if tag_l in {"img", "source", "iframe"} and REMOTE_URL_RE.match(attr_map.get("src", "")):
+            if tag_l in {"img", "source", "iframe", "video", "audio", "embed", "track", "input"} and REMOTE_URL_RE.match(attr_map.get("src", "")):
                 self.errors.append(f"offline mode forbids external <{tag_l} src={attr_map['src']!r}>")
+            if tag_l == "video" and REMOTE_URL_RE.match(attr_map.get("poster", "")):
+                self.errors.append(f"offline mode forbids external <video poster={attr_map['poster']!r}>")
+            if tag_l == "object" and REMOTE_URL_RE.match(attr_map.get("data", "")):
+                self.errors.append(f"offline mode forbids external <object data={attr_map['data']!r}>")
+            for ss_attr in ("srcset", "imagesrcset"):
+                if ss_val := attr_map.get(ss_attr, "").strip():
+                    for cand in ss_val.split(","):
+                        u_tok = cand.strip().split()[0] if cand.strip() else ""
+                        if u_tok and REMOTE_URL_RE.match(u_tok):
+                            self.errors.append(f"offline mode forbids external {ss_attr} URL {u_tok!r} on <{tag_l}>")
+            if tag_l in {"image", "use", "feimage", "mpath"}:
+                for h_attr in ("href", "xlink:href"):
+                    if REMOTE_URL_RE.match(attr_map.get(h_attr, "")):
+                        self.errors.append(f"offline mode forbids external <{tag_l} {h_attr}={attr_map[h_attr]!r}>")
+            if st_inline := attr_map.get("style", ""):
+                for m_u in CSS_URL_FUNC_RE.finditer(st_inline):
+                    u_val = (m_u.group(1) or m_u.group(2) or m_u.group(3) or "").strip()
+                    if REMOTE_URL_RE.match(u_val):
+                        self.errors.append(f"offline mode forbids external CSS url({u_val!r}) in inline style on <{tag_l}>")
 
         if tag_l in EXPENSIVE_FILTER_TAGS:
             self.errors.append(f"expensive SVG filter <{tag_l}> is forbidden (use clean plates or CSS gradients)")
 
-        if tag_l == "section" and ("slide" in cls_tokens or "data-slide" in attr_map):
+        if self.current_slide is None and tag_l == "section" and ("slide" in cls_tokens or "data-slide" in attr_map):
             s_num = attr_map.get("data-slide") or str(len(self.slides_stats) + 1)
             self.current_slide = {
                 "slide": s_num,
                 "density_mode": attr_map.get("data-density", "").strip().lower(),
+                "section_depth": 1,
                 "text_chunks": [],
                 "headings": [],
             }
+        elif self.current_slide is not None and self.in_overview == 0 and tag_l == "section":
+            self.current_slide["section_depth"] = int(self.current_slide.get("section_depth", 1)) + 1
 
         if self.current_slide is not None and self.in_overview == 0:
             if tag_l in FORM_SLOP_TAGS:
@@ -200,6 +234,11 @@ class DeckInspector(HTMLParser):
             return
 
         if self.svg_stack:
+            if tag_l == "path" and "d" in attr_map:
+                _, path_err = tokenize_svg_path_checked(attr_map.get("d", ""))
+                if path_err:
+                    s_lbl = f"slide {self.current_slide['slide']}: " if self.current_slide else ""
+                    self.errors.append(f"{s_lbl}malformed SVG <path> d attribute ({path_err})")
             if self.svg_stack[0].get("track_overlap"):
                 self.svg_text_tracker.on_starttag(tag_l, attr_map)
             top = self.svg_stack[-1]
@@ -212,6 +251,8 @@ class DeckInspector(HTMLParser):
                     self.capture_svg_id = attr_map.get("id", "").strip() or None
 
     def handle_data(self, data: str) -> None:
+        if self.in_style_tag > 0:
+            self._cur_style_buf.append(data)
         if self.capture_svg_tag is not None:
             self.capture_svg_buf.append(data)
         if self.in_style_or_script > 0 or self.in_notes_aside > 0 or self.in_overview > 0:
@@ -225,6 +266,11 @@ class DeckInspector(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         tag_l = tag.lower()
+        if tag_l == "style" and self.in_style_tag > 0:
+            self.in_style_tag -= 1
+            if self.in_style_tag == 0 and self._cur_style_buf:
+                self.style_blocks.append("".join(self._cur_style_buf))
+                self._cur_style_buf = []
         if tag_l in ("style", "script") and self.in_style_or_script > 0:
             self.in_style_or_script -= 1
         if tag_l == "aside" and self.in_notes_aside > 0:
@@ -266,10 +312,12 @@ class DeckInspector(HTMLParser):
                     done["svg_geom"] = self.svg_text_tracker.completed_svgs.pop(0)
                 self.root_svgs.append(done)
 
-        if tag_l == "section" and self.current_slide is not None:
-            self._flush_unclosed_svgs(f"end of slide {self.current_slide['slide']}")
-            self.slides_stats.append(self.current_slide)
-            self.current_slide = None
+        if tag_l == "section" and self.current_slide is not None and self.in_overview == 0:
+            self.current_slide["section_depth"] = int(self.current_slide.get("section_depth", 1)) - 1
+            if self.current_slide["section_depth"] <= 0:
+                self._flush_unclosed_svgs(f"end of slide {self.current_slide['slide']}")
+                self.slides_stats.append(self.current_slide)
+                self.current_slide = None
 
     def _flush_unclosed_svgs(self, boundary: str) -> None:
         if not self.svg_stack:
@@ -342,6 +390,17 @@ def lint_deck_file(
 
     errors = list(inspector.errors)
     warnings = list(inspector.warnings)
+
+    if offline and inspector.style_blocks:
+        clean_css = re.sub(r"/\*.*?\*/", "", "\n".join(inspector.style_blocks), flags=re.DOTALL)
+        for m_imp in CSS_IMPORT_RE.finditer(clean_css):
+            imp_url = next((g.strip() for g in m_imp.groups() if g is not None), "")
+            if imp_url:
+                errors.append(f"offline mode forbids CSS @import {imp_url!r}")
+        for m_url in CSS_URL_FUNC_RE.finditer(clean_css):
+            u_val = (m_url.group(1) or m_url.group(2) or m_url.group(3) or "").strip()
+            if REMOTE_URL_RE.match(u_val):
+                errors.append(f"offline mode forbids external CSS url({u_val!r})")
 
     baked = sorted(set(BAKED_REF_RE.findall(text)))
     if baked:

@@ -47,17 +47,21 @@ except ImportError:
     HAS_PLAYWRIGHT = False
 
 
-def _apply_dom_svg_current_color(svg_el: dict[str, Any], dom_col: str | None) -> None:
+def _apply_dom_svg_current_color(svg_el: dict[str, Any], dom_col: str | None, bg_hex: str) -> None:
     if not dom_col:
         return
     for prim in svg_el.get("primitives") or []:
-        if prim.get("cc_stroke") and prim.get("stroke"):
-            prim["stroke"] = dom_col
-        if prim.get("cc_fill"):
+        if prim.get("cc_stroke_root", prim.get("cc_stroke")) and prim.get("stroke"):
+            s_op = float(prim.get("stroke_op", prim.get("opacity", 1.0)))
+            prim["stroke"] = blend_hex6(dom_col, bg_hex, s_op)
+        if prim.get("cc_fill_root", prim.get("cc_fill")):
+            f_op = float(prim.get("fill_op", prim.get("opacity", 1.0)))
+            blended = blend_hex6(dom_col, bg_hex, f_op)
             if prim.get("p") == "text":
-                prim["color"] = dom_col
+                if blended:
+                    prim["color"] = blended
             elif prim.get("fill"):
-                prim["fill"] = dom_col
+                prim["fill"] = blended
 
 
 def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
@@ -80,6 +84,13 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
         col = resolve_color_hex(el.pop("css_color"), {}, sl["bg_hex"])
         op = float(el.pop("opacity", 1.0))
         el["color"] = blend_hex6(col, sl["bg_hex"], op)
+        if el.get("runs"):
+            for r_it in el["runs"]:
+                if r_it.get("br"):
+                    continue
+                rc = resolve_color_hex(r_it.pop("css_color", None), {}, sl["bg_hex"])
+                rop = float(r_it.pop("opacity", 1.0))
+                r_it["color"] = blend_hex6(rc, sl["bg_hex"], rop) or el["color"]
     for kind, key in (("svg", "svgs"), ("table", "tables")):
         elements = [el for el in artwork if el["kind"] == kind]
         boxes = dom_data[key]
@@ -90,7 +101,7 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
                 if b_copy["w"] > 0 and b_copy["h"] > 0:
                     el.update(b_copy)
                 if kind == "svg" and css_col:
-                    _apply_dom_svg_current_color(el, resolve_color_hex(css_col, {}, sl["bg_hex"]))
+                    _apply_dom_svg_current_color(el, resolve_color_hex(css_col, {}, sl["bg_hex"]), sl["bg_hex"])
     dom_images = [dict(im) for im in (dom_data.get("images") or [])]
     text, title_count = dom_data["text"], dom_data["titleCount"]
     return (
@@ -108,10 +119,14 @@ def _commit_staged_dom(slides_ir: list[dict[str, Any]], staged: list[tuple[list[
         sl["_attempted_morph_ids"] = attempted_ids
 
 
-def _try_enrich_with_playwright(html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int) -> bool:
+def _try_enrich_with_playwright(
+    html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *, text_grouping: str = "line",
+) -> bool:
     if not HAS_PLAYWRIGHT or pw_sync is None:
         return False
     staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]] = []
+    js_fn = EXTRACT_JS.strip()
+    g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
         file_url = html_path.resolve().as_uri()
         with pw_sync.sync_playwright() as p:
@@ -122,10 +137,10 @@ def _try_enrich_with_playwright(html_path: Path, slides_ir: list[dict[str, Any]]
             )
             page = context.new_page()
             for sl in slides_ir:
-                s_idx = sl["slide_number"]
+                s_idx = int(sl["slide_number"])
                 page.goto(f"{file_url}?slide={s_idx}", wait_until="load", timeout=15000)
                 page.wait_for_function("document.fonts.status === 'loaded'", timeout=5000)
-                dom_data = page.evaluate(EXTRACT_JS, s_idx)
+                dom_data = page.evaluate(f"({js_fn})({s_idx}, {g_arg})")
                 if not isinstance(dom_data, dict):
                     return False
                 staged.append(_stage_dom_measurement(sl, dom_data))
@@ -137,35 +152,55 @@ def _try_enrich_with_playwright(html_path: Path, slides_ir: list[dict[str, Any]]
     return True
 
 
-def _try_enrich_with_cdp(html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int) -> bool:
+def _try_enrich_with_cdp(
+    html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *,
+    text_grouping: str = "line", err_out: list[str] | None = None,
+) -> bool:
     if not ru.find_browser():
         return False
     staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]] = []
     js_fn = EXTRACT_JS.strip()
+    g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
         file_url = html_path.resolve().as_uri()
-        with cdp_dom.CdpBrowserSession(canvas_w, canvas_h) as sess:
+        with cdp_dom.CdpBrowserSession(canvas_w, canvas_h, offline=True) as sess:
             for sl in slides_ir:
                 s_idx = int(sl["slide_number"])
                 sess.goto_slide(file_url, s_idx)
-                dom_data = sess.evaluate_json(f"({js_fn})({s_idx})")
+                dom_data = sess.evaluate_json(f"({js_fn})({s_idx}, {g_arg})")
                 if not isinstance(dom_data, dict):
+                    if err_out is not None:
+                        err_out.append(f"CDP returned empty DOM measurement on slide {s_idx}")
                     return False
                 staged.append(_stage_dom_measurement(sl, dom_data))
-    except Exception:
+    except Exception as exc:
+        if err_out is not None:
+            err_out.append(str(exc))
         return False
     _commit_staged_dom(slides_ir, staged)
     return True
 
 
+def _predict_dom_mode(*, no_browser: bool) -> str:
+    if no_browser:
+        return "static-ooxml"
+    has_br = bool(ru.find_browser())
+    if HAS_PLAYWRIGHT and has_br:
+        return "dom-playwright"
+    if has_br:
+        return "dom-cdp"
+    return "static-ooxml"
+
+
 def compile_html_to_pptx(
     html_path: Path, out_path: Path, *, ratio: str | None = None, width: int | None = None, height: int | None = None,
     font_style: str | None = None, no_browser: bool = False, expand_click_steps: bool = False, do_audit: bool = True,
+    text_grouping: str = "line",
 ) -> dict[str, Any]:
     html_abs = html_path.resolve()
     if not html_abs.is_file():
         raise FileNotFoundError(f"HTML deck not found: {html_abs}")
-    raw_html = html_abs.read_text(encoding="utf-8")
+    raw_html = html_abs.read_text(encoding="utf-8-sig")
     step_meta: dict[str, Any] | None = None
     if expand_click_steps:
         raw_html, step_meta = expand_html_click_steps(raw_html)
@@ -179,7 +214,8 @@ def compile_html_to_pptx(
     if not parser.slides:
         raise ValueError(f'No <section class="slide"> elements found in {html_abs}')
 
-    warnings: list[str] = []
+    warnings: list[str] = list(parser.warnings)
+    predicted_mode = _predict_dom_mode(no_browser=no_browser)
     dom_mode = ""
     if not no_browser:
         measure_target: Path | None = html_abs
@@ -197,16 +233,19 @@ def compile_html_to_pptx(
             except OSError as exc:
                 stage_err = exc
                 measure_target = None
+        cdp_errs: list[str] = []
         try:
-            if measure_target is not None and _try_enrich_with_playwright(measure_target, parser.slides, cw, ch):
+            if measure_target is not None and _try_enrich_with_playwright(measure_target, parser.slides, cw, ch, text_grouping=text_grouping):
                 dom_mode = "dom-playwright"
-            elif measure_target is not None and _try_enrich_with_cdp(measure_target, parser.slides, cw, ch):
+            elif measure_target is not None and _try_enrich_with_cdp(measure_target, parser.slides, cw, ch, text_grouping=text_grouping, err_out=cdp_errs):
                 dom_mode = "dom-cdp"
             else:
                 if stage_err is not None:
                     reason = f"unable to write temporary step-expanded HTML in {html_abs.parent} ({stage_err})"
                 elif not ru.find_browser():
                     reason = "no local Chrome/Edge/Chromium browser available"
+                elif cdp_errs:
+                    reason = f"headless browser DOM measurement failed ({cdp_errs[-1]})"
                 else:
                     reason = "headless browser DOM measurement failed"
                 warnings.append(
@@ -222,23 +261,19 @@ def compile_html_to_pptx(
 
     mode = dom_mode or "static-ooxml"
     compile_mode = dom_mode or ("static-ooxml" if no_browser else "static-ooxml-fallback")
+    is_step_expanded = bool(step_meta and step_meta.get("expanded_slides_added", 0) > 0)
     pkg = write_ooxml_pptx(
         parser.slides, out_path, title=parser.doc_title, canvas_w=cw, canvas_h=ch,
-        assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style, compile_mode=compile_mode,
+        assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style,
+        compile_mode=compile_mode, step_expanded=is_step_expanded, do_audit=do_audit,
     )
-    res: dict[str, Any] = {"ok": True, "mode": mode, "font_style": eff_font_style, "html": str(html_abs), "warnings": warnings, **pkg}
+    res: dict[str, Any] = {
+        "ok": pkg["audit"]["ok"] if "audit" in pkg else True,
+        "mode": mode, "predicted_mode": predicted_mode, "actual_mode": mode,
+        "text_grouping": text_grouping, "font_style": eff_font_style, "html": str(html_abs), "warnings": warnings, **pkg,
+    }
     if step_meta is not None:
         res["step_expansion"] = step_meta
-    if do_audit:
-        audit = audit_compiled_pptx(
-            Path(pkg["out"]), expected_slides=pkg["slide_count"],
-            expected_w_emu=pkg["canvas"]["w_emu"], expected_h_emu=pkg["canvas"]["h_emu"],
-        )
-        if pkg["dropped_images"]:
-            audit["issues"].append(f"Dropped {len(pkg['dropped_images'])} missing image(s): {pkg['dropped_images'][:3]!r}")
-            audit["ok"] = False
-        res["audit"] = audit
-        res["ok"] = audit["ok"]
     return res
 
 
@@ -246,9 +281,9 @@ def build_pptx_from_manifest(
     manifest_path: Path, out_path: Path, *, assets_dir: Path | None = None, ratio: str | None = None, do_audit: bool = True,
 ) -> dict[str, Any]:
     m_abs = manifest_path.resolve()
-    if not m_abs.is_file():
-        raise FileNotFoundError(f"Manifest not found: {m_abs}")
-    data = json.loads(m_abs.read_text(encoding="utf-8"))
+    data = ru.load_json_file(m_abs, label="Manifest")
+    if not isinstance(data, dict):
+        raise ValueError(f"Manifest must be a JSON object: {m_abs}")
     cw, ch = detect_canvas_size("", ratio=ratio or data.get("ratio"))
     if isinstance(data.get("canvas"), dict):
         cw, ch = int(data["canvas"].get("width") or cw), int(data["canvas"].get("height") or ch)
@@ -294,16 +329,13 @@ def build_pptx_from_manifest(
     pkg = write_ooxml_pptx(
         slides_ir, out_path, title=str(data.get("title") or "Presentation"),
         canvas_w=cw, canvas_h=ch, assets_root=(assets_dir or m_abs.parent).resolve(),
-        tokens={}, font_style=eff_font_style, compile_mode="manifest",
+        tokens={}, font_style=eff_font_style, compile_mode="manifest", do_audit=do_audit,
     )
-    res: dict[str, Any] = {"ok": True, "mode": "manifest", "font_style": eff_font_style, "manifest": str(m_abs), "warnings": [], **pkg}
-    if do_audit:
-        audit = audit_compiled_pptx(
-            Path(pkg["out"]), expected_slides=pkg["slide_count"],
-            expected_w_emu=pkg["canvas"]["w_emu"], expected_h_emu=pkg["canvas"]["h_emu"],
-        )
-        res["audit"], res["ok"] = audit, audit["ok"]
-    return res
+    return {
+        "ok": pkg["audit"]["ok"] if "audit" in pkg else True,
+        "mode": "manifest", "predicted_mode": "manifest", "actual_mode": "manifest",
+        "font_style": eff_font_style, "manifest": str(m_abs), "warnings": [], **pkg,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -319,17 +351,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--height", type=int, default=None)
     parser.add_argument("--no-browser", action="store_true", help="Force pure static HTML/SVG compilation without browser DOM")
     parser.add_argument("--expand-click-steps", action="store_true", help="Expand click-reveal and focus-spotlight steps into progressive PPTX slides")
-    parser.add_argument("--audit", action="store_true", help="Audit generated OOXML package structure and shapes")
+    parser.add_argument("--text-grouping", choices=("line", "block"), default="line", help="DOM text export grouping: 'line' (exact wrapped line geometry) or 'block' (reflowable semantic paragraph boxes with inline styled runs)")
+    audit_grp = parser.add_mutually_exclusive_group()
+    audit_grp.add_argument("--audit", dest="do_audit", action="store_true", default=True, help="Audit generated OOXML package structure and shapes (default)")
+    audit_grp.add_argument("--no-audit", dest="do_audit", action="store_false", help="Skip post-write OOXML structure and overlap audit")
     parser.add_argument("--json", action="store_true", help="Emit JSON summary")
     args = parser.parse_args(argv)
 
     try:
         res = (
-            build_pptx_from_manifest(args.from_manifest, args.out, assets_dir=args.assets_dir, ratio=args.ratio, do_audit=True)
+            build_pptx_from_manifest(args.from_manifest, args.out, assets_dir=args.assets_dir, ratio=args.ratio, do_audit=args.do_audit)
             if args.from_manifest
             else compile_html_to_pptx(
                 args.html, args.out, ratio=args.ratio, width=args.width, height=args.height,
-                no_browser=args.no_browser, expand_click_steps=args.expand_click_steps, do_audit=True,
+                no_browser=args.no_browser, expand_click_steps=args.expand_click_steps,
+                do_audit=args.do_audit, text_grouping=args.text_grouping,
             )
         )
     except (FileNotFoundError, ValueError) as exc:

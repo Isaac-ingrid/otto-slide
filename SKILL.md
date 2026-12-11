@@ -28,13 +28,15 @@ metadata:
      <python> "<SKILL_DIR>/scripts/extract_pptx_lite.py" "<旧稿.pptx>" --out-dir assets/media/pptx-import --write-manifest --json
      ```
    - 涉及真实品牌、产品、开源项目或人物时，先核实真实资料、官方标志与品牌主色（严禁重画失真 Logo 或虚构跑分数据；示例数据须显式标“示例数据”）。
-3. **闸门 3 · 按题材选定视觉轨道并先看小样/大纲**：
+3. **闸门 3 · 按「所需交付物 × 本机能力」选定视觉轨道（出母图前先核对 `Pillow` 与参考分支）**：
+   - 先核对 `doctor.py` 的 `deliverable_routes`：`media_tools.py export-images`（仅打包既有等比图片，不会将 HTML 渲染为图片）及 Track B 阶段二量测/裁切（`measure_slide_layout.py`、`media_tools.py crop/sheet-slice`）**均必需 `Pillow`**。若能生图但无 `Pillow`，在生母图前即切换至 **Track A 零依赖 HTML/PDF（竖版用 `s09`）或原生 `.pptx`**，避免出图后卡在打包/还原阶段。
+   - 参考文件按实际选中的分支按需加载：纯 Track A 只读 `track-a-editorial-svg.md`；纯 Track B 图片包只读 `track-b-art-direction.md`；需要 HTML/PPTX 组装或还原时再读 `restore-and-pptx.md`（混合轨 Track C 封面净板按需查 Track B 净板段，内页查 Track A）。
 
-| 视觉轨道 | 适用题材与环境 | 核心视觉主角 | 必读参考规范 |
+| 视觉轨道 | 适用题材与能力边界 | 核心视觉主角 | 按需参考规范 |
 | --- | --- | --- | --- |
-| **Track A · 编辑网格与矢量图谱** | 架构评审、技术复盘、学术课件、咨询报告，或无生图环境 | 瑞士细线网格 + `16×8` WCAG/OKLCH 皮肤 + 64 内联图标 + 52 类放大 SVG 图谱 | [Track A 矢量图谱规范](references/track-a-editorial-svg.md) |
-| **Track B · 艺术母图生图还原** | 品牌发布会、故事演讲、高表现力视觉海报、`3:4` 小红书组图 | 有名字的艺术流派 + 封面母图 `s1.png` 星型换镜头派生 + 四路素材还原 | [Track B 艺术生图规范](references/track-b-art-direction.md) |
-| **Track C · 混合路演（实战常用）** | 既有品牌调性又有硬核架构/数据的技术产品发布与融资路演 | 封面/章节转场页走 Track B 艺术净板；架构/对比/数据内页同色系走 Track A 矢量 SVG | 同时遵循 Track A 与 Track B |
+| **Track A · 编辑网格与矢量图谱** | 架构评审、技术复盘、学术课件、咨询报告，或无生图 / 无 `Pillow` 环境（含 `s09` `3:4` 竖卡 HTML/PDF/PPTX） | 瑞士细线网格 + `16×8` WCAG/OKLCH 皮肤 + 64 内联图标 + 52 类放大 SVG 图谱 | [Track A 矢量图谱规范](references/track-a-editorial-svg.md) |
+| **Track B · 艺术母图生图还原** | 品牌发布会、故事演讲、高表现力海报、`3:4` 小红书组图（**图片包导出与可编辑还原均需生图通道 + `Pillow`**） | 有名字的艺术流派 + 封面母图 `s1.png` 星型换镜头派生 + 四路素材还原 | [Track B 艺术生图规范](references/track-b-art-direction.md) |
+| **Track C · 混合路演（实战常用）** | 既有品牌调性又有硬核架构/数据的产品发布与路演（无 `Pillow` 时封面改用纯 CSS/SVG 反极性舞台） | 封面/章节转场页走 Track B 艺术净板；架构/对比/数据内页同色系走 Track A 矢量 SVG | 按需查 Track B 净板 + Track A 内页 |
 
 ## 二、标准执行主流程
 
@@ -45,7 +47,7 @@ metadata:
   <python> "<SKILL_DIR>/scripts/preview_styles.py" --title "<标题>" --subtitle "<副标>" --kicker "<眉题>" --metric "<核心指标>" --metric-label "<说明>" --out preview/style-options.html --json
   ```
 - **用内页选风格（16:9）**：若已有短大纲且证据适合 2–4 项非负数值比较，可参考 [`assets/previews/global-ev-sales.zh-CN.json`](assets/previews/global-ev-sales.zh-CN.json) 准备真实 `story.json`（不捏造数值），运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --story story.json --out preview/story-options.html --json`。选定方向后从同名 JSON 的 `options[].theme` 取主题进入 Step 2（预览板本身不是导出输入）。
-- **Track B 出母图**：按 [Track B 艺术生图规范](references/track-b-art-direction.md) 三级路由（宿主原生生图优先 → `scripts/gen_image_api.py` 环境变量接口 → 无通道时切 Track A 或输出 6 段提示词包）并附上 [`assets/design-baseline.txt`](assets/design-baseline.txt) 生成封面候选，定稿母图 `s1.png` 后星型派生后续页（每批 ≤ 4 张，超 15 页分批确认）；`3:4` 竖版仅需图片时运行 `scripts/media_tools.py export-images` 即可交付。
+- **Track B 出母图**：按 [Track B 艺术生图规范](references/track-b-art-direction.md) 三级路由（宿主原生生图优先 → `scripts/gen_image_api.py` 环境变量接口 → 无通道时切 Track A 或输出 6 段提示词包）并附上 [`assets/design-baseline.txt`](assets/design-baseline.txt) 生成封面候选，定稿母图 `s1.png` 后星型派生后续页（每批 ≤ 4 张，超 15 页分批确认）；`3:4` 竖版仅需图片时，Gemini/原生精确 `3:4`（`1104x1472`）直接运行 `scripts/media_tools.py export-images --deck . --ratio 3:4`，OpenAI 固定 `1024x1536`（`2:3`）预留边缘留白并加 `--fit crop` 居中裁切打包。
 
 ### Step 2：按页分片编写与四路素材路由（严禁单文件堆砌）
 
@@ -62,7 +64,7 @@ metadata:
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
    ```
 2. 若 `lint_deck.py` 报错或告警，对照 [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md) 修改分片后重跑，禁止直接手改 `web/index.html`。
-3. 需要 `.pptx` 时，运行三级渐进编译器与双端文字/截图核验（需在 PPT 中保留点击与聚光灯分步时可加 `--expand-click-steps`；无浏览器服务器加 `--no-browser`）：
+3. 需要 `.pptx` 时，运行三级渐进编译器与结构/文案/HTML 舞台截图核验（需在 PPT 中保留点击与聚光灯分步时加 `--expand-click-steps`，`verify_deck.py` 会按展开帧核对必显/禁显文案、表格、图片内容与次数、备注；静态 PPTX 以源稿重算 Morph，依赖 DOM 量测而未重算的转场报告为 `skipped`；`--slides` 按源 HTML 页号过滤；无浏览器服务器加 `--no-browser`；默认开启 `--audit` 且门禁通过才覆盖目标文件，需将语义段落合并为带内联样式 run 的可重排文本框时加 `--text-grouping block`）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --html web/index.html --out dist/deck.pptx --audit --json
    <python> "<SKILL_DIR>/scripts/verify_deck.py" --html web/index.html --pptx dist/deck.pptx --out-dir verify --json
@@ -70,7 +72,7 @@ metadata:
 
 ## 三、交付边界与候选下一步
 
-- **写安全与证据诚实**：覆盖既有交付文件前先获用户确认；绝不在产物或日志中暴露环境变量密钥；只汇报真实执行过的命令、编译模式（`dom-playwright` / `dom-cdp` / `static-ooxml`）与已验证层级。
+- **写安全与分层证据诚实**：覆盖既有交付文件前先获用户确认；绝不在产物或日志中暴露环境变量密钥；`doctor.py` 仅做静态可执行文件/包发现（`predicted_pptx_mode`），汇报时必须依据 `html_to_pptx.py` 与 `verify_deck.py` 的 `actual_pptx_mode`、`tier_status`（逐层 `passed / skipped(reason) / failed`）与 `delivery_summary` 如实说明——明确 `browser_screenshots` 截取的是 HTML 舞台而非 PowerPoint/WPS 实机放映，不凭单个 `OK` 外推未执行的实机层级。
 - **阶段交付后可按需给出的下一步**（最多选 2–3 条，停在确认点时不列）：
   1. **切换单页骨架、反极性章节或受控动效**：改写指定 `web/slides/s0K.html`，或开启 `"motion": "refined"` + HTML/SVG `data-morph-id` / `data-focus-step` 聚光灯。
   2. **导出原生可编辑 `.pptx`（含可选 `--expand-click-steps`）或离线矢量 PDF**。

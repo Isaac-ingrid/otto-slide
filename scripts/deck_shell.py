@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import html as html_lib
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -110,36 +111,115 @@ def _build_header_html(header_cfg: dict[str, Any], slide_num: int, total_slides:
     return f'        <header class="slide-header"><div class="brand-lockup">{"".join(left_parts)}</div>{right_html}</header>'
 
 
-def parse_slide_fragment_html(text: str, default_slide_number: int = 1) -> dict[str, Any]:
+class _OuterSectionScanner(HTMLParser):
+    """HTML-semantic detector for a single outer `<section class=\"slide\" ...>...</section>` wrapper."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.depth = 0
+        self.top_elements = 0
+        self.non_ws_outside = False
+        self.outer_attrs: dict[str, str] | None = None
+        self.open_end: int | None = None
+        self.close_start: int | None = None
+        self._line_offsets: list[int] = [0]
+
+    def prime_source(self, src: str) -> None:
+        self._line_offsets = [0]
+        for idx, ch in enumerate(src):
+            if ch == "\n":
+                self._line_offsets.append(idx + 1)
+
+    def _abs_offset(self) -> int:
+        line_no, col = self.getpos()
+        return self._line_offsets[line_no - 1] + col
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        if self.depth == 0:
+            self.top_elements += 1
+            if self.top_elements == 1 and tag_l == "section":
+                self.outer_attrs = {k.lower(): (v if v is not None else "") for k, v in attrs}
+                raw_open = self.get_starttag_text() or ""
+                self.open_end = self._abs_offset() + len(raw_open)
+            else:
+                self.outer_attrs = None
+        if tag_l not in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"):
+            self.depth += 1
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.depth == 0:
+            self.top_elements += 1
+            self.outer_attrs = None
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_l = tag.lower()
+        if self.depth == 1 and self.top_elements == 1 and self.outer_attrs is not None and tag_l == "section":
+            self.close_start = self._abs_offset()
+        if self.depth > 0:
+            self.depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self.depth == 0 and data.strip():
+            self.non_ws_outside = True
+
+
+def _coerce_positive_slide_int(raw_val: Any, *, field_name: str, source_name: str) -> int:
+    if isinstance(raw_val, bool):
+        raise ValueError(f"{source_name}: invalid {field_name}={raw_val!r} (expected positive integer)")
+    s = str(raw_val).strip()
+    if not s or not re.fullmatch(r"\+?\d+", s) or int(s) <= 0:
+        raise ValueError(f"{source_name}: invalid {field_name}={raw_val!r} (expected positive integer)")
+    return int(s)
+
+
+def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, source_name: str = "<slide-fragment>") -> dict[str, Any]:
     meta: dict[str, Any] = {}
-    working = text or ""
+    working = (text or "").lstrip("\ufeff")
     if m_meta := _SLIDE_META_COMMENT_RE.match(working):
         try:
             parsed = json.loads(m_meta.group(1))
-            if isinstance(parsed, dict):
-                meta.update(parsed)
         except json.JSONDecodeError as exc:
-            raise ValueError(f"Invalid <!-- slide: {{...}} --> JSON metadata: {exc}") from exc
+            raise ValueError(f"{source_name}: invalid <!-- slide: {{...}} --> JSON metadata: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise ValueError(f"{source_name}: <!-- slide: ... --> metadata must be a JSON object")
+        meta.update(parsed)
         working = working[m_meta.end() :]
+
+    if "slide_number" in meta and meta["slide_number"] is not None:
+        meta["slide_number"] = _coerce_positive_slide_int(meta["slide_number"], field_name="slide_number", source_name=source_name)
 
     css_parts: list[str] = []
     working = _STYLE_TAG_RE.sub(lambda m: (css_parts.append((m.group(1) or "").strip()) or "") if (m.group(1) or "").strip() else "", working).strip()
-    if m_sec := _OUTER_SECTION_RE.match(working):
-        attrs = {k.lower(): (v1 if v1 != "" else v2) for k, v1, v2 in _HTML_ATTR_RE.findall(m_sec.group(1) or "")}
+
+    scanner = _OuterSectionScanner()
+    scanner.prime_source(working)
+    scanner.feed(working)
+    scanner.close()
+    if (
+        scanner.top_elements == 1 and not scanner.non_ws_outside and scanner.depth == 0
+        and scanner.outer_attrs is not None and scanner.open_end is not None and scanner.close_start is not None
+    ):
+        attrs = scanner.outer_attrs
         if "slide" in attrs.get("class", "").split() or "data-slide" in attrs or "data-bg" in attrs:
-            if "slide_number" not in meta and attrs.get("data-slide", "").isdigit():
-                meta["slide_number"] = int(attrs["data-slide"])
+            if "data-slide" in attrs and attrs["data-slide"].strip() != "":
+                ds_num = _coerce_positive_slide_int(attrs["data-slide"], field_name="data-slide", source_name=source_name)
+                if "slide_number" not in meta:
+                    meta["slide_number"] = ds_num
+            if "id" not in meta and attrs.get("id", "").strip():
+                meta["id"] = html_lib.unescape(attrs["id"].strip())
             for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
                 if mk not in meta and attrs.get(ak):
-                    meta[mk] = attrs[ak]
+                    meta[mk] = html_lib.unescape(attrs[ak])
             if "bg_image" not in meta and "data-bg-image" in attrs:
-                meta["bg_image"] = attrs["data-bg-image"]
+                meta["bg_image"] = html_lib.unescape(attrs["data-bg-image"])
             if "notes" not in meta and attrs.get("data-notes"):
                 meta["notes"] = html_lib.unescape(attrs["data-notes"])
-            working = (m_sec.group(2) or "").strip()
+            working = working[scanner.open_end : scanner.close_start].strip()
 
     working, combined_notes = _extract_and_strip_notes(working, meta.get("notes"))
-    result: dict[str, Any] = {**meta, "slide_number": int(meta.get("slide_number") or default_slide_number), "html": working}
+    s_num = int(meta["slide_number"]) if meta.get("slide_number") else _coerce_positive_slide_int(default_slide_number, field_name="default_slide_number", source_name=source_name)
+    result: dict[str, Any] = {**meta, "slide_number": s_num, "html": working}
     if combined_notes:
         result["notes"] = combined_notes
     if css_parts:
@@ -299,7 +379,9 @@ def assemble_deck_html(
         slide_html = (slide.get("html") or "").strip()
         header_snippet = (_build_header_html(header_cfg, pos, total_slides) + "\n") if (header_cfg and slide.get("include_header", True) and "<header" not in slide_html.lower()) else ""
         bg_style = f"{slide_bg_hex} url('{_escape_css_url(slide_bg_image)}') center / cover no-repeat" if slide_bg_image else slide_bg
+        slide_id_attr = str(slide.get("id") or "").strip()
         attrs_extra = "".join([
+            f' id="{html_lib.escape(slide_id_attr, quote=True)}"' if slide_id_attr else "",
             ' data-variant="inverse"' if is_inv else "",
             f' data-tier="{html_lib.escape(slide_tier, quote=True)}"' if slide_tier else "",
             f' data-density="{html_lib.escape(slide_density, quote=True)}"' if slide_density else "",
@@ -359,18 +441,31 @@ def _load_slides_from_dir(slides_dir: Path) -> list[dict[str, Any]]:
     by_number: dict[int, tuple[float, int, dict[str, Any]]] = {}
     for idx, f in enumerate(candidates, start=1):
         m = re.search(r"(\d+)", f.stem)
-        default_num = int(m.group(1)) if m else idx
+        default_num = int(m.group(1)) if (m and int(m.group(1)) > 0) else idx
         if f.suffix.lower() == ".json":
-            obj = json.loads(f.read_text(encoding="utf-8"))
+            obj = ru.load_json_file(f, label="Slide fragment JSON")
             if not isinstance(obj, dict):
                 raise ValueError(f"{f} must contain a JSON object for one slide fragment.")
-            obj["slide_number"] = int(obj.get("slide_number") or default_num)
+            raw_sn = obj.get("slide_number")
+            obj["slide_number"] = (
+                _coerce_positive_slide_int(raw_sn, field_name="slide_number", source_name=str(f))
+                if raw_sn is not None else default_num
+            )
         else:
-            obj = parse_slide_fragment_html(f.read_text(encoding="utf-8"), default_slide_number=default_num)
+            obj = parse_slide_fragment_html(f.read_text(encoding="utf-8-sig"), default_slide_number=default_num, source_name=str(f))
         s_num, mtime, pref = int(obj["slide_number"]), f.stat().st_mtime, (1 if f.suffix.lower() in (".html", ".htm") else 0)
         if s_num not in by_number or (mtime, pref) >= (by_number[s_num][0], by_number[s_num][1]):
             by_number[s_num] = (mtime, pref, obj)
     return [by_number[k][2] for k in sorted(by_number.keys())]
+
+
+def _load_explicit_theme(theme_path: Path | None) -> dict[str, Any]:
+    if theme_path is None:
+        return {}
+    loaded = ru.load_json_file(Path(theme_path), label="Theme JSON")
+    if not isinstance(loaded, dict):
+        raise ValueError(f"Theme JSON ({theme_path}) must be a JSON object")
+    return loaded
 
 
 def assemble_from_slides_dir(
@@ -380,10 +475,10 @@ def assemble_from_slides_dir(
     slides_dir_abs = Path(slides_dir).resolve()
     if not slides_dir_abs.is_dir():
         raise FileNotFoundError(f"Slides directory not found: {slides_dir}")
+    theme = _load_explicit_theme(theme_path)
     if not (slides := _load_slides_from_dir(slides_dir_abs)):
         raise ValueError(f"No slide fragments found in {slides_dir}")
-    theme = json.loads(Path(theme_path).read_text(encoding="utf-8")) if (theme_path is not None and Path(theme_path).is_file()) else {}
-    return compose_deck_file(slides=slides, out_path=out_path, theme=theme if isinstance(theme, dict) else {}, title=title, ratio=ratio, width=width, height=height, lang=lang)
+    return compose_deck_file(slides=slides, out_path=out_path, theme=theme, title=title, ratio=ratio, width=width, height=height, lang=lang)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -403,41 +498,42 @@ def main(argv: list[str] | None = None) -> int:
 
     theme, slides, title = {}, [], args.title
     payload_ratio = payload_lang = payload_w = payload_h = None
-    if args.input:
-        payload = json.loads(sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8"))
-        if isinstance(payload, list):
-            slides = payload
-        elif isinstance(payload, dict):
-            slides, theme = list(payload.get("slides") or []), dict(payload.get("theme") or {})
-            title = title or (str(payload["title"]) if payload.get("title") else None)
-            payload_lang = str(payload["lang"]) if payload.get("lang") else None
-            payload_ratio = str(payload.get("ratio") or payload.get("aspect_ratio")) if (payload.get("ratio") or payload.get("aspect_ratio")) else None
-            cf = payload.get("canvas")
-            if isinstance(cf, dict):
-                if cf.get("width") and cf.get("height"):
-                    payload_w, payload_h = int(cf["width"]), int(cf["height"])
-                payload_ratio = payload_ratio or (str(cf["ratio"]) if cf.get("ratio") else None)
-            elif isinstance(cf, str) and not payload_ratio:
-                payload_ratio = cf
-        else:
-            print("Error: --input JSON must be an object or array of slides.", file=sys.stderr)
-            return 2
-    elif args.slides_dir:
-        if not args.slides_dir.is_dir():
-            print(f"Error: slides directory not found: {args.slides_dir}", file=sys.stderr)
-            return 2
-        slides = _load_slides_from_dir(args.slides_dir)
-        if args.theme and args.theme.is_file():
-            theme = json.loads(args.theme.read_text(encoding="utf-8"))
-    else:
-        print("Error: provide either --input or --slides-dir.", file=sys.stderr)
-        return 2
-    if not slides:
-        print("Error: no slide fragments found.", file=sys.stderr)
-        return 2
-
-    effective_lang = args.lang if (args.lang and args.lang.strip().lower() != "auto") else payload_lang
     try:
+        if args.input:
+            if args.input == "-":
+                try:
+                    payload = json.loads(sys.stdin.read().lstrip("\ufeff"))
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid stdin JSON: {exc}") from exc
+            else:
+                payload = ru.load_json_file(Path(args.input), label="Input JSON")
+            if isinstance(payload, list):
+                slides = payload
+            elif isinstance(payload, dict):
+                slides, theme = list(payload.get("slides") or []), dict(payload.get("theme") or {})
+                title = title or (str(payload["title"]) if payload.get("title") else None)
+                payload_lang = str(payload["lang"]) if payload.get("lang") else None
+                payload_ratio = str(payload.get("ratio") or payload.get("aspect_ratio")) if (payload.get("ratio") or payload.get("aspect_ratio")) else None
+                cf = payload.get("canvas")
+                if isinstance(cf, dict):
+                    if cf.get("width") and cf.get("height"):
+                        payload_w, payload_h = int(cf["width"]), int(cf["height"])
+                    payload_ratio = payload_ratio or (str(cf["ratio"]) if cf.get("ratio") else None)
+                elif isinstance(cf, str) and not payload_ratio:
+                    payload_ratio = cf
+            else:
+                raise ValueError("--input JSON must be an object or array of slides.")
+        elif args.slides_dir:
+            if not args.slides_dir.is_dir():
+                raise FileNotFoundError(f"slides directory not found: {args.slides_dir}")
+            theme = _load_explicit_theme(args.theme)
+            slides = _load_slides_from_dir(args.slides_dir)
+        else:
+            raise ValueError("provide either --input or --slides-dir.")
+        if not slides:
+            raise ValueError("no slide fragments found.")
+
+        effective_lang = args.lang if (args.lang and args.lang.strip().lower() != "auto") else payload_lang
         res = compose_deck_file(
             slides=slides, out_path=args.out, theme=theme, title=title,
             ratio=args.ratio or payload_ratio,
@@ -445,7 +541,7 @@ def main(argv: list[str] | None = None) -> int:
             height=args.height if args.height is not None else payload_h,
             lang=effective_lang,
         )
-    except ValueError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else f"deck_shell: ok={res['ok']} slides={res['slide_count']} out={res['out']} ({res['lines']} lines)")

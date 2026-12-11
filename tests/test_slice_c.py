@@ -210,6 +210,11 @@ class TestSliceCSvgMorphSpotlightAndStepExpansion(unittest.TestCase):
                 # Morph on 1->2 and 4->5 (2 morph transitions), instant 'none' on 2->3 and 3->4
                 self.assertEqual(exp_res["audit"]["morph_transitions"], 2)
 
+                exp_verify = verify_deck.verify_deliverables(deck_html, pptx_path=exp_pptx, skip_render=True)
+                self.assertTrue(exp_verify["verification_ok"], exp_verify["issues"])
+                self.assertEqual(exp_verify["pptx_slide_count"], 5)
+                self.assertEqual(exp_verify["pptx_text_parity"]["missing"], [])
+
                 ext = extract_pptx_lite.extract_pptx_package(exp_pptx)
                 self.assertEqual(ext["slide_count"], 5)
                 self.assertEqual(ext["notes_slides"], 1)

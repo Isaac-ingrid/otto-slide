@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import io
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -12,6 +14,10 @@ import zipfile
 import _layout_guards as lg
 from _pptx_morph import plan_slide_morphs
 from _pptx_parts import (
+    DEFAULT_MAX_MEDIA_PART_BYTES,
+    DEFAULT_MAX_MEDIA_PARTS,
+    DEFAULT_MAX_TOTAL_BYTES,
+    DEFAULT_MAX_XML_PART_BYTES,
     EMU_PER_PX,
     HAS_PILLOW,
     PRES_PROPS_XML,
@@ -22,14 +28,18 @@ from _pptx_parts import (
     SLIDE_MASTER_XML,
     TABLE_STYLES_XML,
     VIEW_PROPS_XML,
-    _MediaRegistry,
+    BoundedOpcReader,
+    bind_slide_media,
     _parse_num,
     _xml_esc,
+    _xml_text_esc,
     build_theme_xml,
+    build_txbody_paras_xml,
     px_emu,
     px_sz_hundredths,
     resolve_color_hex,
     resolve_pptx_font_scheme,
+    sanitize_xml10_text,
 )
 from _pptx_svg_path import compile_path_primitive_xml
 
@@ -48,25 +58,56 @@ def _make_text_sp_xml(
     shape_id: int, name: str, text: str, *, x: float, y: float, w: float, h: float, fs_px: float,
     bold: bool, color_hex: str, align: str = "l", is_title: bool = False, is_major: bool = False,
     is_mono: bool = False, latin_font: str = "", font_scheme: dict[str, str] | None = None, single_line: bool = False,
+    runs: list[dict[str, Any]] | None = None,
 ) -> str:
     f_scheme = font_scheme or resolve_pptx_font_scheme("sans")
-    lat_face, ea_face = _pick_typefaces(
-        font_scheme=f_scheme, latin_font=latin_font, is_major=(is_title or is_major or fs_px >= 48.0), is_mono=is_mono
-    )
+    maj_flag = is_title or is_major or fs_px >= 48.0
+    lat_face, ea_face = _pick_typefaces(font_scheme=f_scheme, latin_font=latin_font, is_major=maj_flag, is_mono=is_mono)
     ph_xml = '<p:ph type="title"/>' if is_title else ""
     b_attr = ' b="1"' if bold else ' b="0"'
     wrap = "none" if single_line else "square"
     sz = px_sz_hundredths(fs_px)
     algn = {"c": "ctr", "ctr": "ctr", "middle": "ctr", "r": "r", "end": "r"}.get(align, "l")
+    rpr_xml = (
+        f'<a:rPr lang="zh-CN" altLang="en-US" sz="{sz}"{b_attr} spc="0" dirty="0">'
+        f'<a:solidFill><a:srgbClr val="{color_hex}"/></a:solidFill>'
+        f'<a:latin typeface="{_xml_esc(lat_face)}"/><a:ea typeface="{_xml_esc(ea_face)}"/></a:rPr>'
+    )
+    if runs:
+        r_nodes: list[str] = []
+        for r_it in runs:
+            if r_it.get("br"):
+                r_nodes.append(f"<a:br>{rpr_xml}</a:br>")
+                continue
+            r_txt = sanitize_xml10_text(r_it.get("text", ""))
+            if not r_txt:
+                continue
+            r_fs = float(r_it.get("fs") or fs_px)
+            r_sz = px_sz_hundredths(r_fs)
+            r_b = ' b="1"' if r_it.get("bold", bold) else ' b="0"'
+            r_col = str(r_it.get("color") or color_hex)
+            r_lat, r_ea = _pick_typefaces(
+                font_scheme=f_scheme,
+                latin_font=str(r_it.get("latin_font") or latin_font),
+                is_major=(is_title or is_major or r_fs >= 48.0),
+                is_mono=bool(r_it.get("mono", is_mono)),
+            )
+            rr_pr = (
+                f'<a:rPr lang="zh-CN" altLang="en-US" sz="{r_sz}"{r_b} spc="0" dirty="0">'
+                f'<a:solidFill><a:srgbClr val="{r_col}"/></a:solidFill>'
+                f'<a:latin typeface="{_xml_esc(r_lat)}"/><a:ea typeface="{_xml_esc(r_ea)}"/></a:rPr>'
+            )
+            sp_attr = ' xml:space="preserve"' if (r_txt[:1].isspace() or r_txt[-1:].isspace()) else ""
+            r_nodes.append(f"<a:r>{rr_pr}<a:t{sp_attr}>{_xml_text_esc(r_txt)}</a:t></a:r>")
+        paras_xml = f'<a:p><a:pPr algn="{algn}"/>{"".join(r_nodes)}</a:p>' if r_nodes else build_txbody_paras_xml(text, rpr_xml=rpr_xml, ppr_xml=f'<a:pPr algn="{algn}"/>')
+    else:
+        paras_xml = build_txbody_paras_xml(text, rpr_xml=rpr_xml, ppr_xml=f'<a:pPr algn="{algn}"/>')
     return (
         f'<p:sp><p:nvSpPr><p:cNvPr id="{shape_id}" name="{_xml_esc(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr>{ph_xml}</p:nvPr></p:nvSpPr>'
         f'<p:spPr><a:xfrm><a:off x="{px_emu(x)}" y="{px_emu(y)}"/><a:ext cx="{max(36000, px_emu(w))}" cy="{max(36000, px_emu(h))}"/></a:xfrm>'
         f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
         f'<p:txBody><a:bodyPr wrap="{wrap}" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"><a:spAutoFit/></a:bodyPr><a:lstStyle/>'
-        f'<a:p><a:pPr algn="{algn}"/><a:r><a:rPr lang="zh-CN" altLang="en-US" sz="{sz}"{b_attr} spc="0" dirty="0">'
-        f'<a:solidFill><a:srgbClr val="{color_hex}"/></a:solidFill>'
-        f'<a:latin typeface="{_xml_esc(lat_face)}"/><a:ea typeface="{_xml_esc(ea_face)}"/></a:rPr>'
-        f'<a:t>{_xml_esc(text)}</a:t></a:r></a:p></p:txBody></p:sp>'
+        f'{paras_xml}</p:txBody></p:sp>'
     )
 
 
@@ -134,12 +175,17 @@ def _compile_svg_primitives_xml(
             cmds.extend(f'<a:lnTo><a:pt x="{px_emu(vx - min_x)}" y="{px_emu(vy - min_y)}"/></a:lnTo>' for vx, vy in pts[1:])
             cmds.append("<a:close/>")
             fill_xml = f'<a:solidFill><a:srgbClr val="{prim["fill"]}"/></a:solidFill>' if prim.get("fill") else "<a:noFill/>"
+            ln_xml = ""
+            if prim.get("stroke") and prim.get("sw", 0) > 0:
+                dash_xml = '<a:prstDash val="dash"/>' if prim.get("dash") else ""
+                ln_w = max(9525, round(prim["sw"] * scale * EMU_PER_PX))
+                ln_xml = f'<a:ln w="{ln_w}"><a:solidFill><a:srgbClr val="{prim["stroke"]}"/></a:solidFill>{dash_xml}</a:ln>'
             sname = _xml_esc(m_name or f"SVG polygon {sid}")
             shapes_xml.append(
                 f'<p:sp><p:nvSpPr><p:cNvPr id="{sid}" name="{sname}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
                 f'<p:spPr><a:xfrm><a:off x="{px_emu(min_x)}" y="{px_emu(min_y)}"/><a:ext cx="{pw_emu}" cy="{ph_emu}"/></a:xfrm>'
                 f'<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/>'
-                f'<a:pathLst><a:path w="{pw_emu}" h="{ph_emu}">{"".join(cmds)}</a:path></a:pathLst></a:custGeom>{fill_xml}</p:spPr></p:sp>'
+                f'<a:pathLst><a:path w="{pw_emu}" h="{ph_emu}">{"".join(cmds)}</a:path></a:pathLst></a:custGeom>{fill_xml}{ln_xml}</p:spPr></p:sp>'
             )
             sid += 1
             counts["vector_shapes"] += 1
@@ -204,12 +250,14 @@ def _compile_table_xml(
             col_val = accent_hex if cell.get("accent") else (muted_hex if is_hdr else ink_hex)
             sz, b_attr, ln_w = px_sz_hundredths(21.0 if is_hdr else 26.0), (' b="1"' if (is_hdr or cell.get("bold")) else ' b="0"'), (19050 if is_hdr else 9525)
             lat_f, ea_f = (font_scheme["mono_latin"] if is_hdr else font_scheme["minor_latin"]), font_scheme["minor_ea"]
-            tcs_xml.append(
-                f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r>'
+            tc_rpr = (
                 f'<a:rPr lang="zh-CN" altLang="en-US" sz="{sz}"{b_attr} dirty="0">'
                 f'<a:solidFill><a:srgbClr val="{col_val}"/></a:solidFill>'
                 f'<a:latin typeface="{_xml_esc(lat_f)}"/><a:ea typeface="{_xml_esc(ea_f)}"/></a:rPr>'
-                f'<a:t>{_xml_esc(cell.get("text", ""))}</a:t></a:r></a:p></a:txBody>'
+            )
+            tc_paras = build_txbody_paras_xml(cell.get("text", ""), rpr_xml=tc_rpr)
+            tcs_xml.append(
+                f'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>{tc_paras}</a:txBody>'
                 f'<a:tcPr marL="114300" marR="114300" marT="76200" marB="76200" anchor="ctr">'
                 f'<a:lnL><a:noFill/></a:lnL><a:lnR><a:noFill/></a:lnR>'
                 f'<a:lnT w="{ln_w}"><a:solidFill><a:srgbClr val="{border_hex}"/></a:solidFill></a:lnT>'
@@ -229,18 +277,12 @@ def _compile_table_xml(
 def write_ooxml_pptx(
     slides_ir: list[dict[str, Any]], out_path: Path, *, title: str, canvas_w: int, canvas_h: int,
     assets_root: Path, tokens: dict[str, str], font_style: str = "sans", compile_mode: str = "static-ooxml",
+    step_expanded: bool = False, do_audit: bool = False,
 ) -> dict[str, Any]:
     slide_w_emu, slide_h_emu = px_emu(canvas_w), px_emu(canvas_h)
-    media_reg = _MediaRegistry(assets_root)
+    media_reg = bind_slide_media(slides_ir, assets_root)
     font_scheme = resolve_pptx_font_scheme(font_style)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    for idx, sl in enumerate(slides_ir):
-        s_num = idx + 1
-        sl["_bg_media_rec"] = media_reg.register(sl.get("bg_image", ""), s_num) if sl.get("bg_image") else None
-        for el in sl["elements"]:
-            if el.get("kind") == "image":
-                el["_media_rec"] = media_reg.register(el.get("src", ""), s_num)
 
     active_morphs_per_slide, transitions_per_slide, morph_diagnostics = plan_slide_morphs(slides_ir)
     slide_xml_map: dict[str, str] = {}
@@ -294,6 +336,7 @@ def write_ooxml_pptx(
                         align=el.get("align", "l"), is_title=bool(el.get("is_title")), is_major=is_maj,
                         is_mono=bool(el.get("mono")), latin_font=el.get("latin_font", ""),
                         font_scheme=font_scheme, single_line=bool(el.get("single_line")),
+                        runs=el.get("runs"),
                     )
                 )
                 sid += 1
@@ -328,13 +371,14 @@ def write_ooxml_pptx(
         )
 
         if notes_txt := str(sl.get("notes") or "").strip():
+            notes_paras = build_txbody_paras_xml(notes_txt, rpr_xml='<a:rPr lang="zh-CN" altLang="en-US"/>')
             rels_entries.append(f'<Relationship Id="rIdNotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{s_num}.xml"/>')
             notes_xml_map[f"ppt/notesSlides/notesSlide{s_num}.xml"] = (
                 '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
                 '<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
                 '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
                 '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
-                f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN" altLang="en-US"/><a:t>{_xml_esc(notes_txt)}</a:t></a:r></a:p></p:txBody></p:sp>'
+                f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{notes_paras}</p:txBody></p:sp>'
                 '</p:spTree></p:cSld></p:notes>'
             )
             notes_rels_map[f"ppt/notesSlides/_rels/notesSlide{s_num}.xml.rels"] = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide{s_num}.xml"/></Relationships>'
@@ -375,81 +419,168 @@ def write_ooxml_pptx(
         '<Relationship Id="rIdTableStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/>',
     ] + [f'<Relationship Id="rIdSlide{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{i}.xml"/>' for i in range(1, len(slides_ir) + 1)]
 
-    out_abs = out_path.resolve()
-    out_abs.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(out_abs, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + "".join(ct_defaults + ct_overrides) + "</Types>")
-        zf.writestr("_rels/.rels", ROOT_RELS_XML)
-        zf.writestr("docProps/core.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>{_xml_esc(title)}</dc:title><dc:creator>otto-slide</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:modified></cp:coreProperties>')
-        zf.writestr("docProps/app.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>otto-slide</Application><Manager>{_xml_esc(compile_mode)}</Manager><Slides>{len(slides_ir)}</Slides></Properties>')
-        zf.writestr("ppt/presentation.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster1"/></p:sldMasterIdLst><p:sldIdLst>{"".join(pres_sld_ids)}</p:sldIdLst><p:sldSz cx="{slide_w_emu}" cy="{slide_h_emu}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>')
-        zf.writestr("ppt/_rels/presentation.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(pres_rels) + "</Relationships>")
-        zf.writestr("ppt/presProps.xml", PRES_PROPS_XML)
-        zf.writestr("ppt/viewProps.xml", VIEW_PROPS_XML)
-        zf.writestr("ppt/tableStyles.xml", TABLE_STYLES_XML)
-        zf.writestr("ppt/theme/theme1.xml", build_theme_xml(font_scheme, deck_acc_hex))
-        zf.writestr("ppt/slideMasters/slideMaster1.xml", SLIDE_MASTER_XML)
-        zf.writestr("ppt/slideMasters/_rels/slideMaster1.xml.rels", SLIDE_MASTER_RELS_XML)
-        zf.writestr("ppt/slideLayouts/slideLayout1.xml", SLIDE_LAYOUT_XML)
-        zf.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", SLIDE_LAYOUT_RELS_XML)
-        for m_map in (slide_xml_map, slide_rels_map, notes_xml_map, notes_rels_map):
-            for pk, xv in m_map.items():
-                zf.writestr(pk, xv)
+    company_tag = "otto-slide:steps-expanded" if step_expanded else "otto-slide"
+    xml_parts: dict[str, str] = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + "".join(ct_defaults + ct_overrides) + "</Types>",
+        "_rels/.rels": ROOT_RELS_XML,
+        "docProps/core.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>{_xml_esc(title)}</dc:title><dc:creator>otto-slide</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:modified></cp:coreProperties>',
+        "docProps/app.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>otto-slide</Application><Manager>{_xml_esc(compile_mode)}</Manager><Company>{company_tag}</Company><Slides>{len(slides_ir)}</Slides></Properties>',
+        "ppt/presentation.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster1"/></p:sldMasterIdLst><p:sldIdLst>{"".join(pres_sld_ids)}</p:sldIdLst><p:sldSz cx="{slide_w_emu}" cy="{slide_h_emu}"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>',
+        "ppt/_rels/presentation.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(pres_rels) + "</Relationships>",
+        "ppt/presProps.xml": PRES_PROPS_XML,
+        "ppt/viewProps.xml": VIEW_PROPS_XML,
+        "ppt/tableStyles.xml": TABLE_STYLES_XML,
+        "ppt/theme/theme1.xml": build_theme_xml(font_scheme, deck_acc_hex),
+        "ppt/slideMasters/slideMaster1.xml": SLIDE_MASTER_XML,
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels": SLIDE_MASTER_RELS_XML,
+        "ppt/slideLayouts/slideLayout1.xml": SLIDE_LAYOUT_XML,
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels": SLIDE_LAYOUT_RELS_XML,
+        **slide_xml_map,
+        **slide_rels_map,
+        **notes_xml_map,
+        **notes_rels_map,
+    }
+    for part_name, xml_body in xml_parts.items():
+        try:
+            ET.fromstring(xml_body.encode("utf-8"))
+        except ET.ParseError as exc:
+            raise ValueError(f"Refusing to write malformed OOXML part {part_name}: {exc}") from exc
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for pk, xv in xml_parts.items():
+            zf.writestr(pk, xv)
         for m in media_reg.items:
             zf.writestr(f"ppt/media/{m['name']}", m["blob"])
+    zip_bytes = zip_buf.getvalue()
 
-    return {
-        "out": str(out_abs), "bytes": out_abs.stat().st_size, "slide_count": len(slides_ir),
+    out_abs = out_path.resolve()
+    out_abs.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = out_abs.with_name(f".{out_abs.name}.{os.getpid()}.tmp")
+    audit_res: dict[str, Any] | None = None
+    published = False
+    try:
+        tmp_path.write_bytes(zip_bytes)
+        if do_audit:
+            audit_res = audit_compiled_pptx(
+                tmp_path, expected_slides=len(slides_ir), expected_w_emu=slide_w_emu, expected_h_emu=slide_h_emu
+            )
+            if media_reg.dropped:
+                audit_res["issues"].append(f"Dropped {len(media_reg.dropped)} missing image(s): {media_reg.dropped[:3]!r}")
+                audit_res["ok"] = False
+            if audit_res["ok"]:
+                os.replace(tmp_path, out_abs)
+                published = True
+        else:
+            os.replace(tmp_path, out_abs)
+            published = True
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    res_pkg: dict[str, Any] = {
+        "out": str(out_abs), "published": published,
+        "bytes": out_abs.stat().st_size if (published and out_abs.is_file()) else len(zip_bytes),
+        "slide_count": len(slides_ir),
         "font_scheme": font_scheme,
         "canvas": {"width": canvas_w, "height": canvas_h, "w_emu": slide_w_emu, "h_emu": slide_h_emu},
         "compiled_slides": per_slide_stats, "media_embedded": len(media_reg.items),
         "dropped_images": media_reg.dropped, "diagnostics": morph_diagnostics,
     }
+    if audit_res is not None:
+        res_pkg["audit"] = audit_res
+    return res_pkg
 
 
-def audit_compiled_pptx(pptx_path: Path, *, expected_slides: int, expected_w_emu: int, expected_h_emu: int) -> dict[str, Any]:
+def audit_compiled_pptx(
+    pptx_path: Path,
+    *,
+    expected_slides: int,
+    expected_w_emu: int,
+    expected_h_emu: int,
+    max_xml_part_bytes: int = DEFAULT_MAX_XML_PART_BYTES,
+    max_media_part_bytes: int = DEFAULT_MAX_MEDIA_PART_BYTES,
+    max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
+    max_media_parts: int = DEFAULT_MAX_MEDIA_PARTS,
+) -> dict[str, Any]:
     issues: list[str] = []
+    fatal_pkg_err = False
     ns = {"p": "http://schemas.openxmlformats.org/presentationml/2006/main", "a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
     total_texts = total_vectors = total_tables = total_pics = morph_slides = 0
-    with zipfile.ZipFile(pptx_path, "r") as zf:
-        names = set(zf.namelist())
-        for name in sorted(names):
-            if name.endswith((".xml", ".rels")):
-                try:
-                    ET.fromstring(zf.read(name))
-                except ET.ParseError as exc:
-                    issues.append(f"Malformed XML in {name}: {exc}")
-        if "ppt/presentation.xml" not in names:
-            issues.append("Missing ppt/presentation.xml")
-        else:
-            sz = ET.fromstring(zf.read("ppt/presentation.xml")).find("p:sldSz", ns)
-            if sz is None:
-                issues.append("Missing <p:sldSz> in presentation.xml")
-            else:
-                cx, cy = int(sz.attrib.get("cx", "0")), int(sz.attrib.get("cy", "0"))
-                if cx != expected_w_emu or cy != expected_h_emu:
-                    issues.append(f"Slide size EMU mismatch: got {cx}x{cy}, expected {expected_w_emu}x{expected_h_emu}")
-        slide_files = sorted((n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)), key=lambda p: int(re.search(r"slide(\d+)\.xml$", p).group(1)))  # type: ignore[union-attr]
-        if len(slide_files) != expected_slides:
-            issues.append(f"Slide count mismatch: got {len(slide_files)}, expected {expected_slides}")
-        for sf in slide_files:
-            m_num = re.search(r"slide(\d+)\.xml$", sf)
-            s_idx = int(m_num.group(1)) if m_num else 1
-            raw_xml = zf.read(sf).decode("utf-8", errors="replace")
-            if "p159:morph" in raw_xml:
-                morph_slides += 1
-            sroot = ET.fromstring(raw_xml)
-            for sp in sroot.findall(".//p:sp", ns):
-                if [t.text for t in sp.findall(".//a:t", ns) if t.text and t.text.strip()]:
-                    total_texts += 1
+    cw_px = expected_w_emu / EMU_PER_PX if expected_w_emu > 0 else None
+    ch_px = expected_h_emu / EMU_PER_PX if expected_h_emu > 0 else None
+    try:
+        with zipfile.ZipFile(pptx_path, "r") as zf:
+            opc = BoundedOpcReader(
+                zf,
+                max_xml_part_bytes=max_xml_part_bytes,
+                max_media_part_bytes=max_media_part_bytes,
+                max_total_bytes=max_total_bytes,
+                max_media_parts=max_media_parts,
+            )
+            names = opc.names
+            parsed_xml: dict[str, ET.Element] = {}
+            raw_xml_map: dict[str, bytes] = {}
+            media_entries = 0
+            for name in sorted(names):
+                if name.endswith((".xml", ".rels")):
+                    try:
+                        blob, tree = opc.read_xml_bytes_and_tree(name)
+                        raw_xml_map[name] = blob
+                        parsed_xml[name] = tree
+                    except ValueError as exc:
+                        fatal_pkg_err = True
+                        issues.append(str(exc))
+                elif name.startswith("ppt/media/"):
+                    media_entries += 1
+                    info = zf.getinfo(name)
+                    if media_entries > max_media_parts:
+                        fatal_pkg_err = True
+                        issues.append(f"PPTX embedded media part count exceeds budget ({max_media_parts})")
+                        break
+                    if info.file_size > max_media_part_bytes:
+                        fatal_pkg_err = True
+                        issues.append(f"PPTX media part {name!r} ({info.file_size} B) exceeds budget ({max_media_part_bytes} B)")
+                    elif opc.total_read + info.file_size > max_total_bytes:
+                        fatal_pkg_err = True
+                        issues.append(f"PPTX cumulative uncompressed size exceeds budget ({max_total_bytes} B) at {name!r}")
+            if "ppt/presentation.xml" not in names:
+                fatal_pkg_err = True
+                issues.append("Missing ppt/presentation.xml")
+            elif (pres_el := parsed_xml.get("ppt/presentation.xml")) is not None:
+                sz = pres_el.find("p:sldSz", ns)
+                if sz is None:
+                    issues.append("Missing <p:sldSz> in presentation.xml")
                 else:
-                    total_vectors += 1
-            total_vectors += len(sroot.findall(".//p:cxnSp", ns))
-            total_tables += len(sroot.findall(".//a:tbl", ns))
-            total_pics += len(sroot.findall(".//p:pic", ns))
-            issues.extend(lg.audit_ooxml_slide_overlaps(sroot, s_idx, ns))
+                    cx, cy = int(sz.attrib.get("cx", "0")), int(sz.attrib.get("cy", "0"))
+                    if cx != expected_w_emu or cy != expected_h_emu:
+                        issues.append(f"Slide size EMU mismatch: got {cx}x{cy}, expected {expected_w_emu}x{expected_h_emu}")
+            slide_files = sorted((n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)), key=lambda p: int(re.search(r"slide(\d+)\.xml$", p).group(1)))  # type: ignore[union-attr]
+            if len(slide_files) != expected_slides:
+                issues.append(f"Slide count mismatch: got {len(slide_files)}, expected {expected_slides}")
+            for sf in slide_files:
+                m_num = re.search(r"slide(\d+)\.xml$", sf)
+                s_idx = int(m_num.group(1)) if m_num else 1
+                raw_xml = (raw_xml_map.get(sf) or b"").decode("utf-8", errors="replace")
+                if "p159:morph" in raw_xml:
+                    morph_slides += 1
+                sroot = parsed_xml.get(sf)
+                if sroot is None:
+                    continue
+                for sp in sroot.findall(".//p:sp", ns):
+                    if [t.text for t in sp.findall(".//a:t", ns) if t.text and t.text.strip()]:
+                        total_texts += 1
+                    else:
+                        total_vectors += 1
+                total_vectors += len(sroot.findall(".//p:cxnSp", ns))
+                total_tables += len(sroot.findall(".//a:tbl", ns))
+                total_pics += len(sroot.findall(".//p:pic", ns))
+                issues.extend(lg.audit_ooxml_slide_overlaps(sroot, s_idx, ns, canvas_w_px=cw_px, canvas_h_px=ch_px))
+    except (OSError, zipfile.BadZipFile, ValueError) as exc:
+        fatal_pkg_err = True
+        issues.append(f"Invalid or unreadable PPTX package ({pptx_path.name}): {exc}")
     return {
-        "ok": len(issues) == 0, "slide_count": expected_slides, "editable_text_shapes": total_texts,
-        "native_vector_shapes": total_vectors, "native_tables": total_tables, "pictures": total_pics,
+        "ok": len(issues) == 0, "fatal_package_error": fatal_pkg_err, "slide_count": expected_slides,
+        "editable_text_shapes": total_texts, "native_vector_shapes": total_vectors,
+        "native_tables": total_tables, "pictures": total_pics,
         "morph_transitions": morph_slides, "issues": issues,
     }

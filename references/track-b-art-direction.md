@@ -6,7 +6,10 @@
 
 ## 一、生图工具三级宿主中立路由（零私有平台绑定）
 
-进入 Track B 出图前，先运行 `<python> "<SKILL_DIR>/scripts/doctor.py" --json` 与 `<python> "<SKILL_DIR>/scripts/gen_image_api.py" status --json` 摸清当前环境，按以下确定性优先级选择生图通道：
+进入 Track B 出图前，先运行 `<python> "<SKILL_DIR>/scripts/doctor.py" --json` 与 `<python> "<SKILL_DIR>/scripts/gen_image_api.py" status --json` 摸清当前环境：
+- **先核对 `Pillow`（`tier1_media_ready`）与 Provider 画幅尺寸**：无论是 `media_tools.py export-images` 图片包打包，还是阶段二 `measure_slide_layout.py` + `crop/sheet-slice` 可编辑还原，**均依赖 `Pillow`**。`gen_image_api.py status --json` 会列出各通道尺寸能力：Gemini 原生输出精确比例（`16:9` `1536x864`、`3:4` `1104x1472`、`9:16` `864x1536`、`1:1` `1024x1024`），可直接过默认 `export-images` 严格门禁；OpenAI `gpt-image-1` 仅输出固定 `1536x1024`（`3:2`）/ `1024x1536`（`2:3`）/ `1024x1024`，用于 `16:9`、`3:4` 或 `9:16` 时必须在提示词预留安全边距并在打包时传 `python scripts/media_tools.py export-images --deck . --ratio 3:4 --fit crop`。若缺少 `Pillow`，应在出母图前直接切换至 **Track A 零依赖 HTML/PDF（竖卡用 `s09`）或原生 `.pptx`**。
+
+确认 `Pillow` 就绪后，按以下确定性优先级选择生图通道：
 
 1. **优先级 1 · 宿主原生生图工具**：若当前运行智能体内置图像生成工具，优先调用宿主原生生图（支持参考图时务必传入品牌卡与母图 `s1.png`）。
 2. **优先级 2 · 通用环境变量 API 纯标准库脚本**（`scripts/gen_image_api.py`）：当宿主无内置生图工具，但本机已配置通用环境变量（`GEMINI_API_KEY` / `GOOGLE_API_KEY` 或 `OPENAI_API_KEY` / `OTTO_IMAGE_API_KEY`，支持 `OTTO_IMAGE_BASE_URL` 自定义网关）时直接调用：

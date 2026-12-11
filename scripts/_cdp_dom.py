@@ -11,22 +11,25 @@ from __future__ import annotations
 import base64
 import json
 import os
+from pathlib import Path
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
 import tempfile
 import threading
 import time
+from typing import Any
 import urllib.parse
 import urllib.request
-from pathlib import Path
-from typing import Any
 
 import _runtime_utils as ru
 
 _WS_PORT_RE = re.compile(r"DevTools listening on ws://127\.0\.0\.1:(\d+)(/\S*)?")
+MAX_CDP_MESSAGE_BYTES = 32 * 1024 * 1024
+MAX_HANDSHAKE_BYTES = 65536
 
 
 def _no_proxy_opener() -> urllib.request.OpenerDirector:
@@ -34,42 +37,60 @@ def _no_proxy_opener() -> urllib.request.OpenerDirector:
 
 
 class _MiniWebSocket:
-    """Minimal RFC 6455 client WebSocket over a loopback TCP socket."""
+    """Minimal RFC 6455 client WebSocket over a loopback TCP socket with deadline and size caps."""
 
-    def __init__(self, ws_url: str, timeout: float = 15.0) -> None:
+    def __init__(self, ws_url: str, timeout: float = 15.0, *, max_message_bytes: int = MAX_CDP_MESSAGE_BYTES) -> None:
         parsed = urllib.parse.urlparse(ws_url)
         host = parsed.hostname or "127.0.0.1"
         port = int(parsed.port or 80)
         path = parsed.path or "/"
         if parsed.query:
             path = f"{path}?{parsed.query}"
-        self._sock = socket.create_connection((host, port), timeout=timeout)
-        self._sock.settimeout(timeout)
+        self._timeout = max(0.5, float(timeout))
+        self._max_message_bytes = max(4096, int(max_message_bytes))
+        deadline = time.monotonic() + self._timeout
+        self._sock = socket.create_connection((host, port), timeout=self._timeout)
+        self._sock.settimeout(self._timeout)
         self._buf = bytearray()
-        key = base64.b64encode(os.urandom(16)).decode("ascii")
-        req = (
-            f"GET {path} HTTP/1.1\r\n"
-            f"Host: {host}:{port}\r\n"
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            f"Sec-WebSocket-Key: {key}\r\n"
-            "Sec-WebSocket-Version: 13\r\n\r\n"
-        )
-        self._sock.sendall(req.encode("ascii"))
-        while b"\r\n\r\n" not in self._buf:
-            chunk = self._sock.recv(4096)
-            if not chunk:
-                raise RuntimeError("CDP WebSocket handshake closed prematurely")
-            self._buf.extend(chunk)
-        sep = self._buf.index(b"\r\n\r\n") + 4
-        hdr = bytes(self._buf[:sep]).decode("latin1", errors="replace")
-        del self._buf[:sep]
-        if " 101 " not in hdr.splitlines()[0]:
-            raise RuntimeError(f"CDP WebSocket handshake rejected: {hdr.splitlines()[0]}")
+        try:
+            key = base64.b64encode(os.urandom(16)).decode("ascii")
+            req = (
+                f"GET {path} HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            )
+            self._sock.sendall(req.encode("ascii"))
+            while b"\r\n\r\n" not in self._buf:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    raise TimeoutError("CDP WebSocket handshake timed out")
+                if len(self._buf) > MAX_HANDSHAKE_BYTES:
+                    raise RuntimeError("CDP WebSocket handshake header exceeded size budget")
+                self._sock.settimeout(max(0.05, rem))
+                chunk = self._sock.recv(4096)
+                if not chunk:
+                    raise RuntimeError("CDP WebSocket handshake closed prematurely")
+                self._buf.extend(chunk)
+            sep = self._buf.index(b"\r\n\r\n") + 4
+            hdr = bytes(self._buf[:sep]).decode("latin1", errors="replace")
+            del self._buf[:sep]
+            if " 101 " not in hdr.splitlines()[0]:
+                raise RuntimeError(f"CDP WebSocket handshake rejected: {hdr.splitlines()[0]}")
+            self._sock.settimeout(self._timeout)
+        except BaseException:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            raise
         self._next_id = 1
 
     def close(self) -> None:
         try:
+            self._sock.settimeout(0.5)
             self._send_frame(0x8, b"")
         except OSError:
             pass
@@ -78,9 +99,14 @@ class _MiniWebSocket:
         except OSError:
             pass
 
-    def _read_exact(self, n: int) -> bytes:
+    def _read_exact(self, n: int, deadline: float | None = None) -> bytes:
         while len(self._buf) < n:
-            chunk = self._sock.recv(max(65536, n - len(self._buf)))
+            if deadline is not None:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    raise TimeoutError("CDP WebSocket read timed out")
+                self._sock.settimeout(max(0.05, rem))
+            chunk = self._sock.recv(min(262144, max(4096, n - len(self._buf))))
             if not chunk:
                 raise RuntimeError("CDP WebSocket EOF")
             self._buf.extend(chunk)
@@ -104,20 +130,23 @@ class _MiniWebSocket:
         masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
         self._sock.sendall(bytes(head) + masked)
 
-    def _recv_message(self) -> str:
+    def _recv_message(self, deadline: float | None = None) -> str:
         chunks: list[bytes] = []
+        total_bytes = 0
         while True:
-            b0, b1 = self._read_exact(2)
+            b0, b1 = self._read_exact(2, deadline)
             fin = bool(b0 & 0x80)
             opcode = b0 & 0x0F
             masked = bool(b1 & 0x80)
             length = b1 & 0x7F
             if length == 126:
-                length = struct.unpack(">H", self._read_exact(2))[0]
+                length = struct.unpack(">H", self._read_exact(2, deadline))[0]
             elif length == 127:
-                length = struct.unpack(">Q", self._read_exact(8))[0]
-            mask_key = self._read_exact(4) if masked else b""
-            data = self._read_exact(length)
+                length = struct.unpack(">Q", self._read_exact(8, deadline))[0]
+            if length > self._max_message_bytes or (total_bytes + length) > self._max_message_bytes:
+                raise ValueError(f"CDP WebSocket message exceeded size limit ({self._max_message_bytes} bytes)")
+            mask_key = self._read_exact(4, deadline) if masked else b""
+            data = self._read_exact(length, deadline)
             if masked:
                 data = bytes(b ^ mask_key[i & 3] for i, b in enumerate(data))
             if opcode == 0x8:
@@ -129,16 +158,22 @@ class _MiniWebSocket:
                 continue
             if opcode in (0x0, 0x1, 0x2):
                 chunks.append(data)
+                total_bytes += len(data)
                 if fin:
                     return b"".join(chunks).decode("utf-8", errors="replace")
 
-    def call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    def call(self, method: str, params: dict[str, Any] | None = None, *, timeout: float | None = None) -> dict[str, Any]:
         cid = self._next_id
         self._next_id += 1
+        eff_timeout = max(0.2, float(timeout if timeout is not None else self._timeout))
+        deadline = time.monotonic() + eff_timeout
         msg = json.dumps({"id": cid, "method": method, "params": params or {}}, ensure_ascii=False).encode("utf-8")
+        self._sock.settimeout(eff_timeout)
         self._send_frame(0x1, msg)
         while True:
-            raw = self._recv_message()
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"CDP {method} timed out after {eff_timeout:.1f}s")
+            raw = self._recv_message(deadline)
             obj = json.loads(raw)
             if obj.get("id") == cid:
                 if "error" in obj:
@@ -180,13 +215,26 @@ def _open_page_ws(port: int, opener: urllib.request.OpenerDirector) -> str:
 class CdpBrowserSession:
     """Context manager launching a temporary headless browser and attaching a CDP page socket."""
 
-    def __init__(self, canvas_w: int, canvas_h: int, *, executable_path: str | None = None) -> None:
+    def __init__(
+        self,
+        canvas_w: int,
+        canvas_h: int,
+        *,
+        executable_path: str | None = None,
+        offline: bool = True,
+        command_timeout: float = 15.0,
+        nav_timeout: float = 8.0,
+    ) -> None:
         self.canvas_w = canvas_w
         self.canvas_h = canvas_h
         self.executable_path = executable_path
+        self.offline = offline
+        self.command_timeout = max(0.5, float(command_timeout))
+        self.nav_timeout = max(0.5, float(nav_timeout))
         self._profile_dir: str | None = None
         self._proc: subprocess.Popen[bytes] | None = None
         self.ws: _MiniWebSocket | None = None
+        self.cleanup_warnings: list[str] = []
 
     def __enter__(self) -> CdpBrowserSession:
         candidates = [self.executable_path] if self.executable_path else _candidate_browsers()
@@ -200,9 +248,11 @@ class CdpBrowserSession:
                 try:
                     self._start_once(exe, headless_flag)
                     return self
-                except Exception as exc:
-                    last_err = exc
+                except BaseException as exc:
                     self._cleanup()
+                    if not isinstance(exc, Exception):
+                        raise
+                    last_err = exc
         raise RuntimeError(f"Failed to launch CDP browser: {last_err}")
 
     def _start_once(self, exe: str, headless_flag: str) -> None:
@@ -224,12 +274,19 @@ class CdpBrowserSession:
             "--remote-debugging-port=0",
             "--remote-debugging-address=127.0.0.1",
             f"--user-data-dir={self._profile_dir}",
-            "about:blank",
         ]
+        if self.offline:
+            cmd.append("--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost")
+        cmd.append("about:blank")
         cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if ru.is_windows() else 0
-        self._proc = subprocess.Popen(
-            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=cflags
-        )
+        popen_kw: dict[str, Any] = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.PIPE,
+            "creationflags": cflags,
+        }
+        if not ru.is_windows():
+            popen_kw["start_new_session"] = True
+        self._proc = subprocess.Popen(cmd, **popen_kw)
         found_port: list[int] = []
 
         def _drain_stderr(pipe: Any) -> None:
@@ -264,9 +321,18 @@ class CdpBrowserSession:
 
         opener = _no_proxy_opener()
         page_ws_url = _open_page_ws(port, opener)
-        self.ws = _MiniWebSocket(page_ws_url, timeout=15.0)
+        self.ws = _MiniWebSocket(page_ws_url, timeout=self.command_timeout)
         self.ws.call("Page.enable")
         self.ws.call("Runtime.enable")
+        if self.offline:
+            try:
+                self.ws.call("Network.enable")
+                self.ws.call(
+                    "Network.emulateNetworkConditions",
+                    {"offline": True, "latency": 0, "downloadThroughput": 0, "uploadThroughput": 0},
+                )
+            except Exception as exc:
+                raise RuntimeError(f"CDP offline network isolation failed before navigation: {exc}") from exc
         self.ws.call(
             "Emulation.setDeviceMetricsOverride",
             {"width": self.canvas_w, "height": self.canvas_h, "deviceScaleFactor": 1, "mobile": False},
@@ -279,21 +345,27 @@ class CdpBrowserSession:
     def goto_slide(self, file_url: str, slide_idx: int) -> None:
         assert self.ws is not None
         target_url = f"{file_url}?slide={slide_idx}"
-        self.ws.call("Page.navigate", {"url": target_url})
+        self.ws.call("Page.navigate", {"url": target_url}, timeout=self.nav_timeout)
         ready_js = (
             f"(() => document.readyState === 'complete' "
             f"&& (!document.fonts || document.fonts.status === 'loaded') "
             f"&& Number(document.querySelector('.deck-stage .slide.is-active, #deck-stage .slide.is-active')?.dataset?.slide) === {int(slide_idx)})()"
         )
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + self.nav_timeout
+        ready = False
         while time.monotonic() < deadline:
-            ev = self.ws.call("Runtime.evaluate", {"expression": ready_js, "returnByValue": True})
+            rem = max(0.15, deadline - time.monotonic())
+            ev = self.ws.call("Runtime.evaluate", {"expression": ready_js, "returnByValue": True}, timeout=rem)
             if ev.get("result", {}).get("value") is True:
+                ready = True
                 break
             time.sleep(0.04)
+        if not ready:
+            raise TimeoutError(f"Timed out waiting for slide {slide_idx} readiness ({self.nav_timeout:.1f}s) at {target_url}")
         self.ws.call(
             "Runtime.evaluate",
             {"expression": "document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true)", "awaitPromise": True},
+            timeout=self.nav_timeout,
         )
 
     def evaluate_json(self, expression: str) -> Any:
@@ -301,6 +373,7 @@ class CdpBrowserSession:
         ev = self.ws.call(
             "Runtime.evaluate",
             {"expression": expression, "returnByValue": True, "awaitPromise": True},
+            timeout=self.command_timeout,
         )
         if "exceptionDetails" in ev:
             raise RuntimeError(f"CDP JS exception: {ev['exceptionDetails']}")
@@ -308,7 +381,7 @@ class CdpBrowserSession:
 
     def screenshot_png(self) -> bytes:
         assert self.ws is not None
-        shot = self.ws.call("Page.captureScreenshot", {"format": "png", "fromSurface": True})
+        shot = self.ws.call("Page.captureScreenshot", {"format": "png", "fromSurface": True}, timeout=self.command_timeout)
         b64 = shot.get("data") or ""
         if not b64:
             raise RuntimeError("Empty screenshot data from CDP")
@@ -318,26 +391,54 @@ class CdpBrowserSession:
         if self.ws is not None:
             self.ws.close()
             self.ws = None
-        if self._proc is not None:
+        proc, self._proc = self._proc, None
+        if proc is not None:
             try:
-                if self._proc.poll() is None:
-                    self._proc.terminate()
+                if proc.poll() is None:
+                    if ru.is_windows():
+                        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                        subprocess.run(
+                            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=4.0, check=False, creationflags=cflags,
+                        )
+                    else:
+                        try:
+                            os.killpg(proc.pid, signal.SIGTERM)
+                        except OSError:
+                            proc.terminate()
                     try:
-                        self._proc.wait(timeout=2.5)
+                        proc.wait(timeout=2.0)
                     except subprocess.TimeoutExpired:
-                        self._proc.kill()
-                        self._proc.wait(timeout=2.0)
-            except OSError:
-                pass
-            if self._proc.stderr is not None:
+                        if not ru.is_windows():
+                            try:
+                                os.killpg(proc.pid, signal.SIGKILL)
+                            except OSError:
+                                pass
+                        proc.kill()
+                        proc.wait(timeout=2.0)
+            except (OSError, subprocess.SubprocessError) as exc:
+                self.cleanup_warnings.append(f"process cleanup error: {exc}")
+            if proc.stderr is not None:
                 try:
-                    self._proc.stderr.close()
+                    proc.stderr.close()
                 except OSError:
                     pass
-            self._proc = None
-        if self._profile_dir:
-            shutil.rmtree(self._profile_dir, ignore_errors=True)
-            self._profile_dir = None
+        prof_dir, self._profile_dir = self._profile_dir, None
+        if prof_dir:
+            last_rm_err: OSError | None = None
+            for attempt in range(3):
+                try:
+                    if Path(prof_dir).exists():
+                        shutil.rmtree(prof_dir)
+                    last_rm_err = None
+                    break
+                except OSError as exc:
+                    last_rm_err = exc
+                    if attempt < 2:
+                        time.sleep(0.08)
+            if last_rm_err is not None and Path(prof_dir).exists():
+                self.cleanup_warnings.append(f"temporary CDP profile cleanup incomplete ({prof_dir}): {last_rm_err}")
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self._cleanup()

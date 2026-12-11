@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
-"""Zero-dependency .pptx content & media extractor for otto-slide (Tier 0).
-
-Pure Python 3.10+ standard library (zipfile + xml.etree.ElementTree + struct).
-Extracts per-slide titles, body paragraphs, tables, speaker notes, slide dimensions,
-and deduplicated embedded images (with pure-stdlib PNG/JPEG/GIF/WEBP dimension sniffing)
-without requiring python-pptx or Pillow.
-
-Usage:
-  python scripts/extract_pptx_lite.py input.pptx [--out-dir assets/media/pptx-import] [--write-manifest] [--json]
-"""
+"""Zero-dependency .pptx content & media extractor for otto-slide (Tier 0)."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+from pathlib import Path
 import posixpath
 import struct
 import sys
+from typing import Any
 import xml.etree.ElementTree as ET
 import zipfile
-from pathlib import Path
-from typing import Any
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+from _pptx_parts import (
+    DEFAULT_MAX_MEDIA_PART_BYTES,
+    DEFAULT_MAX_MEDIA_PARTS,
+    DEFAULT_MAX_TOTAL_BYTES,
+    DEFAULT_MAX_XML_PART_BYTES,
+    BoundedOpcReader,
+)
 import _runtime_utils as ru
 
 NS = {
@@ -32,47 +30,39 @@ NS = {
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
     "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
     "rel": "http://schemas.openxmlformats.org/package/2006/relationships",
+    "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006",
+    "p159": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
 }
-R_ID_ATTR = f"{{{NS['r']}}}id"
-R_EMBED_ATTR = f"{{{NS['r']}}}embed"
+R_ID_ATTR, R_EMBED_ATTR = f"{{{NS['r']}}}id", f"{{{NS['r']}}}embed"
 NOTES_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide"
+IMAGE_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+SLIDE_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide"
+_BoundedOpcReader = BoundedOpcReader
 
 
 def sniff_image_dimensions(blob: bytes) -> list[int] | None:
     """Sniff [width, height] from PNG, GIF, WEBP, or JPEG headers using pure stdlib."""
     if len(blob) < 16:
         return None
-    # PNG
     if blob[:8] == b"\x89PNG\r\n\x1a\n" and blob[12:16] == b"IHDR" and len(blob) >= 24:
         w, h = struct.unpack(">II", blob[16:24])
         return [int(w), int(h)] if w > 0 and h > 0 else None
-    # GIF
     if blob[:6] in (b"GIF87a", b"GIF89a"):
         w, h = struct.unpack("<HH", blob[6:10])
         return [int(w), int(h)] if w > 0 and h > 0 else None
-    # WEBP (VP8 / VP8L / VP8X)
     if blob[:4] == b"RIFF" and blob[8:12] == b"WEBP" and len(blob) >= 30:
         chunk = blob[12:16]
         if chunk == b"VP8X":
-            w = 1 + int.from_bytes(blob[24:27], "little")
-            h = 1 + int.from_bytes(blob[27:30], "little")
-            return [w, h]
-        if chunk == b"VP8 " and len(blob) >= 30 and blob[23:26] == b"\x9d\x01\x2a":
+            return [1 + int.from_bytes(blob[24:27], "little"), 1 + int.from_bytes(blob[27:30], "little")]
+        if chunk == b"VP8 " and blob[23:26] == b"\x9d\x01\x2a":
             w, h = struct.unpack("<HH", blob[26:30])
             return [w & 0x3FFF, h & 0x3FFF]
-        if chunk == b"VP8L" and len(blob) >= 25 and blob[20] == 0x2F:
+        if chunk == b"VP8L" and blob[20] == 0x2F:
             bits = int.from_bytes(blob[21:25], "little")
-            w = (bits & 0x3FFF) + 1
-            h = ((bits >> 14) & 0x3FFF) + 1
-            return [w, h]
-    # JPEG
+            return [(bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1]
     if blob[:2] == b"\xff\xd8":
-        i = 2
-        n = len(blob)
-        sof_markers = {
-            0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
-            0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
-        }
+        i, n = 2, len(blob)
+        sof = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
         while i + 4 <= n:
             if blob[i] != 0xFF:
                 i += 1
@@ -90,35 +80,44 @@ def sniff_image_dimensions(blob: bytes) -> list[int] | None:
             seg_len = struct.unpack(">H", blob[i : i + 2])[0]
             if seg_len < 2 or i + seg_len > n:
                 break
-            if marker in sof_markers and seg_len >= 7:
+            if marker in sof and seg_len >= 7:
                 h, w = struct.unpack(">HH", blob[i + 3 : i + 7])
                 return [int(w), int(h)] if w > 0 and h > 0 else None
             i += seg_len
     return None
 
 
-def _resolve_zip_rel(source_part: str, target: str) -> str:
-    if target.startswith("/"):
-        return target.lstrip("/")
-    base_dir = posixpath.dirname(source_part)
-    return posixpath.normpath(posixpath.join(base_dir, target))
+def _resolve_zip_rel(source_part: str, target: str) -> str | None:
+    raw = (target or "").strip().replace("\\", "/")
+    if not raw or "://" in raw:
+        return None
+    if raw.startswith("/"):
+        norm = posixpath.normpath(raw.lstrip("/"))
+    else:
+        base_dir = posixpath.dirname(source_part)
+        norm = posixpath.normpath(posixpath.join(base_dir, raw))
+    if norm in ("", ".") or norm == ".." or norm.startswith("../"):
+        return None
+    return norm
 
 
-def _load_rels(zf: zipfile.ZipFile, part_path: str) -> dict[str, tuple[str, str]]:
+def _load_rels(opc: _BoundedOpcReader, part_path: str) -> dict[str, tuple[str, str]]:
     """Return {rId: (resolved_target_path, rel_type)} for a package part."""
     base_dir = posixpath.dirname(part_path)
     base_name = posixpath.basename(part_path)
     rels_path = posixpath.normpath(posixpath.join(base_dir, "_rels", f"{base_name}.rels"))
-    if rels_path not in zf.namelist():
+    if rels_path not in opc.names:
         return {}
-    root = ET.fromstring(zf.read(rels_path))
+    root = opc.read_xml(rels_path)
     out: dict[str, tuple[str, str]] = {}
     for rel in root.findall("rel:Relationship", NS):
         rid = rel.attrib.get("Id", "")
         target = rel.attrib.get("Target", "")
         rtype = rel.attrib.get("Type", "")
         if rid and target and rel.attrib.get("TargetMode", "") != "External":
-            out[rid] = (_resolve_zip_rel(part_path, target), rtype)
+            resolved = _resolve_zip_rel(part_path, target)
+            if resolved is not None:
+                out[rid] = (resolved, rtype)
     return out
 
 
@@ -171,6 +170,10 @@ def extract_pptx_package(
     out_dir: Path | None = None,
     rel_prefix: str | None = None,
     write_manifest: bool = False,
+    max_xml_part_bytes: int = DEFAULT_MAX_XML_PART_BYTES,
+    max_media_part_bytes: int = DEFAULT_MAX_MEDIA_PART_BYTES,
+    max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
+    max_media_parts: int = DEFAULT_MAX_MEDIA_PARTS,
 ) -> dict[str, Any]:
     """Extract ordered slides (title, texts, tables, speaker notes, images) using pure stdlib."""
     src = Path(pptx_path).resolve()
@@ -183,19 +186,28 @@ def extract_pptx_package(
     prefix = (rel_prefix or (out_dir.as_posix() if out_dir is not None else "")).rstrip("/")
 
     seen_hashes: dict[str, dict[str, Any]] = {}
+    media_part_cache: dict[str, tuple[str, int, str, list[int] | None]] = {}
     unique_images: list[dict[str, Any]] = []
     slides_data: list[dict[str, Any]] = []
+    broken_images: list[dict[str, Any]] = []
     warnings: list[str] = []
     total_image_refs = 0
     notes_count = 0
 
     with zipfile.ZipFile(src, "r") as zf:
-        names = set(zf.namelist())
+        opc = _BoundedOpcReader(
+            zf,
+            max_xml_part_bytes=max_xml_part_bytes,
+            max_media_part_bytes=max_media_part_bytes,
+            max_total_bytes=max_total_bytes,
+            max_media_parts=max_media_parts,
+        )
+        names = opc.names
         if "ppt/presentation.xml" not in names:
             raise ValueError(f"Invalid PPTX archive (missing ppt/presentation.xml): {src}")
 
-        pres_root = ET.fromstring(zf.read("ppt/presentation.xml"))
-        pres_rels = _load_rels(zf, "ppt/presentation.xml")
+        pres_root = opc.read_xml("ppt/presentation.xml")
+        pres_rels = _load_rels(opc, "ppt/presentation.xml")
 
         sld_sz = pres_root.find("p:sldSz", NS)
         slide_w_emu = int(sld_sz.attrib.get("cx", "0")) if sld_sz is not None else 0
@@ -207,8 +219,8 @@ def extract_pptx_package(
             for sld_id in sld_id_lst.findall("p:sldId", NS):
                 rid = sld_id.attrib.get(R_ID_ATTR, "")
                 if rid in pres_rels:
-                    part_target = pres_rels[rid][0]
-                    if part_target in names:
+                    part_target, rel_type = pres_rels[rid]
+                    if (not rel_type or rel_type == SLIDE_REL_TYPE) and part_target in names:
                         slide_parts.append(part_target)
 
         if not slide_parts:
@@ -217,17 +229,108 @@ def extract_pptx_package(
             )
 
         for slide_idx, slide_part in enumerate(slide_parts, start=1):
-            slide_root = ET.fromstring(zf.read(slide_part))
-            slide_rels = _load_rels(zf, slide_part)
+            slide_root = opc.read_xml(slide_part)
+            slide_rels = _load_rels(opc, slide_part)
 
             title_text = ""
             texts: list[str] = []
             tables: list[list[list[str]]] = []
             images: list[dict[str, Any]] = []
+            bg_image_rec: dict[str, Any] | None = None
             img_seq = 0
 
+            def _inspect_media_rid(rid: str, *, role: str, bbox_pct: list[float] | None = None) -> dict[str, Any] | None:
+                nonlocal img_seq, total_image_refs
+                if not rid or rid not in slide_rels:
+                    msg = f"Slide {slide_idx}: missing or unresolved {role} relationship {rid!r}"
+                    warnings.append(msg)
+                    broken_images.append({"slide": slide_idx, "role": role, "rid": rid, "reason": "missing_relationship"})
+                    return None
+                media_part, rel_type = slide_rels[rid]
+                if rel_type and rel_type != IMAGE_REL_TYPE:
+                    msg = f"Slide {slide_idx}: relationship {rid!r} has non-image type {rel_type!r}"
+                    warnings.append(msg)
+                    broken_images.append({"slide": slide_idx, "role": role, "rid": rid, "target": media_part, "reason": "invalid_rel_type"})
+                    return None
+                if media_part not in names:
+                    msg = f"Slide {slide_idx}: missing embedded media {media_part}"
+                    warnings.append(msg)
+                    broken_images.append({"slide": slide_idx, "role": role, "rid": rid, "target": media_part, "reason": "missing_media_part"})
+                    return None
+
+                if media_part in media_part_cache:
+                    digest, blob_len, raw_ext, size_px = media_part_cache[media_part]
+                    blob = b""
+                else:
+                    blob = opc.read_bytes(media_part, part_limit=max_media_part_bytes, is_media=True)
+                    if not blob:
+                        msg = f"Slide {slide_idx}: empty embedded media {media_part}"
+                        warnings.append(msg)
+                        broken_images.append({"slide": slide_idx, "role": role, "rid": rid, "target": media_part, "reason": "empty_media_part"})
+                        return None
+                    raw_ext = posixpath.splitext(media_part)[1].lower().lstrip(".") or "bin"
+                    if raw_ext == "jpeg":
+                        raw_ext = "jpg"
+                    digest = hashlib.sha256(blob).hexdigest()
+                    blob_len = len(blob)
+                    size_px = sniff_image_dimensions(blob)
+                    media_part_cache[media_part] = (digest, blob_len, raw_ext, size_px)
+
+                if digest in seen_hashes:
+                    cached = seen_hashes[digest]
+                    entry: dict[str, Any] = {
+                        "path": cached["path"],
+                        "part": media_part,
+                        "ext": cached["ext"],
+                        "bytes": cached["bytes"],
+                        "sha256": digest[:12],
+                        "content_sha256": digest,
+                        "reused": True,
+                    }
+                    if cached.get("size_px"):
+                        entry["size_px"] = list(cached["size_px"])
+                    if bbox_pct is not None:
+                        entry["bbox_pct"] = bbox_pct
+                    return entry
+
+                img_seq += 1
+                filename = f"slide{slide_idx:02d}_img{img_seq:02d}.{raw_ext}"
+                if out_dir is not None:
+                    if not blob:
+                        blob = opc.read_bytes(media_part, part_limit=max_media_part_bytes, is_media=False)
+                    (out_dir / filename).write_bytes(blob)
+                    rel_path = f"{prefix}/{filename}" if prefix else filename
+                else:
+                    rel_path = media_part
+                record: dict[str, Any] = {
+                    "path": rel_path,
+                    "part": media_part,
+                    "ext": raw_ext,
+                    "bytes": blob_len,
+                    "sha256": digest[:12],
+                    "content_sha256": digest,
+                    "first_slide": slide_idx,
+                }
+                if size_px:
+                    record["size_px"] = size_px
+                seen_hashes[digest] = record
+                unique_images.append(record)
+
+                slide_entry = dict(record)
+                slide_entry.pop("first_slide", None)
+                slide_entry["reused"] = False
+                if bbox_pct is not None:
+                    slide_entry["bbox_pct"] = bbox_pct
+                return slide_entry
+
+            bg_blip = slide_root.find("p:cSld/p:bg//a:blip", NS)
+            if bg_blip is not None:
+                bg_rid = bg_blip.attrib.get(R_EMBED_ATTR, "")
+                if bg_rid:
+                    bg_image_rec = _inspect_media_rid(bg_rid, role="background")
+
             def _walk_tree(container: ET.Element) -> None:
-                nonlocal title_text, img_seq, total_image_refs
+                nonlocal title_text, total_image_refs
                 for child in list(container):
                     tag = child.tag
                     if tag == f"{{{NS['p']}}}sp":
@@ -255,64 +358,12 @@ def extract_pptx_package(
                                     rows_out.append(cells)
                             if rows_out:
                                 tables.append(rows_out)
-                    elif tag == f"{{{NS['p']}}}pic" and out_dir is not None:
+                    elif tag == f"{{{NS['p']}}}pic":
                         blip = child.find("p:blipFill/a:blip", NS)
                         rid = blip.attrib.get(R_EMBED_ATTR, "") if blip is not None else ""
-                        if not rid or rid not in slide_rels:
-                            continue
-                        media_part = slide_rels[rid][0]
-                        if media_part not in names:
-                            warnings.append(f"Slide {slide_idx}: missing embedded media {media_part}")
-                            continue
-                        blob = zf.read(media_part)
-                        if not blob:
-                            continue
-                        raw_ext = posixpath.splitext(media_part)[1].lower().lstrip(".") or "bin"
-                        if raw_ext == "jpeg":
-                            raw_ext = "jpg"
-                        digest = hashlib.sha256(blob).hexdigest()
                         bbox_pct = _extract_bbox_pct(child.find("p:spPr", NS), slide_w_emu, slide_h_emu)
-
-                        if digest in seen_hashes:
-                            cached = seen_hashes[digest]
-                            entry: dict[str, Any] = {
-                                "path": cached["path"],
-                                "ext": cached["ext"],
-                                "bytes": cached["bytes"],
-                                "sha256": digest[:12],
-                                "reused": True,
-                            }
-                            if cached.get("size_px"):
-                                entry["size_px"] = list(cached["size_px"])
-                            if bbox_pct is not None:
-                                entry["bbox_pct"] = bbox_pct
+                        if entry := _inspect_media_rid(rid, role="picture", bbox_pct=bbox_pct):
                             images.append(entry)
-                            total_image_refs += 1
-                        else:
-                            img_seq += 1
-                            size_px = sniff_image_dimensions(blob)
-                            filename = f"slide{slide_idx:02d}_img{img_seq:02d}.{raw_ext}"
-                            target_path = out_dir / filename
-                            target_path.write_bytes(blob)
-                            rel_path = f"{prefix}/{filename}" if prefix else filename
-                            record: dict[str, Any] = {
-                                "path": rel_path,
-                                "ext": raw_ext,
-                                "bytes": len(blob),
-                                "sha256": digest[:12],
-                                "first_slide": slide_idx,
-                            }
-                            if size_px:
-                                record["size_px"] = size_px
-                            seen_hashes[digest] = record
-                            unique_images.append(record)
-
-                            slide_entry = dict(record)
-                            slide_entry.pop("first_slide", None)
-                            slide_entry["reused"] = False
-                            if bbox_pct is not None:
-                                slide_entry["bbox_pct"] = bbox_pct
-                            images.append(slide_entry)
                             total_image_refs += 1
 
             sp_tree = slide_root.find("p:cSld/p:spTree", NS)
@@ -325,7 +376,7 @@ def extract_pptx_package(
             notes_text = ""
             for _rid, (target_part, rel_type) in slide_rels.items():
                 if rel_type == NOTES_REL_TYPE and target_part in names:
-                    notes_root = ET.fromstring(zf.read(target_part))
+                    notes_root = opc.read_xml(target_part)
                     notes_chunks: list[str] = []
                     for n_sp in notes_root.findall(".//p:sp", NS):
                         ph_el = n_sp.find("p:nvSpPr/p:nvPr/p:ph", NS)
@@ -340,6 +391,20 @@ def extract_pptx_package(
                         notes_count += 1
                     break
 
+            if slide_root.find(".//p159:morph", NS) is not None:
+                transition_kind = "morph"
+            elif slide_root.find(".//p:transition/p:fade", NS) is not None:
+                transition_kind = "fade"
+            elif slide_root.find(".//p:transition", NS) is not None or slide_root.find("mc:AlternateContent", NS) is not None:
+                transition_kind = "other"
+            else:
+                transition_kind = "none"
+            morph_anchors: list[str] = []
+            for q_path in (".//p:sp/p:nvSpPr/p:cNvPr", ".//p:cxnSp/p:nvCxnSpPr/p:cNvPr", ".//p:pic/p:nvPicPr/p:cNvPr"):
+                for cnv in slide_root.findall(q_path, NS):
+                    nm = (cnv.attrib.get("name") or "").strip()
+                    if nm.startswith("!!"):
+                        morph_anchors.append(nm)
             slides_data.append(
                 {
                     "slide_number": slide_idx,
@@ -348,13 +413,17 @@ def extract_pptx_package(
                     "tables": tables,
                     "notes": notes_text,
                     "images": images,
+                    "bg_image": bg_image_rec,
+                    "has_transition": transition_kind != "none",
+                    "transition_kind": transition_kind,
+                    "morph_anchors": sorted(morph_anchors),
                 }
             )
 
     slide_w_in = round(slide_w_emu / 914400.0, 2) if slide_w_emu > 0 else None
     slide_h_in = round(slide_h_emu / 914400.0, 2) if slide_h_emu > 0 else None
     result: dict[str, Any] = {
-        "ok": True,
+        "ok": len(broken_images) == 0,
         "source": str(src),
         "slide_count": len(slides_data),
         "slide_size_in": [slide_w_in, slide_h_in] if slide_w_in and slide_h_in else None,
@@ -362,6 +431,7 @@ def extract_pptx_package(
         "image_refs": total_image_refs,
         "unique_images_count": len(unique_images),
         "unique_images": unique_images,
+        "broken_images": broken_images,
         "slides": slides_data,
         "warnings": warnings,
     }
@@ -402,7 +472,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         for sl in res["slides"]:
             print(f"  [Slide {sl['slide_number']:02d}] {sl['title'] or '(untitled)'} ({len(sl['texts'])} paras, {len(sl['tables'])} tables)")
-    return 0
+    return 0 if res["ok"] else 1
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@
       "expected_output": "识别为 3:4（1080x1440）竖版社交图文需求且路由至 Track B“只要图片”交付路径：先执行品牌先行门禁核实 Otto Prompt UI 真实定位与配色，遵循“宿主原生生图优先 -> gen_image_api.py 可选环境变量接口 -> 无生图回退确认”机制，选定有名字的艺术流派并附上 design-baseline.txt 先出封面候选定母图 s1.png，星型换镜头派生 s2..s5.png 后调用 media_tools.py export-images 导出 1080x1440 图片包与 images.zip。",
       "files": [],
       "expectations": [
-        "正确映射画幅为 3:4（画布 1080x1440，生图 1104x1472 或 1024x1536）并默认走 export-images 图片包交付而不强行冗余转 PPTX",
+        "正确映射画幅为 3:4（画布 1080x1440，生图采用精确 3:4 的 1104x1472 或 1080x1440，核对 Pillow 就绪后走 export-images 图片包交付，不强行冗余转 PPTX）",
         "执行品牌先行门禁，拒绝紫蓝发光球、毛毡黏土娃娃等显土陈词滥调，采用有名字的艺术流派与正向 6 段 Brief + design-baseline.txt",
         "后续页严格以定稿封面 s1.png 作唯一母图星型换镜头派生，拒绝 s1->s2->s3 链式接力导致画风漂移",
         "生图工具选择严格遵循宿主原生优先、gen_image_api.py 次之的宿主中立策略，零私有云积分平台绑定"

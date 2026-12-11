@@ -8,6 +8,10 @@ from pathlib import Path
 import re
 from typing import Any
 import urllib.parse
+import xml.etree.ElementTree as ET
+import zipfile
+
+import _color_oklch as okc
 
 try:
     from PIL import Image
@@ -39,6 +43,63 @@ FONT_STYLE_PPTX_MAP: dict[str, tuple[str, str, str, str, str]] = {
     "wenkai": ("Georgia", "KaiTi", "Segoe UI", "KaiTi", "Consolas"),
 }
 _DATA_FONT_STYLE_RE = re.compile(r'\bdata-font-style\s*=\s*["\']([a-zA-Z0-9_-]+)["\']', re.I)
+_XML10_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+_PARA_SPLIT_RE = re.compile(r"\r\n|\r|\n|\u2029")
+_LINE_BR_SPLIT_RE = re.compile(r"[\x0b\x0c\u2028]")
+_FORBIDDEN_XML_DECL_RE = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+
+DEFAULT_MAX_XML_PART_BYTES = 16 * 1024 * 1024
+DEFAULT_MAX_MEDIA_PART_BYTES = 64 * 1024 * 1024
+DEFAULT_MAX_TOTAL_BYTES = 256 * 1024 * 1024
+DEFAULT_MAX_MEDIA_PARTS = 500
+
+
+class BoundedOpcReader:
+    """Shared budgeted OPC ZIP reader blocking oversize decompression, DTD/entities, and malformed XML."""
+
+    def __init__(
+        self, zf: zipfile.ZipFile, *, max_xml_part_bytes: int = DEFAULT_MAX_XML_PART_BYTES,
+        max_media_part_bytes: int = DEFAULT_MAX_MEDIA_PART_BYTES,
+        max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES, max_media_parts: int = DEFAULT_MAX_MEDIA_PARTS,
+    ) -> None:
+        self.zf, self.names = zf, set(zf.namelist())
+        self.max_xml_part_bytes, self.max_media_part_bytes = max_xml_part_bytes, max_media_part_bytes
+        self.max_total_bytes, self.max_media_parts = max_total_bytes, max_media_parts
+        self.total_read = self.media_parts_read = 0
+
+    def read_bytes(self, part_name: str, *, part_limit: int, is_media: bool = False) -> bytes:
+        info = self.zf.getinfo(part_name)
+        if info.file_size > part_limit:
+            raise ValueError(f"PPTX part {part_name!r} uncompressed size ({info.file_size} B) exceeds budget ({part_limit} B)")
+        if self.total_read + info.file_size > self.max_total_bytes:
+            raise ValueError(f"PPTX cumulative uncompressed read exceeds budget ({self.max_total_bytes} B) at {part_name!r}")
+        if is_media:
+            if self.media_parts_read + 1 > self.max_media_parts:
+                raise ValueError(f"PPTX embedded media part count exceeds budget ({self.max_media_parts})")
+            self.media_parts_read += 1
+        chunks, part_read = [], 0
+        with self.zf.open(info, "r") as fp:
+            while buf := fp.read(65536):
+                part_read += len(buf)
+                if part_read > part_limit:
+                    raise ValueError(f"PPTX part {part_name!r} actual stream exceeds budget ({part_limit} B)")
+                if self.total_read + part_read > self.max_total_bytes:
+                    raise ValueError(f"PPTX cumulative uncompressed stream exceeds budget ({self.max_total_bytes} B)")
+                chunks.append(buf)
+        self.total_read += part_read
+        return b"".join(chunks)
+
+    def read_xml_bytes_and_tree(self, part_name: str) -> tuple[bytes, ET.Element]:
+        raw = self.read_bytes(part_name, part_limit=self.max_xml_part_bytes, is_media=False)
+        if _FORBIDDEN_XML_DECL_RE.search(raw[:8192]):
+            raise ValueError(f"Forbidden XML DTD/ENTITY declaration in {part_name!r}")
+        try:
+            return raw, ET.fromstring(raw)
+        except ET.ParseError as exc:
+            raise ValueError(f"Malformed XML in {part_name}: {exc}") from exc
+
+    def read_xml(self, part_name: str) -> ET.Element:
+        return self.read_xml_bytes_and_tree(part_name)[1]
 
 
 def px_emu(px: float) -> int:
@@ -49,12 +110,86 @@ def px_sz_hundredths(px: float) -> int:
     return round(max(6.0, min(220.0, float(px) * PT_PER_PX)) * 100.0)
 
 
+def sanitize_xml10_text(val: Any, *, collapse_controls_to_space: bool = False) -> str:
+    s = "" if val is None else str(val)
+    if collapse_controls_to_space:
+        s = re.sub(r"[\r\n\t\x0b\x0c\u2028\u2029]+", " ", s)
+    return _XML10_ILLEGAL_RE.sub("", s)
+
+
 def _xml_esc(val: Any) -> str:
-    return str(val).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    clean = sanitize_xml10_text(val, collapse_controls_to_space=True)
+    return clean.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def _parse_num(val: str | None, default: float = 0.0) -> float:
-    m = re.search(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", str(val)) if val else None
+def _xml_text_esc(val: str) -> str:
+    clean = _XML10_ILLEGAL_RE.sub("", val)
+    return clean.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_txbody_paras_xml(raw_text: Any, *, rpr_xml: str, ppr_xml: str = "") -> str:
+    """Serialize text into DrawingML `<a:p>`/`<a:r>`/`<a:br>` while stripping illegal XML 1.0 chars."""
+    s = "" if raw_text is None else str(raw_text)
+    paras = _PARA_SPLIT_RE.split(s) or [""]
+    p_xml_list: list[str] = []
+    for para in paras:
+        segs = _LINE_BR_SPLIT_RE.split(para)
+        runs_xml: list[str] = []
+        for idx, seg in enumerate(segs):
+            if idx > 0:
+                runs_xml.append(f"<a:br>{rpr_xml}</a:br>")
+            clean_seg = _XML10_ILLEGAL_RE.sub("", seg)
+            if clean_seg or len(segs) == 1:
+                sp_attr = ' xml:space="preserve"' if (clean_seg[:1].isspace() or clean_seg[-1:].isspace()) else ""
+                runs_xml.append(f"<a:r>{rpr_xml}<a:t{sp_attr}>{_xml_text_esc(clean_seg)}</a:t></a:r>")
+        if not runs_xml:
+            runs_xml.append(f"<a:r>{rpr_xml}<a:t/></a:r>")
+        p_xml_list.append(f"<a:p>{ppr_xml}{''.join(runs_xml)}</a:p>")
+    return "".join(p_xml_list)
+
+
+def resolve_css_vars(raw: str | None, tokens: dict[str, str] | None = None) -> str:
+    """Expand balanced `var(--token, fallback)` expressions against `tokens`."""
+    if not raw:
+        return ""
+    s = str(raw).strip()
+    tok_map = tokens or {}
+    for _ in range(6):
+        low = s.lower()
+        idx = low.find("var(")
+        if idx < 0:
+            break
+        depth, i, n, comma_pos = 1, idx + 4, len(s), -1
+        while i < n and depth > 0:
+            ch = s[i]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif ch == "," and depth == 1 and comma_pos < 0:
+                comma_pos = i
+            i += 1
+        if depth != 0:
+            break
+        inner = s[idx + 4 : i]
+        if comma_pos >= 0:
+            var_name = s[idx + 4 : comma_pos].strip().lower()
+            fb_expr = s[comma_pos + 1 : i].strip()
+        else:
+            var_name = inner.strip().lower()
+            fb_expr = ""
+        rep = tok_map.get(var_name, "").strip() or fb_expr
+        s = s[:idx] + rep + s[i + 1 :]
+    return s
+
+
+def _parse_num(val: str | None, default: float = 0.0, tokens: dict[str, str] | None = None) -> float:
+    if not val:
+        return default
+    expanded = resolve_css_vars(str(val), tokens)
+    m = re.search(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", expanded)
     return float(m.group(0)) if m else default
 
 
@@ -62,33 +197,38 @@ def _parse_inline_style(raw: str | None) -> dict[str, str]:
     return {k.strip().lower(): v.strip() for k, v in CSS_PROP_RE.findall(raw)} if raw else {}
 
 
+def resolve_css_paint(raw: str | None, tokens: dict[str, str], bg_hex: str = "FFFFFF") -> tuple[str, str | None]:
+    """Resolve CSS paint into `('color'|'none'|'transparent'|'unset'|'invalid', uppercase_hex6_or_none)`."""
+    if raw is None:
+        return "unset", None
+    s = re.sub(r"\s*!important\s*$", "", resolve_css_vars(raw, tokens).strip(), flags=re.IGNORECASE).strip()
+    if s.lower() == "currentcolor":
+        ink_raw = tokens.get("--ink")
+        return resolve_css_paint(ink_raw, tokens, bg_hex) if ink_raw else ("color", "1E293B")
+    kind, rgba = okc.parse_css_color_rgba(s, allow_embedded_hex=False)
+    if kind != "color" or rgba is None:
+        return kind, None
+    r, g, b, a = rgba
+    bg_clean = (bg_hex or "FFFFFF").strip().lstrip("#")
+    if len(bg_clean) == 3:
+        bg_clean = "".join(c * 2 for c in bg_clean)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", bg_clean):
+        bg_clean = "FFFFFF"
+    if a < 0.999:
+        br, bg_g, bb = int(bg_clean[0:2], 16), int(bg_clean[2:4], 16), int(bg_clean[4:6], 16)
+        r = round(r * a + br * (1.0 - a))
+        g = round(g * a + bg_g * (1.0 - a))
+        b = round(b * a + bb * (1.0 - a))
+    return "color", f"{max(0, min(255, r)):02X}{max(0, min(255, g)):02X}{max(0, min(255, b)):02X}"
+
+
 def resolve_color_hex(raw: str | None, tokens: dict[str, str], bg_hex: str = "FFFFFF", default: str | None = None) -> str | None:
-    if not raw:
-        return default
-    s = raw.strip()
-    for _ in range(4):
-        if not (m_var := VAR_RE.search(s)):
-            break
-        s = tokens.get(m_var.group(1).strip().lower()) or (m_var.group(2) or "").strip()
-    s_low = s.strip().lower()
-    if not s_low or s_low in ("none", "transparent", "inherit", "initial"):
-        return default
-    if s_low == "currentcolor":
-        return resolve_color_hex(tokens.get("--ink"), tokens, bg_hex, default or "1E293B")
-    if m_hex := HEX_COLOR_RE.search(s):
-        h = m_hex.group(1)
-        return ("".join(c * 2 for c in h) if len(h) == 3 else h).upper()
-    if m_rgb := RGB_COLOR_RE.search(s):
-        r, g, b = (max(0, min(255, int(m_rgb.group(i)))) for i in (1, 2, 3))
-        if m_rgb.group(4) is not None:
-            a = max(0.0, min(1.0, float(m_rgb.group(4))))
-            if a <= 0.02:
-                return None
-            if a < 0.99 and len(bg_hex) == 6:
-                br, bg_g, bb = int(bg_hex[0:2], 16), int(bg_hex[2:4], 16), int(bg_hex[4:6], 16)
-                r, g, b = round(r * a + br * (1.0 - a)), round(g * a + bg_g * (1.0 - a)), round(b * a + bb * (1.0 - a))
-        return f"{r:02X}{g:02X}{b:02X}"
-    return {"white": "FFFFFF", "black": "000000"}.get(s_low, default)
+    kind, hex6 = resolve_css_paint(raw, tokens, bg_hex)
+    if kind == "color":
+        return hex6
+    if kind in ("none", "transparent"):
+        return None
+    return default
 
 
 def parse_css_tokens_and_rules(html_text: str) -> tuple[dict[str, str], dict[tuple[int | None, str], dict[str, str]]]:
@@ -164,6 +304,17 @@ class _MediaRegistry:
         self.by_hash[digest] = rec
         self.items.append(rec)
         return rec
+
+
+def bind_slide_media(slides: list[dict[str, Any]], assets_root: Path) -> _MediaRegistry:
+    """Resolve the exact embeddable media for each source slide or build frame."""
+    registry = _MediaRegistry(assets_root)
+    for number, slide in enumerate(slides, 1):
+        slide["_bg_media_rec"] = registry.register(slide["bg_image"], number) if slide.get("bg_image") else None
+        for element in slide["elements"]:
+            if element.get("kind") == "image":
+                element["_media_rec"] = registry.register(element.get("src", ""), number)
+    return registry
 
 
 def resolve_pptx_font_scheme(font_style: str | None) -> dict[str, str]:

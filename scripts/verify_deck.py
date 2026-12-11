@@ -19,10 +19,11 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
 from typing import Any
+import zipfile
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -30,6 +31,9 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import _cdp_dom as cdp_dom
 import _layout_guards as lg
 import _pptx_copy_gate as copy_gate
+from _pptx_parity import TransitionParity, check_media
+from _pptx_parts import bind_slide_media
+from _pptx_steps import expand_html_click_steps, map_source_slide_filter_to_frames
 import _runtime_utils as ru
 import extract_pptx_lite as epl
 import html_to_pptx as h2p
@@ -54,6 +58,33 @@ def _parse_slide_filter(raw: str | None) -> set[int] | None:
     return out or None
 
 
+def _verify_slide_notes(
+    *,
+    s_num: int,
+    h_sl: dict[str, Any],
+    p_sl: dict[str, Any],
+    fp: dict[str, Any] | None,
+    strict_notes: bool,
+    issues: list[str],
+    warnings: list[str],
+) -> None:
+    is_followup = bool(fp and fp.get("is_followup_frame"))
+    exp_notes = " ".join(str((fp.get("expected_notes") if fp else h_sl.get("notes")) or "").split())
+    act_notes = " ".join(str(p_sl.get("notes") or "").split())
+    if is_followup:
+        if act_notes:
+            issues.append(f"slide {s_num}: followup step frame duplicated speaker notes")
+    elif strict_notes:
+        if exp_notes and not act_notes:
+            issues.append(f"slide {s_num}: pptx-missing-notes (HTML expects speaker notes, PPTX has none)")
+        elif exp_notes and act_notes != exp_notes:
+            issues.append(f"slide {s_num}: pptx-notes-mismatch (expected {exp_notes[:80]!r}, got {act_notes[:80]!r})")
+        elif not exp_notes and act_notes:
+            issues.append(f"slide {s_num}: pptx-unexpected-notes (HTML has no speaker notes, PPTX has {act_notes[:80]!r})")
+    elif exp_notes and not act_notes:
+        warnings.append(f"slide {s_num}: manifest PPTX omitted speaker notes present in HTML")
+
+
 def _check_floating_bleed_cutouts(html_text: str) -> list[str]:
     """Flag cropped assets with 'bleed' in filename/class that lack edge anchoring (top/bottom/left/right: 0)."""
     issues: list[str] = []
@@ -76,6 +107,7 @@ def verify_deliverables(
     skip_pptx: bool = False,
     skip_render: bool = False,
     offline: bool = True,
+    expand_click_steps: bool | None = None,
 ) -> dict[str, Any]:
     html_abs = html_path.resolve()
     if not html_abs.is_file():
@@ -84,14 +116,20 @@ def verify_deliverables(
     issues: list[str] = []
     warnings: list[str] = []
     verified_tiers: list[str] = ["structural_html"]
+    tier_status: dict[str, dict[str, Any]] = {}
 
     # 1. Static HTML/SVG/WCAG lint
     lint_rep = ld.lint_deck_file(html_abs, offline=offline, strict_svg=True)
-    issues.extend(lint_rep["errors"])
+    html_static_errors = list(lint_rep["errors"])
     warnings.extend(lint_rep["warnings"])
 
-    raw_html = html_abs.read_text(encoding="utf-8", errors="replace")
-    issues.extend(_check_floating_bleed_cutouts(raw_html))
+    raw_html = html_abs.read_text(encoding="utf-8-sig", errors="replace")
+    html_static_errors.extend(_check_floating_bleed_cutouts(raw_html))
+    issues.extend(html_static_errors)
+    tier_status["structural_html"] = {
+        "status": "passed" if not html_static_errors else "failed",
+        "reason": None if not html_static_errors else f"{len(html_static_errors)} static HTML/SVG/offline lint error(s)",
+    }
 
     cw, ch = h2p.detect_canvas_size(raw_html)
     tokens, rules = h2p.parse_css_tokens_and_rules(raw_html)
@@ -99,18 +137,33 @@ def verify_deliverables(
     static_parser.feed(raw_html)
     static_parser.close()
     html_slides = static_parser.slides
+    if slides_filter is not None:
+        unknown_slides = sorted(s for s in slides_filter if s < 1 or s > len(html_slides))
+        if unknown_slides:
+            issues.append(
+                f"invalid --slides filter: slide(s) {unknown_slides} out of range (deck has {len(html_slides)} source slide(s))"
+            )
 
     # 2. Optional Reference Draft Parity
     ref_summary: dict[str, Any] | None = None
-    if ref_dir is not None and ref_dir.is_dir() and msl.HAS_PILLOW:
+    if ref_dir is None:
+        tier_status["ref_parity"] = {"status": "skipped", "reason": "no_ref_dir"}
+    elif not ref_dir.is_dir():
+        tier_status["ref_parity"] = {"status": "skipped", "reason": "ref_dir_not_found"}
+    elif not msl.HAS_PILLOW:
+        tier_status["ref_parity"] = {"status": "skipped", "reason": "pillow_not_installed"}
+    else:
         ref_imgs = msl.find_reference_slides(ref_dir)
-        if ref_imgs:
+        if not ref_imgs:
+            tier_status["ref_parity"] = {"status": "skipped", "reason": "no_reference_slides"}
+        else:
             verified_tiers.append("ref_parity")
             skel = msl.measure_deck_layout(ref_imgs)
             ref_summary = skel["deck_summary"]
+            ref_errs_before = len(issues)
             for idx, r_sl in enumerate(skel["slides"]):
                 s_num = idx + 1
-                if slides_filter and s_num not in slides_filter:
+                if slides_filter is not None and s_num not in slides_filter:
                     continue
                 if idx < len(html_slides):
                     h_sl = html_slides[idx]
@@ -118,67 +171,173 @@ def verify_deliverables(
                         issues.append(
                             f"slide {s_num}: background-mismatch (reference requires clean_backdrop_plate bg_image)"
                         )
+            tier_status["ref_parity"] = {
+                "status": "passed" if len(issues) == ref_errs_before else "failed",
+                "reason": None if len(issues) == ref_errs_before else "reference backdrop mismatch",
+            }
 
-    # 3. Optional Native PPTX Parity Audit
+    # 3. Optional Native PPTX Parity Audit (1:1 or progressive --expand-click-steps frame plan)
     pptx_report: dict[str, Any] | None = None
     text_parity: dict[str, Any] | None = None
-    if pptx_path is not None and not skip_pptx:
+    step_expansion_meta: dict[str, Any] | None = None
+    predicted_pptx_mode = h2p._predict_dom_mode(no_browser=False)
+    actual_pptx_mode: str | None = None
+    if pptx_path is None or skip_pptx:
+        reason = "skip_pptx_flag" if skip_pptx else "no_pptx_provided"
+        tier_status["structural_pptx"] = {"status": "skipped", "reason": reason}
+        tier_status["pptx_text_parity"] = {"status": "skipped", "reason": reason}
+        tier_status["pptx_transition_parity"] = {"status": "skipped", "reason": reason}
+    else:
         p_abs = pptx_path.resolve()
         if not p_abs.is_file():
             issues.append(f"PPTX file not found: {p_abs}")
+            tier_status["structural_pptx"] = {"status": "failed", "reason": "pptx_file_not_found"}
+            tier_status["pptx_text_parity"] = {"status": "skipped", "reason": "pptx_file_not_found"}
+            tier_status["pptx_transition_parity"] = {"status": "skipped", "reason": "pptx_file_not_found"}
         else:
             verified_tiers.append("structural_pptx")
-            if lg.read_pptx_compile_mode(p_abs) == "static-ooxml-fallback":
+            app_meta = lg.read_pptx_app_metadata(p_abs)
+            actual_pptx_mode = str(app_meta["compile_mode"] or "unknown")
+            if actual_pptx_mode == "static-ooxml-fallback":
                 warnings.append(
                     "degraded-to-static-ooxml: PPTX was compiled without live browser DOM measurement; "
-                    "install 'playwright' for exact line-break geometry or pass --no-browser if intentional"
+                    "install 'playwright' or local Chrome/Edge for exact line-break geometry, or pass --no-browser if intentional"
                 )
+            eff_expand = expand_click_steps if expand_click_steps is not None else bool(app_meta["step_expanded"])
+            parity_html = raw_html
+            parity_slides = html_slides
+            parity_filter = slides_filter
+            frames_plan: list[dict[str, Any]] | None = None
+            if eff_expand:
+                parity_html, step_expansion_meta = expand_html_click_steps(raw_html)
+                exp_toks, exp_rules = h2p.parse_css_tokens_and_rules(parity_html)
+                exp_parser = h2p._StaticDeckParser(exp_toks, exp_rules, cw, ch)
+                exp_parser.feed(parity_html)
+                exp_parser.close()
+                parity_slides = exp_parser.slides
+                parity_filter = map_source_slide_filter_to_frames(slides_filter, step_expansion_meta)
+                frames_plan = step_expansion_meta.get("frames") or None
+
+            pptx_errs_before = len(issues)
             audit = h2p.audit_compiled_pptx(
                 p_abs,
-                expected_slides=len(html_slides),
+                expected_slides=len(parity_slides),
                 expected_w_emu=h2p.px_emu(cw),
                 expected_h_emu=h2p.px_emu(ch),
             )
+            if app_meta.get("error") and not audit["issues"]:
+                audit["issues"].append(f"Invalid docProps/app.xml: {app_meta['error']}")
+                audit["fatal_package_error"] = True
+                audit["ok"] = False
             issues.extend(audit["issues"])
-            extracted = epl.extract_pptx_package(p_abs)
-            text_parity = copy_gate.check_copy(raw_html, extracted['slides'], slides_filter)
-            if text_parity['checked_slides']:
-                verified_tiers.append('pptx_text_parity')
-            for missing in text_parity['missing']:
-                text = missing['text']
-                excerpt = text if len(text) <= 120 else text[:117] + '…'
-                issues.append(f"slide {missing['slide']}: pptx-missing-text ({missing['kind']}) {excerpt!r}")
-            for idx, h_sl in enumerate(html_slides):
-                s_num = idx + 1
-                if slides_filter and s_num not in slides_filter:
-                    continue
-                if idx >= len(extracted["slides"]):
-                    break
-                p_sl = extracted["slides"][idx]
-                html_imgs = [e for e in h_sl["elements"] if e["kind"] == "image"]
-                html_tbls = [e for e in h_sl["elements"] if e["kind"] == "table"]
-                if len(html_tbls) != len(p_sl["tables"]):
-                    issues.append(
-                        f"slide {s_num}: pptx-table-mismatch (HTML has {len(html_tbls)}, PPTX has {len(p_sl['tables'])})"
-                    )
-                if html_imgs:
-                    # Only flag missing images if source image actually existed on disk
-                    existing_imgs = [
-                        e for e in html_imgs if (html_abs.parent / e["src"]).resolve().is_file()
-                    ]
-                    if len(p_sl["images"]) < len(existing_imgs):
-                        issues.append(
-                            f"slide {s_num}: pptx-missing-image (HTML has {len(existing_imgs)}, PPTX has {len(p_sl['images'])})"
-                        )
             pptx_report = audit
+
+            extracted: dict[str, Any] | None = None
+            if not audit.get("fatal_package_error"):
+                try:
+                    extracted = epl.extract_pptx_package(p_abs)
+                except (OSError, zipfile.BadZipFile, ValueError) as exc:
+                    issues.append(f"PPTX extraction aborted due to malformed or over-budget package: {exc}")
+                    audit["fatal_package_error"] = True
+                    audit["ok"] = False
+
+            if extracted is None:
+                tier_status["pptx_text_parity"] = {"status": "skipped", "reason": "malformed_or_over_budget_pptx"}
+                tier_status["pptx_transition_parity"] = {"status": "skipped", "reason": "malformed_or_over_budget_pptx"}
+            else:
+                for brk in extracted.get("broken_images") or []:
+                    b_sl = int(brk.get("slide") or 0)
+                    if parity_filter is not None and b_sl not in parity_filter:
+                        continue
+                    issues.append(
+                        f"slide {b_sl}: pptx-broken-image ({brk.get('role')}: {brk.get('reason')} rid={brk.get('rid')!r})"
+                    )
+
+                text_parity = copy_gate.check_copy(parity_html, extracted["slides"], parity_filter, frames_plan=frames_plan)
+                if text_parity["checked_slides"]:
+                    verified_tiers.append("pptx_text_parity")
+                for missing in text_parity["missing"]:
+                    text = missing["text"]
+                    excerpt = text if len(text) <= 120 else text[:117] + "…"
+                    src_note = ""
+                    if frames_plan and 1 <= missing["slide"] <= len(frames_plan):
+                        fp = frames_plan[missing["slide"] - 1]
+                        src_note = f" [source slide {fp['source_slide']} frame {fp['frame_index'] + 1}/{fp['frame_count']}]"
+                    issues.append(f"slide {missing['slide']}{src_note}: pptx-missing-text ({missing['kind']}) {excerpt!r}")
+                for prem in text_parity.get("premature") or []:
+                    text = prem["text"]
+                    excerpt = text if len(text) <= 120 else text[:117] + "…"
+                    src_note = ""
+                    if frames_plan and 1 <= prem["slide"] <= len(frames_plan):
+                        fp = frames_plan[prem["slide"] - 1]
+                        src_note = f" [source slide {fp['source_slide']} frame {fp['frame_index'] + 1}/{fp['frame_count']}]"
+                    issues.append(f"slide {prem['slide']}{src_note}: pptx-premature-text ({prem['kind']}) {excerpt!r}")
+
+                if not text_parity["checked_slides"]:
+                    skip_why = "no_matching_slides_in_filter" if parity_filter is not None else "no_slides"
+                    tier_status["pptx_text_parity"] = {"status": "skipped", "reason": skip_why}
+                elif text_parity["ok"]:
+                    tier_status["pptx_text_parity"] = {"status": "passed", "reason": None}
+                else:
+                    tier_status["pptx_text_parity"] = {
+                        "status": "failed",
+                        "reason": f"{len(text_parity['missing'])} missing, {len(text_parity.get('premature') or [])} premature copy unit(s)",
+                    }
+
+                strict_notes = bool(eff_expand or actual_pptx_mode != "manifest")
+                media = bind_slide_media(parity_slides, html_abs.parent)
+                for item in media.dropped:
+                    if parity_filter is None or item['slide'] in parity_filter:
+                        issues.append(f"slide {item['slide']}: source-image-unavailable ({item['src']!r})")
+                transitions = TransitionParity(parity_slides, actual_pptx_mode)
+                for idx, h_sl in enumerate(parity_slides):
+                    s_num = idx + 1
+                    if parity_filter is not None and s_num not in parity_filter:
+                        continue
+                    if idx >= len(extracted["slides"]):
+                        break
+                    p_sl = extracted["slides"][idx]
+                    html_tbls = [e for e in h_sl["elements"] if e["kind"] == "table"]
+                    if len(html_tbls) != len(p_sl["tables"]):
+                        issues.append(
+                            f"slide {s_num}: pptx-table-mismatch (HTML has {len(html_tbls)}, PPTX has {len(p_sl['tables'])})"
+                        )
+                    issues.extend(check_media(s_num, h_sl, p_sl))
+                    fp_cur = frames_plan[idx] if (frames_plan and idx < len(frames_plan)) else None
+                    _verify_slide_notes(
+                        s_num=s_num, h_sl=h_sl, p_sl=p_sl, fp=fp_cur,
+                        strict_notes=strict_notes, issues=issues, warnings=warnings,
+                    )
+                    request = str(h_sl.get('transition') or 'auto').strip().lower()
+                    issues.extend(transitions.check(idx, request, p_sl, followup=bool(fp_cur and fp_cur.get('is_followup_frame'))))
+                tier_status['pptx_transition_parity'] = transitions.status()
+                if tier_status['pptx_transition_parity']['status'] == 'passed':
+                    verified_tiers.append('pptx_transition_parity')
+
+            tier_status["structural_pptx"] = {
+                "status": "passed" if len(issues) == pptx_errs_before else "failed",
+                "reason": None if len(issues) == pptx_errs_before else "PPTX structure, geometry, or parity mismatch",
+            }
 
     # 4. Optional Headless Browser Screenshot Capture (Playwright or zero-dep CDP + Pillow)
     rendered_shots: list[str] = []
     contact_sheet: str | None = None
-    if out_dir is not None:
+    render_engine: str | None = None
+    if out_dir is None:
+        tier_status["browser_screenshots"] = {"status": "skipped", "reason": "no_out_dir"}
+    else:
         out_abs = out_dir.resolve()
         out_abs.mkdir(parents=True, exist_ok=True)
-        if not skip_render and mt.HAS_PILLOW:
+        if skip_render:
+            tier_status["browser_screenshots"] = {"status": "skipped", "reason": "skip_render_flag"}
+        elif html_static_errors:
+            tier_status["browser_screenshots"] = {"status": "skipped", "reason": "html_lint_failed"}
+            warnings.append("headless screenshot capture skipped: static HTML/offline lint failed")
+        elif not mt.HAS_PILLOW:
+            tier_status["browser_screenshots"] = {"status": "skipped", "reason": "pillow_not_installed"}
+        elif not h2p.HAS_PLAYWRIGHT and not ru.find_browser():
+            tier_status["browser_screenshots"] = {"status": "skipped", "reason": "no_local_browser"}
+        else:
             uri = html_abs.as_uri()
             shot_paths: list[Path] = []
             last_render_err: Exception | None = None
@@ -186,10 +345,15 @@ def verify_deliverables(
                 try:
                     with h2p.pw_sync.sync_playwright() as p:
                         browser = ru.launch_chromium(p, headless=True)
-                        ctx = browser.new_context(viewport={"width": cw, "height": ch}, device_scale_factor=1)
+                        ctx = browser.new_context(
+                            viewport={"width": cw, "height": ch},
+                            device_scale_factor=1,
+                            offline=offline,
+                            reduced_motion="reduce",
+                        )
                         page = ctx.new_page()
                         for idx in range(1, len(html_slides) + 1):
-                            if slides_filter and idx not in slides_filter:
+                            if slides_filter is not None and idx not in slides_filter:
                                 continue
                             page.goto(f"{uri}?slide={idx}", wait_until="load", timeout=15000)
                             sp = out_abs / f"html-s{idx:02d}.png"
@@ -197,19 +361,24 @@ def verify_deliverables(
                             shot_paths.append(sp)
                         ctx.close()
                         browser.close()
+                    if shot_paths:
+                        render_engine = "playwright"
                 except Exception as exc:
                     last_render_err = exc
                     shot_paths.clear()
             if not shot_paths and ru.find_browser():
                 try:
-                    with cdp_dom.CdpBrowserSession(cw, ch) as sess:
+                    with cdp_dom.CdpBrowserSession(cw, ch, offline=offline) as sess:
                         for idx in range(1, len(html_slides) + 1):
-                            if slides_filter and idx not in slides_filter:
+                            if slides_filter is not None and idx not in slides_filter:
                                 continue
                             sess.goto_slide(uri, idx)
                             sp = out_abs / f"html-s{idx:02d}.png"
                             sp.write_bytes(sess.screenshot_png())
                             shot_paths.append(sp)
+                        warnings.extend(sess.cleanup_warnings)
+                    if shot_paths:
+                        render_engine = "cdp"
                 except Exception as exc:
                     last_render_err = exc
                     shot_paths.clear()
@@ -219,21 +388,44 @@ def verify_deliverables(
                 sheet_p = out_abs / "html-overview.png"
                 mt.stitch_contact_sheet(shot_paths, sheet_p, cols=min(2, len(shot_paths)))
                 contact_sheet = str(sheet_p)
-            elif last_render_err is not None:
-                warnings.append(f"headless screenshot capture skipped: {last_render_err}")
+                tier_status["browser_screenshots"] = {"status": "passed", "engine": render_engine, "reason": None}
+            else:
+                err_msg = str(last_render_err) if last_render_err is not None else "no slides matched filter"
+                tier_status["browser_screenshots"] = {"status": "skipped", "reason": f"browser_launch_or_capture_failed: {err_msg}"}
+                if last_render_err is not None:
+                    warnings.append(f"headless screenshot capture skipped: {last_render_err}")
+
+    tier_status["soffice_pptx_render"] = {
+        "status": "skipped",
+        "reason": "native_office_slideshow_not_rendered_by_verify_deck",
+    }
 
     ok = len(issues) == 0
+    passed_list = [k for k, v in tier_status.items() if v["status"] == "passed"]
+    skipped_list = [f"{k}({v['reason']})" for k, v in tier_status.items() if v["status"] == "skipped"]
+    delivery_summary = (
+        f"status={'OK' if ok else 'FAIL'}; pptx_mode={actual_pptx_mode or 'none'} "
+        f"(predicted={predicted_pptx_mode}); passed=[{', '.join(passed_list)}]; "
+        f"skipped=[{', '.join(skipped_list)}]; note=browser_screenshots render HTML stage, not native PowerPoint/WPS slideshow."
+    )
     report: dict[str, Any] = {
         "verification_ok": ok,
         "status": "OK" if ok else "FAIL",
         "html": str(html_abs),
         "pptx": str(pptx_path.resolve()) if (pptx_path and not skip_pptx) else None,
         "slide_count": len(html_slides),
+        "pptx_slide_count": pptx_report["slide_count"] if pptx_report else None,
+        "predicted_pptx_mode": predicted_pptx_mode,
+        "actual_pptx_mode": actual_pptx_mode,
+        "step_expansion": step_expansion_meta,
         "canvas": {"width": cw, "height": ch},
         "verified_tiers": verified_tiers,
         "unverified_tiers": [
-            t for t in ("browser_screenshots", "soffice_pptx_render") if t not in verified_tiers
+            t for t in ("browser_screenshots", "soffice_pptx_render", "pptx_transition_parity")
+            if t in tier_status and tier_status[t]['status'] == 'skipped'
         ],
+        "tier_status": tier_status,
+        "delivery_summary": delivery_summary,
         "pptx_audit": pptx_report,
         "pptx_text_parity": text_parity,
         "ref_summary": ref_summary,
@@ -256,7 +448,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pptx", type=Path, default=None, help="Optional compiled dist/deck.pptx")
     parser.add_argument("--ref-dir", type=Path, default=None, help="Optional Stage-1 assets/reference directory")
     parser.add_argument("--out-dir", type=Path, default=None, help="Directory for verification report and screenshots")
-    parser.add_argument("--slides", type=str, default=None, help="Comma/range filter for incremental slide checks (e.g. 1,3-4)")
+    parser.add_argument("--slides", type=str, default=None, help="Comma/range filter of 1-based source HTML slides (auto-maps to expanded frames when --expand-click-steps is active)")
+    step_grp = parser.add_mutually_exclusive_group()
+    step_grp.add_argument("--expand-click-steps", dest="expand_click_steps", action="store_true", default=None, help="Verify PPTX against progressive click/focus step-expanded frames (auto-detected from PPTX metadata by default)")
+    step_grp.add_argument("--no-expand-click-steps", dest="expand_click_steps", action="store_false", help="Force 1:1 slide count parity even if PPTX metadata marks step expansion")
     parser.add_argument("--skip-pptx", action="store_true", help="Verify HTML only")
     parser.add_argument("--skip-render", action="store_true", help="Skip headless browser screenshot capture")
     parser.add_argument("--allow-remote", action="store_true", help="Allow external HTTP(S) font/media links")
@@ -273,6 +468,7 @@ def main(argv: list[str] | None = None) -> int:
             skip_pptx=args.skip_pptx,
             skip_render=args.skip_render,
             offline=not args.allow_remote,
+            expand_click_steps=args.expand_click_steps,
         )
     except (FileNotFoundError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

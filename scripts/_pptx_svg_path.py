@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any
 
-from _pptx_parts import _parse_num, _xml_esc, resolve_color_hex
+from _pptx_parts import _parse_num, _xml_esc, resolve_color_hex, resolve_css_paint
 import _svg_guards as sg
 
 EMU_PER_PX = 6350.0
@@ -31,8 +31,8 @@ def blend_hex6(fg_hex: str | None, bg_hex: str, opacity: float) -> str | None:
     return f"{round(fr * a + br * (1.0 - a)):02X}{round(fg * a + bg_g * (1.0 - a)):02X}{round(fb * a + bb * (1.0 - a)):02X}"
 
 
-def tokenize_svg_path(d: str) -> list[tuple[str, list[float]]]:
-    """Parse an SVG `d` attribute into `(cmd, args)` tuples, handling packed signs, decimals, and arc flags."""
+def tokenize_svg_path_checked(d: str) -> tuple[list[tuple[str, list[float]]], str | None]:
+    """Parse an SVG `d` attribute into `(cmd, args)` tuples with strict cursor progress and diagnostics."""
     s = d or ""
     n = len(s)
     i = 0
@@ -55,21 +55,24 @@ def tokenize_svg_path(d: str) -> list[tuple[str, list[float]]]:
     arity_map = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7, "Z": 0}
 
     while i < n:
+        loop_guard = i
         i = _skip_ws_comma(i)
         if i >= n:
             break
         if s[i] in _CMD_SET:
             cmd = s[i]
+            cmd_pos = i
             i += 1
             if cmd in ("Z", "z"):
                 out.append((cmd, []))
+                cmd = ""
                 continue
         elif not cmd:
-            break
+            return out, f"unexpected token {s[i]!r} at char {i} (expected SVG path command)"
+        else:
+            cmd_pos = i
 
         arity = arity_map[cmd.upper()]
-        if arity == 0:
-            continue
         first_tuple = True
         while i < n:
             i = _skip_ws_comma(i)
@@ -80,19 +83,23 @@ def tokenize_svg_path(d: str) -> list[tuple[str, list[float]]]:
             for p_idx in range(arity):
                 v, i = _read_flag(i) if (cmd.upper() == "A" and p_idx in (3, 4)) else _read_num(i)
                 if v is None:
-                    i = start_pos
-                    break
+                    return out, f"invalid parameter for command {cmd!r} at char {i} (tuple start char {start_pos})"
                 vals.append(v)
-            if len(vals) != arity:
-                break
             eff_cmd = ("L" if cmd == "M" else ("l" if cmd == "m" else cmd)) if not first_tuple else cmd
             out.append((eff_cmd, vals))
             first_tuple = False
-            if i == start_pos:
-                break
-        if first_tuple and i < n and s[i] not in _CMD_SET:
-            i += 1
-    return out
+            if i <= start_pos:
+                return out, f"path parser stalled for command {cmd!r} at char {i}"
+        if first_tuple:
+            return out, f"missing numeric parameters for command {cmd!r} at char {cmd_pos}"
+        if i <= loop_guard:
+            return out, f"path parser stalled at char {i}"
+    return out, None
+
+
+def tokenize_svg_path(d: str) -> list[tuple[str, list[float]]]:
+    """Parse an SVG `d` attribute into `(cmd, args)` tuples, handling packed signs, decimals, and arc flags."""
+    return tokenize_svg_path_checked(d)[0]
 
 
 def _arc_to_cubics(
@@ -222,6 +229,10 @@ def normalize_svg_path(d: str, mat: sg.Affine2D = sg.IDENTITY_2D) -> list[tuple[
     return ops
 
 
+def _is_axis_aligned_pos(mat: sg.Affine2D) -> bool:
+    return abs(mat[0][1]) <= 1e-6 and abs(mat[1][0]) <= 1e-6 and mat[0][0] > 1e-7 and mat[1][1] > 1e-7
+
+
 def build_svg_primitive(
     tag_l: str,
     amap: dict[str, str],
@@ -229,79 +240,130 @@ def build_svg_primitive(
     ctx: dict[str, Any],
     s_toks: dict[str, str],
     bg_hex: str,
+    *,
+    diag_out: list[str] | None = None,
+    slide_num: int = 1,
 ) -> dict[str, Any] | None:
     """Build a normalized SVG shape primitive dict (`rect`/`ellipse`/`line`/`path`/`polygon`)."""
     lm = sg._mat_mul(ctx["mat"], sg.parse_svg_transform(amap.get("transform")))
     op_raw = amap.get("opacity") or st_props.get("opacity")
-    eff_op = ctx.get("opacity", 1.0) * (_parse_num(op_raw, 1.0) if op_raw is not None else 1.0)
-    toks = {**s_toks, "--ink": f"#{ctx['color_hex']}"}
+    eff_op = max(0.0, min(1.0, ctx.get("opacity", 1.0) * (_parse_num(op_raw, 1.0) if op_raw is not None else 1.0)))
+    f_op_raw = amap.get("fill-opacity") or st_props.get("fill-opacity")
+    s_op_raw = amap.get("stroke-opacity") or st_props.get("stroke-opacity")
+    fill_op = max(0.0, min(1.0, eff_op * (_parse_num(f_op_raw, 1.0) if f_op_raw is not None else 1.0)))
+    stroke_op = max(0.0, min(1.0, eff_op * (_parse_num(s_op_raw, 1.0) if s_op_raw is not None else 1.0)))
 
-    def _paint(raw_val: str | None) -> tuple[str | None, bool]:
-        if raw_val is None:
-            return None, False
-        col = resolve_color_hex(raw_val, toks, bg_hex, None)
-        return blend_hex6(col, bg_hex, eff_op), raw_val.strip().lower() == "currentcolor"
+    local_col_raw = (st_props.get("color") or amap.get("color") or "").strip()
+    local_col_hex = resolve_color_hex(local_col_raw, {**s_toks, "--ink": f"#{ctx['color_hex']}"}, bg_hex, None) if local_col_raw else None
+    eff_col_hex = local_col_hex or ctx["color_hex"]
+    inherits_root_col = bool(ctx.get("inherits_root_color", True)) and (local_col_hex is None)
+    toks = {**s_toks, "--ink": f"#{eff_col_hex}"}
 
-    raw_f = amap.get("fill") if "fill" in amap else st_props.get("fill")
-    raw_s = amap.get("stroke") if "stroke" in amap else st_props.get("stroke")
-    eff_f = raw_f if raw_f is not None else (ctx["fill"] if ctx["fill"] is not None else "var(--ink)")
+    def _paint(raw_val: str | None, alpha: float) -> tuple[str | None, bool, bool]:
+        if raw_val is None or alpha <= 0.01:
+            return None, False, False
+        is_cc = raw_val.strip().lower() == "currentcolor"
+        p_kind, col = resolve_css_paint(raw_val, toks, bg_hex)
+        if p_kind == "invalid" and diag_out is not None:
+            diag_out.append(f"slide {slide_num}: invalid SVG paint {raw_val!r} on <{tag_l}>")
+        if p_kind != "color" or col is None:
+            return None, False, False
+        return blend_hex6(col, bg_hex, alpha), is_cc, (is_cc and inherits_root_col)
+
+    raw_f = (amap["fill"].strip() or None) if "fill" in amap else ((st_props.get("fill") or "").strip() or None)
+    raw_s = (amap["stroke"].strip() or None) if "stroke" in amap else ((st_props.get("stroke") or "").strip() or None)
+    eff_f = raw_f if raw_f is not None else (ctx["fill"] if ctx["fill"] is not None else "#000000")
     eff_s = raw_s if raw_s is not None else ctx["stroke"]
-    fill_hex, cc_f = _paint(eff_f)
-    stroke_hex, cc_s = _paint(eff_s)
+    fill_hex, cc_f, cc_f_root = _paint(eff_f, fill_op)
+    stroke_hex, cc_s, cc_s_root = _paint(eff_s, stroke_op)
     sw_raw = amap.get("stroke-width") or st_props.get("stroke-width")
-    sw = _parse_num(sw_raw, ctx["sw"] if ctx["sw"] > 0 else (1.5 if stroke_hex else 0.0))
+    sw = _parse_num(sw_raw, ctx["sw"] if ctx["sw"] > 0 else (1.0 if stroke_hex else 0.0))
+    if sw <= 0.0 or not stroke_hex:
+        stroke_hex = None
+        sw = 0.0
     dash = bool(amap.get("stroke-dasharray") or st_props.get("stroke-dasharray"))
     mid = amap.get("data-morph-id", "").strip()
+    common_meta = {
+        "cc_fill": cc_f, "cc_stroke": cc_s,
+        "cc_fill_root": cc_f_root, "cc_stroke_root": cc_s_root,
+        "opacity": eff_op, "fill_op": fill_op, "stroke_op": stroke_op, "morph_id": mid,
+    }
 
     if tag_l == "rect":
         rx0, ry0 = _parse_num(amap.get("x")), _parse_num(amap.get("y"))
-        bx0, by0, bx1, by1 = sg._apply_affine_bbox(lm, rx0, ry0, rx0 + _parse_num(amap.get("width")), ry0 + _parse_num(amap.get("height")))
+        w0, h0 = _parse_num(amap.get("width")), _parse_num(amap.get("height"))
+        if w0 <= 0.0 or h0 <= 0.0 or (not fill_hex and not stroke_hex):
+            return None
+        rx = min(max(0.0, _parse_num(amap.get("rx"))), w0 * 0.5)
+        ry = min(max(0.0, _parse_num(amap.get("ry"), rx)), h0 * 0.5)
+        if not _is_axis_aligned_pos(lm):
+            if rx > 1e-4 and ry > 1e-4:
+                d_eq = (
+                    f"M {rx0 + rx} {ry0} H {rx0 + w0 - rx} A {rx} {ry} 0 0 1 {rx0 + w0} {ry0 + ry} "
+                    f"V {ry0 + h0 - ry} A {rx} {ry} 0 0 1 {rx0 + w0 - rx} {ry0 + h0} H {rx0 + rx} "
+                    f"A {rx} {ry} 0 0 1 {rx0} {ry0 + h0 - ry} V {ry0 + ry} A {rx} {ry} 0 0 1 {rx0 + rx} {ry0} Z"
+                )
+            else:
+                d_eq = f"M {rx0} {ry0} H {rx0 + w0} V {ry0 + h0} H {rx0} Z"
+            return {"p": "path", "ops": normalize_svg_path(d_eq, lm), "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta}
+        bx0, by0, bx1, by1 = sg._apply_affine_bbox(lm, rx0, ry0, rx0 + w0, ry0 + h0)
         return {
-            "p": "rect", "x": bx0, "y": by0, "w": bx1 - bx0, "h": by1 - by0, "rx": _parse_num(amap.get("rx")),
-            "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash,
-            "cc_fill": cc_f, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
+            "p": "rect", "x": bx0, "y": by0, "w": bx1 - bx0, "h": by1 - by0, "rx": rx * abs(lm[0][0]),
+            "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta,
         }
     if tag_l in ("circle", "ellipse"):
         cx, cy = _parse_num(amap.get("cx")), _parse_num(amap.get("cy"))
-        rx = _parse_num(amap.get("r"), _parse_num(amap.get("rx"), 12.0))
+        rx = _parse_num(amap.get("r"), _parse_num(amap.get("rx"), 0.0 if tag_l == "ellipse" else 12.0))
         ry = _parse_num(amap.get("r"), _parse_num(amap.get("ry"), rx))
-        cf_hex, cc_cf = _paint(raw_f if raw_f is not None else ctx["fill"])
+        if rx <= 0.0 or ry <= 0.0 or (not fill_hex and not stroke_hex):
+            return None
+        if not _is_axis_aligned_pos(lm):
+            d_eq = f"M {cx + rx} {cy} A {rx} {ry} 0 1 1 {cx - rx} {cy} A {rx} {ry} 0 1 1 {cx + rx} {cy} Z"
+            return {"p": "path", "ops": normalize_svg_path(d_eq, lm), "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta}
         bx0, by0, bx1, by1 = sg._apply_affine_bbox(lm, cx - rx, cy - ry, cx + rx, cy + ry)
         return {
             "p": "ellipse", "x": bx0, "y": by0, "w": bx1 - bx0, "h": by1 - by0,
-            "fill": cf_hex, "stroke": stroke_hex, "sw": sw,
-            "cc_fill": cc_cf, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
+            "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta,
         }
     if tag_l == "line":
+        if not stroke_hex:
+            return None
         p1 = sg._apply_pt(lm, _parse_num(amap.get("x1")), _parse_num(amap.get("y1")))
         p2 = sg._apply_pt(lm, _parse_num(amap.get("x2")), _parse_num(amap.get("y2")))
         return {
             "p": "line", "x1": p1[0], "y1": p1[1], "x2": p2[0], "y2": p2[1],
-            "stroke": stroke_hex or blend_hex6("1E293B", bg_hex, eff_op) or "1E293B",
-            "sw": max(1.0, sw), "dash": dash, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
+            "stroke": stroke_hex, "sw": max(1.0, sw), "dash": dash, **common_meta,
         }
     if tag_l == "path":
-        ops = normalize_svg_path(amap.get("d", ""), lm)
-        if len(ops) == 2 and ops[0][0] == "M" and ops[1][0] == "L" and not fill_hex:
+        raw_d = amap.get("d", "")
+        toks_d, path_err = tokenize_svg_path_checked(raw_d)
+        if path_err and diag_out is not None:
+            diag_out.append(f"slide {slide_num}: malformed SVG <path> d attribute ({path_err})")
+        ops = normalize_svg_path(raw_d, lm) if toks_d else []
+        if not ops or (not fill_hex and not stroke_hex):
+            return None
+        if len(ops) == 2 and ops[0][0] == "M" and ops[1][0] == "L" and not fill_hex and stroke_hex:
             return {
                 "p": "line", "x1": ops[0][1][0], "y1": ops[0][1][1], "x2": ops[1][1][0], "y2": ops[1][1][1],
-                "stroke": stroke_hex or blend_hex6("1E293B", bg_hex, eff_op) or "1E293B",
-                "sw": max(1.5, sw), "dash": dash, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
+                "stroke": stroke_hex, "sw": max(1.0, sw), "dash": dash, **common_meta,
             }
-        if ops:
-            return {
-                "p": "path", "ops": ops, "fill": fill_hex, "stroke": stroke_hex,
-                "sw": sw, "dash": dash, "cc_fill": cc_f, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
-            }
+        return {"p": "path", "ops": ops, "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta}
+    if tag_l == "polyline":
+        if not fill_hex and not stroke_hex:
+            return None
+        raw_pts = [float(n) for n in re.findall(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", amap.get("points", ""))]
+        pairs = [sg._apply_pt(lm, raw_pts[i], raw_pts[i + 1]) for i in range(0, len(raw_pts) - 1, 2)]
+        if len(pairs) >= 2:
+            ops = [("M", pairs[0]), *[("L", pt) for pt in pairs[1:]]]
+            return {"p": "path", "ops": ops, "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta}
         return None
     if tag_l == "polygon":
-        raw_pts = [float(n) for n in re.findall(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", amap.get("points", ""))]
+        if not fill_hex and not stroke_hex:
+            return None
+        raw_pts = [float(n) for n in re.findall(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", amap.get("points", ""))]
         pairs = [sg._apply_pt(lm, raw_pts[i], raw_pts[i + 1]) for i in range(0, len(raw_pts) - 1, 2)]
         if len(pairs) >= 3:
-            return {
-                "p": "polygon", "points": pairs, "fill": fill_hex or blend_hex6("1E293B", bg_hex, eff_op) or "1E293B",
-                "stroke": stroke_hex, "sw": sw, "cc_fill": cc_f, "cc_stroke": cc_s, "opacity": eff_op, "morph_id": mid,
-            }
+            return {"p": "polygon", "points": pairs, "fill": fill_hex, "stroke": stroke_hex, "sw": sw, "dash": dash, **common_meta}
     return None
 
 

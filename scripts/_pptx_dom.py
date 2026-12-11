@@ -1,7 +1,7 @@
 """Chromium measurement for native PPTX text and supported artwork."""
 
 EXTRACT_JS = r"""
-(expectedSlide) => {
+(expectedSlide, groupMode = 'line') => {
   const active = document.querySelector('.deck-stage .slide.is-active, #deck-stage .slide.is-active');
   if (!active || Number(active.dataset.slide) !== expectedSlide) return null;
   const sr = active.getBoundingClientRect();
@@ -89,7 +89,81 @@ EXTRACT_JS = r"""
     sourceEls: new Set(),
   }));
   const headingSelector = 'h1,h2,h3,h4,h5,h6';
+  const semanticBlockSel = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,pre';
   const textAtomTags = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'span', 'strong', 'em', 'b', 'i', 'a', 'label', 'code']);
+  const groupedBlocks = new Set();
+  const canGroupBlock = blk => (
+    Boolean(blk && active.contains(blk))
+    && !blk.closest('svg,table,script,style,template,noscript,aside.notes')
+    && visible(blk)
+    && !blk.querySelector(semanticBlockSel)
+    && !blk.querySelector('svg,table,img')
+    && !Array.from(blk.querySelectorAll('[data-morph-id]')).some(ch => anchorIndex.has(ch))
+  );
+  const extractSemanticBlock = (blk, isHeading, lines) => {
+    const isPre = blk.tagName.toLowerCase() === 'pre';
+    const runs = [];
+    const bw = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let cur;
+    while ((cur = bw.nextNode())) {
+      if (cur.nodeType === Node.ELEMENT_NODE) {
+        if (cur.tagName.toLowerCase() === 'br' && visible(cur) && runs.length && !runs[runs.length - 1].br) {
+          runs.push({br: true});
+        }
+        continue;
+      }
+      const pel = cur.parentElement;
+      if (!pel || !visible(pel)) continue;
+      const rcs = getComputedStyle(pel);
+      const rFont = rcs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+      const rStyle = {
+        fs: parseFloat(rcs.fontSize),
+        bold: Number(rcs.fontWeight) >= 650,
+        mono: isPre || /mono|consolas|menlo|courier/i.test(rcs.fontFamily),
+        css_color: rcs.color,
+        opacity: effOpacity(pel),
+        latin_font: rFont,
+      };
+      const parts = isPre ? cur.data.split(/\r?\n/) : [cur.data.replace(/\s+/gu, ' ')];
+      parts.forEach((seg, idx) => {
+        if (idx > 0 && runs.length && !runs[runs.length - 1].br) runs.push({br: true});
+        let txt = (!runs.length || runs[runs.length - 1].br) ? seg.replace(/^\s+/u, '') : seg;
+        if (txt) runs.push({...rStyle, text: txt});
+      });
+    }
+    while (runs.length) {
+      const tail = runs[runs.length - 1];
+      if (tail.br) { runs.pop(); continue; }
+      tail.text = tail.text.replace(/\s+$/u, '');
+      if (!tail.text) { runs.pop(); continue; }
+      break;
+    }
+    if (!runs.length) return;
+    const b = box(blk.getBoundingClientRect());
+    if (b.w <= 0 || b.h <= 0) return;
+    const bcs = getComputedStyle(blk);
+    const ta = (bcs.textAlign || '').toLowerCase();
+    const align = ta === 'center' ? 'c' : ((ta === 'right' || ta === 'end') ? 'r' : 'l');
+    const fullText = runs.map(r => r.br ? '\n' : r.text).join('').trim();
+    if (!fullText) return;
+    const item = {
+      ...b, kind: 'text', text: fullText, runs, align,
+      fs: parseFloat(bcs.fontSize), bold: Number(bcs.fontWeight) >= 650,
+      mono: isPre || /mono|consolas|menlo|courier/i.test(bcs.fontFamily),
+      css_color: bcs.color, opacity: effOpacity(blk),
+      latin_font: bcs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
+      morph_id: '', is_title: isHeading && !title.length, single_line: false,
+    };
+    lines.push(item);
+    for (let p = blk; p; p = p.parentElement) {
+      const aIdx = anchorIndex.get(p);
+      if (aIdx !== undefined) {
+        anchorRecords[aIdx].boxes.push(item);
+        anchorRecords[aIdx].sourceEls.add(blk);
+      }
+      if (p === active) break;
+    }
+  };
   const walker = document.createTreeWalker(active, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   const body = [], title = [];
@@ -99,8 +173,19 @@ EXTRACT_JS = r"""
     const el = node.parentElement;
     const raw = node.data;
     if (!raw.trim() || !el || el.closest('svg,table,script,style,template,noscript,aside.notes') || !visible(el)) continue;
-    const cs = getComputedStyle(el);
     const heading = el.closest(headingSelector);
+    if (groupMode === 'block') {
+      const semBlk = el.closest(semanticBlockSel);
+      if (semBlk && groupedBlocks.has(semBlk)) continue;
+      if (semBlk && canGroupBlock(semBlk)) {
+        groupedBlocks.add(semBlk);
+        if (!primaryHeading && heading) primaryHeading = heading;
+        const isHeadingBlk = Boolean(heading && heading === primaryHeading);
+        extractSemanticBlock(semBlk, isHeadingBlk, isHeadingBlk ? title : body);
+        continue;
+      }
+    }
+    const cs = getComputedStyle(el);
     range.selectNodeContents(node);
     const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
     if (!rects.length) continue;
@@ -119,7 +204,7 @@ EXTRACT_JS = r"""
       const item = {...b, kind: 'text', text: chunk.trim().replace(/\s+/gu, ' '), fs: parseFloat(cs.fontSize),
                     bold: Number(cs.fontWeight) >= 650, css_color: cs.color, opacity: effOpacity(el),
                     latin_font: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
-                    morph_id: '', is_title: isHeading && !title.length, single_line: true};
+                    morph_id: '', is_title: isHeading && !title.length, single_line: groupMode !== 'block'};
       lines.push(item);
       for (let p = el; p; p = p.parentElement) {
         const aIdx = anchorIndex.get(p);
@@ -130,7 +215,7 @@ EXTRACT_JS = r"""
         if (p === active) break;
       }
     };
-    if (rects.length === 1 || cs.whiteSpace === 'nowrap') {
+    if (groupMode === 'block' || rects.length === 1 || cs.whiteSpace === 'nowrap') {
       add(0, raw.length);
       continue;
     }

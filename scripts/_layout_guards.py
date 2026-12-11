@@ -13,6 +13,7 @@ from typing import Any
 import xml.etree.ElementTree as ET
 import zipfile
 
+from _pptx_parts import BoundedOpcReader
 from _svg_guards import (
     SvgTextCollisionTracker,
     _apply_affine_bbox,
@@ -74,21 +75,42 @@ def estimate_wrapped_lines(text: str, fs_px: float, box_w_px: float, *, bold: bo
     return out_lines or [""]
 
 
-def read_pptx_compile_mode(pptx_path: Path) -> str:
+def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
+    """Read `docProps/app.xml` via `BoundedOpcReader`, returning compile_mode, step_expanded, and error."""
+    out: dict[str, Any] = {"compile_mode": "", "step_expanded": False, "error": None}
     try:
         with zipfile.ZipFile(pptx_path, "r") as zf:
-            if "docProps/app.xml" in zf.namelist():
-                raw = zf.read("docProps/app.xml").decode("utf-8", errors="replace")
+            opc = BoundedOpcReader(zf)
+            if "docProps/app.xml" in opc.names:
+                raw_bytes, _ = opc.read_xml_bytes_and_tree("docProps/app.xml")
+                raw = raw_bytes.decode("utf-8", errors="replace")
+                out["step_expanded"] = "otto-slide:steps-expanded" in raw
                 for mode in ("static-ooxml-fallback", "dom-playwright", "dom-cdp", "static-ooxml", "manifest"):
                     if f"<Manager>{mode}</Manager>" in raw or mode in raw:
-                        return mode
-    except (OSError, zipfile.BadZipFile):
-        pass
-    return ""
+                        out["compile_mode"] = mode
+                        break
+    except (OSError, zipfile.BadZipFile, ValueError) as exc:
+        out["error"] = str(exc)
+    return out
 
 
-def audit_ooxml_slide_overlaps(sroot: ET.Element, slide_num: int, ns: dict[str, str]) -> list[str]:
-    """Detect overlapping editable text boxes and tables in a compiled `slideN.xml`."""
+def read_pptx_compile_mode(pptx_path: Path) -> str:
+    return str(read_pptx_app_metadata(pptx_path)["compile_mode"])
+
+
+def read_pptx_step_expanded(pptx_path: Path) -> bool:
+    return bool(read_pptx_app_metadata(pptx_path)["step_expanded"])
+
+
+def audit_ooxml_slide_overlaps(
+    sroot: ET.Element,
+    slide_num: int,
+    ns: dict[str, str],
+    *,
+    canvas_w_px: float | None = None,
+    canvas_h_px: float | None = None,
+) -> list[str]:
+    """Detect overlapping or out-of-canvas editable text boxes and tables in a compiled `slideN.xml`."""
     boxes: list[dict[str, Any]] = []
     for sp in sroot.findall(".//p:sp", ns):
         xfrm = sp.find("p:spPr/a:xfrm", ns)
@@ -143,7 +165,7 @@ def audit_ooxml_slide_overlaps(sroot: ET.Element, slide_num: int, ns: dict[str, 
         label = " ".join(" ".join(paras).split())
         boxes.append({
             "name": name, "label": (label[:33] + "...") if len(label) > 36 else label,
-            "x0": max(0.0, x0), "y0": y0, "x1": max(0.0, x0) + est_w, "y1": y1,
+            "x0": x0, "y0": y0, "x1": x0 + est_w, "y1": y1,
         })
 
     for gf in sroot.findall(".//p:graphicFrame", ns):
@@ -162,6 +184,15 @@ def audit_ooxml_slide_overlaps(sroot: ET.Element, slide_num: int, ns: dict[str, 
             boxes.append({"name": tname, "label": tname, "x0": tx, "y0": ty, "x1": tx + tw, "y1": ty + th})
 
     issues: list[str] = []
+    if canvas_w_px and canvas_h_px and canvas_w_px > 0 and canvas_h_px > 0:
+        tol_x = max(24.0, canvas_w_px * 0.02)
+        tol_y = max(24.0, canvas_h_px * 0.025)
+        for bx in boxes:
+            if bx["x0"] < -tol_x or bx["x1"] > canvas_w_px + tol_x or bx["y0"] < -tol_y or bx["y1"] > canvas_h_px + tol_y:
+                issues.append(
+                    f"slide {slide_num}: pptx-out-of-canvas {bx['name']} ({bx['label']!r}) "
+                    f"bounds=({bx['x0']:.0f},{bx['y0']:.0f},{bx['x1']:.0f},{bx['y1']:.0f}) exceeds ({canvas_w_px:g}x{canvas_h_px:g})"
+                )
     for i, a in enumerate(boxes):
         aw, ah = a["x1"] - a["x0"], a["y1"] - a["y0"]
         for b in boxes[i + 1:]:

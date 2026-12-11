@@ -162,9 +162,14 @@ class SvgTextCollisionTracker:
             if sx or sy:
                 local_m = _mat_mul(((1.0, 0.0, sx), (0.0, 1.0, sy)), local_m)
         mat = IDENTITY_2D if (tag_l == "svg" and not self._stack) else _mat_mul(parent["mat"], local_m)
+        raw_stroke = (attr_map.get("stroke") if "stroke" in attr_map else st.get("stroke"))
+        stroke = raw_stroke.strip().lower() if raw_stroke is not None else parent.get("stroke", "")
+        sw_raw = attr_map.get("stroke-width") if "stroke-width" in attr_map else st.get("stroke-width")
+        sw = parse_svg_length(sw_raw, fs, parent.get("sw", 1.0)) if sw_raw is not None else parent.get("sw", 1.0)
         return {
             "tag": tag_l, "mat": mat, "fs": max(1.0, fs), "bold": bold,
             "anchor": anchor, "baseline": baseline, "hidden": hidden, "vw": vw, "vh": vh,
+            "stroke": stroke, "sw": sw,
         }
 
     def _flush_active_runs(self) -> None:
@@ -215,8 +220,10 @@ class SvgTextCollisionTracker:
             return
         mat = _mat_mul(cur["mat"], parse_svg_transform(attr_map.get("transform")))
         fs, vw, vh = cur["fs"], cur["vw"], cur["vh"]
-        stroke = (attr_map.get("stroke") or st.get("stroke") or "").strip().lower()
-        sw = safe_float(attr_map.get("stroke-width") or st.get("stroke-width"), 1.0 if stroke else 0.0)
+        raw_stroke = attr_map.get("stroke") if "stroke" in attr_map else st.get("stroke")
+        stroke = (raw_stroke if raw_stroke is not None else cur.get("stroke", "")).strip().lower()
+        sw_raw = attr_map.get("stroke-width") if "stroke-width" in attr_map else st.get("stroke-width")
+        sw = parse_svg_length(sw_raw, fs, cur.get("sw", 1.0)) if sw_raw is not None else (cur.get("sw", 1.0) if stroke else 0.0)
         has_stroke = bool(stroke and stroke not in ("none", "transparent") and sw > 0.05)
 
         if tag_l == "line" and has_stroke:
@@ -240,6 +247,7 @@ class SvgTextCollisionTracker:
             base = {
                 "tag": "root", "mat": IDENTITY_2D, "fs": 16.0, "bold": False,
                 "anchor": "start", "baseline": "alphabetic", "hidden": False, "vw": 800.0, "vh": 480.0,
+                "stroke": "", "sw": 1.0,
             }
             root_st = self._derive_state(base, "svg", attr_map)
             vb_nums = [float(x) for x in _NUM_RE.findall(attr_map.get("viewbox") or "")]
@@ -310,8 +318,35 @@ class SvgTextCollisionTracker:
         return snap
 
 
+def _clipped_segment_length_in_rect(
+    x1: float, y1: float, x2: float, y2: float, rx0: float, ry0: float, rx1: float, ry1: float,
+) -> float:
+    """Liang-Barsky clipped chord length of segment `(x1,y1)->(x2,y2)` inside `[rx0,rx1] x [ry0,ry1]`."""
+    if rx1 <= rx0 or ry1 <= ry0:
+        return 0.0
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x1 - rx0), (dx, rx1 - x1), (-dy, y1 - ry0), (dy, ry1 - y1)):
+        if abs(p) <= 1e-9:
+            if q < 0.0:
+                return 0.0
+        else:
+            r = q / p
+            if p < 0.0:
+                if r > t1:
+                    return 0.0
+                if r > t0:
+                    t0 = r
+            else:
+                if r < t0:
+                    return 0.0
+                if r < t1:
+                    t1 = r
+    return math.hypot(dx, dy) * max(0.0, t1 - t0) if t1 > t0 else 0.0
+
+
 def find_svg_geometry_issues(svg_geom: dict[str, Any] | list[dict[str, Any]]) -> list[str]:
-    """Check text-vs-text overlaps, text crossing lines/rect borders, and viewBox clipping."""
+    """Check text-vs-text overlaps, text crossing lines/rect borders (including diagonals), and viewBox clipping."""
     if isinstance(svg_geom, list):
         boxes, lines, rects, vb = svg_geom, [], [], None
     else:
@@ -351,18 +386,27 @@ def find_svg_geometry_issues(svg_geom: dict[str, Any] | list[dict[str, Any]]) ->
         tw, th = max(1.0, tb["x1"] - tb["x0"]), max(1.0, tb["y1"] - tb["y0"])
         cy0, cy1 = tb["y0"] + th * 0.22, tb["y1"] - th * 0.22
         cx0, cx1 = tb["x0"] + tw * 0.20, tb["x1"] - tw * 0.20
+        dx0, dx1 = tb["x0"] + tw * 0.08, tb["x1"] - tw * 0.08
         for ln in lines:
+            seg_len = math.hypot(ln["x2"] - ln["x1"], ln["y2"] - ln["y1"])
+            if seg_len < 24.0:
+                continue
             if abs(ln["y1"] - ln["y2"]) <= 1.5:
                 lx0, lx1 = min(ln["x1"], ln["x2"]), max(ln["x1"], ln["x2"])
                 ly = (ln["y1"] + ln["y2"]) * 0.5
-                if lx1 - lx0 >= 24.0 and cy0 < ly < cy1 and (min(tb["x1"], lx1) - max(tb["x0"], lx0)) > max(6.0, min(tw * 0.25, 20.0)):
+                if cy0 < ly < cy1 and (min(tb["x1"], lx1) - max(tb["x0"], lx0)) > max(6.0, min(tw * 0.25, 20.0)):
                     issues.append(f"svg-text-line-overlap: {tb['text']!r} crosses horizontal line at y={ly:.1f}")
                     break
             elif abs(ln["x1"] - ln["x2"]) <= 1.5:
                 ly0, ly1 = min(ln["y1"], ln["y2"]), max(ln["y1"], ln["y2"])
                 lx = (ln["x1"] + ln["x2"]) * 0.5
-                if ly1 - ly0 >= 24.0 and cx0 < lx < cx1 and (min(tb["y1"], ly1) - max(tb["y0"], ly0)) > max(6.0, th * 0.35):
+                if cx0 < lx < cx1 and (min(tb["y1"], ly1) - max(tb["y0"], ly0)) > max(6.0, th * 0.35):
                     issues.append(f"svg-text-line-overlap: {tb['text']!r} crosses vertical line at x={lx:.1f}")
+                    break
+            else:
+                chord = _clipped_segment_length_in_rect(ln["x1"], ln["y1"], ln["x2"], ln["y2"], dx0, cy0, dx1, cy1)
+                if chord > max(6.0, min(tw * 0.22, th * 0.45, 20.0)):
+                    issues.append(f"svg-text-line-overlap: {tb['text']!r} crosses diagonal line")
                     break
 
         for rc in rects:

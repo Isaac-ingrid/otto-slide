@@ -621,8 +621,11 @@ def export_deck_images(
     out_dir: Path | None = None,
     out_zip: Path | None = None,
     tolerance: float = 0.04,
+    fit: str = "strict",
 ) -> dict[str, Any]:
     _require_pillow()
+    if fit not in ("strict", "crop"):
+        raise ValueError(f"Unsupported fit mode {fit!r} (expected 'strict' or 'crop')")
     deck_abs = deck_dir.resolve()
     cand_dir = ref_dir.resolve() if ref_dir else (deck_abs / "assets" / "reference")
     if not cand_dir.is_dir():
@@ -650,11 +653,22 @@ def export_deck_images(
     for idx, (_snum, src_p) in enumerate(matched, start=1):
         with Image.open(src_p) as im:
             act_aspect = im.width / float(max(1, im.height))
-            if abs(act_aspect - exp_aspect) / exp_aspect > tolerance:
-                raise ValueError(
-                    f"Aspect ratio mismatch for {src_p.name} ({im.width}x{im.height}) vs expected {norm_r} ({cw}x{ch})"
-                )
             rgb = _to_rgb_on_bg(im)
+            if abs(act_aspect - exp_aspect) / exp_aspect > tolerance:
+                if fit != "crop":
+                    raise ValueError(
+                        f"Aspect ratio mismatch for {src_p.name} ({im.width}x{im.height}) vs expected {norm_r} ({cw}x{ch}); "
+                        f"generate exact {norm_r} master images (e.g. 1104x1472 for 3:4, 864x1536 for 9:16, 1536x864 for 16:9) "
+                        f"or pass --fit crop (fit='crop') to center-crop fixed-size provider outputs"
+                    )
+                if act_aspect > exp_aspect:
+                    new_w = max(1, round(rgb.height * exp_aspect))
+                    left = (rgb.width - new_w) // 2
+                    rgb = rgb.crop((left, 0, left + new_w, rgb.height))
+                else:
+                    new_h = max(1, round(rgb.width / exp_aspect))
+                    top = (rgb.height - new_h) // 2
+                    rgb = rgb.crop((0, top, rgb.width, top + new_h))
             if rgb.size != (cw, ch):
                 rgb = rgb.resize((cw, ch), Image.Resampling.LANCZOS)
             out_file = target_dir / f"{idx:02d}.png"
@@ -732,6 +746,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ex.add_argument("--deck", type=Path, default=Path("."))
     p_ex.add_argument("--ref-dir", type=Path, default=None)
     p_ex.add_argument("--ratio", default="3:4")
+    p_ex.add_argument("--fit", choices=["strict", "crop"], default="strict", help="Aspect handling: 'strict' (±4%% gate) or 'crop' (center-crop fixed 2:3/3:2 outputs such as OpenAI 1024x1536)")
     p_ex.add_argument("--out-dir", type=Path, default=None)
     p_ex.add_argument("--out-zip", type=Path, default=None)
     p_ex.add_argument("--json", action="store_true")
@@ -764,7 +779,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.sheet, args.items, args.out_dir, ratio=args.ratio, out_format=args.format, remove_bg=args.remove_bg
             )
         else:
-            res = export_deck_images(args.deck, ref_dir=args.ref_dir, ratio=args.ratio, out_dir=args.out_dir, out_zip=args.out_zip)
+            res = export_deck_images(args.deck, ref_dir=args.ref_dir, ratio=args.ratio, out_dir=args.out_dir, out_zip=args.out_zip, fit=args.fit)
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

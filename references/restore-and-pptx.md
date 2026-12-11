@@ -6,12 +6,12 @@
 
 ## 一、多画幅统一坐标系
 
-| 画幅比例 | HTML 舞台像素 | Track B 推荐生图尺寸 | 原生 PPTX 页面尺寸 | 默认交付建议 |
+| 画幅比例 | HTML 舞台像素 | Track B 直过门禁生图尺寸 | 原生 PPTX 页面尺寸 | 默认交付与比例注意 |
 | --- | --- | --- | --- | --- |
-| `16:9`（默认） | `1920×1080` | `1536x864` / `1536x1024` | `13.33×7.5 in` | 可编辑 HTML + 按需原生 `.pptx` |
-| `3:4`（小红书/竖卡） | `1080×1440` | `1104x1472` / `1024x1536` | `7.5×10 in` | 默认 `export-images` 导图片包；需改字时进 HTML/PPTX（参考 `s09`） |
-| `9:16`（竖屏口播） | `1080×1920` | `864x1536` / `1024x1536` | `7.5×13.33 in` | 图片包或竖屏 HTML 舞台 |
-| `1:1`（方形贴文） | `1440×1440` | `1024x1024` | `10×10 in` | 图片包或方形 HTML 舞台 |
+| `16:9`（默认） | `1920×1080` | `1536x864` / `1920x1080` | `13.33×7.5 in` | 可编辑 HTML + 按需原生 `.pptx`（OpenAI 固定 `1536x1024` 属 `3:2`，进 `export-images` 需传 `--fit crop`） |
+| `3:4`（小红书/竖卡） | `1080×1440` | `1104x1472` / `1080x1440` | `7.5×10 in` | 有 `Pillow` 用 `export-images` 导图片包（OpenAI 固定 `1024x1536` 属 `2:3`，须预留上下留白并传 `--fit crop`）；无 `Pillow` 或需改字直接走 `s09` HTML/PPTX |
+| `9:16`（竖屏口播） | `1080×1920` | `864x1536` / `1080x1920` | `7.5×13.33 in` | 同上，Gemini 用 `864x1536`，OpenAI `1024x1536` 须预留左右留白并传 `--fit crop` |
+| `1:1`（方形贴文） | `1440×1440` | `1024x1024` / `1440x1440` | `10×10 in` | 图片包（需 `Pillow`）或方形 HTML 舞台 |
 
 换算常数恒定为 **`2 HTML px = 1 PPTX pt`**（`1 px = 6,350 EMU`）。舞台按横屏/竖屏自动注入自适应字阶与边距变量（`--pad-x`、`--pad-y`、`--ts-kicker`、`--ts-body`、`--ts-h2`、`--ts-h1`、`--ts-hero-num`）。演讲展示型正文保持 `26–36px`（PPTX `13–18pt`），查阅型正文与表格保持 `18–24px`（PPTX `9–12pt`），`lint_deck.py` 会对 `< 18px` 的微字发出告警。
 
@@ -44,28 +44,29 @@
 2. **单页分片 `web/slides/s01.html`**：
    - 顶部元数据注释支持 `<!-- slide: {"slide_number": 5, "variant": "inverse", "transition": "morph", "include_header": false} -->`（`"variant": "inverse"` 自动切换同色系反极性章节配色）；
    - 页内 `<style>` 自动加上 `.slide[data-slide="N"]` 作用域前缀；`<svg data-icon="shield-check" class="icon-md"></svg>` 在组装期自动内联展开为单色矢量 `<path>`；演讲者备注写在 `<aside class="notes">...</aside>` 中。
-3. **组装与静态门禁**：
+   - **组装与静态门禁（区分裸分片、组装舞台与打印 PDF 三种视图）**：
    ```text
    <python> "<SKILL_DIR>/scripts/deck_shell.py" --slides-dir web/slides --theme web/theme.json --ratio 16:9 --out web/index.html --json
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
    ```
+   - **裸分片 vs 交付舞台 vs 打印 PDF**：浏览器直开裸 `s05.html` 仅展示兜底深底，必须经 `deck_shell.py` 注入真实主题与反极性配色后在 `web/index.html` 验收；`O` 键总览使用带后缀的引用保真克隆隔离 ID；`@media print` 导出的是关动效且裁切画布外溢内容的**每页终态**（非点击分步帧），不可依赖打印修复超版心文案。
 
 ---
 
 ## 四、三级渐进式原生 `.pptx` 编译与双端核验
 
-内置 `scripts/html_to_pptx.py` 基于纯标准库直接序列化合规 OOXML（无需安装 `python-pptx`），并按 `doctor.py` 的 `pptx_mode` 执行三级渐进式几何量测。无论走哪条路径，交付 `.pptx` 前都必须运行 `verify_deck.py --html web/index.html --pptx dist/deck.pptx --out-dir verify` 逐页回读校验标题、正文、独立行内标签、SVG `<text>` 与表格单元格（`pptx_text_parity.missing == []`）。
+内置 `scripts/html_to_pptx.py` 基于纯标准库直接序列化合规 OOXML（无需安装 `python-pptx`），默认执行结构与叠框/越界审计（`--no-audit` 可显式关闭），并输出 `predicted_mode` 与 `actual_mode`。交付 `.pptx` 前必须运行 `verify_deck.py --html web/index.html --pptx dist/deck.pptx --out-dir verify` 核对 `tier_status`（逐层 `passed / skipped(reason) / failed`）与 `delivery_summary`。
 
-1. **实时浏览器 DOM 量测路径**（优先级 1 `dom-playwright` 使用 `playwright` 包；优先级 2 **`dom-cdp`** 免装第三方包，用纯标准库 WebSocket 直连本机 Chrome / Edge / 缓存 Chromium）：
+1. **实时浏览器 DOM 量测路径**（优先级 1 `dom-playwright`；优先级 2 **`dom-cdp`** 免装第三方包直连本机 Chrome / Edge / 缓存 Chromium，默认导航前开启离线网络隔离）：
    ```text
    <python> "<SKILL_DIR>/scripts/html_to_pptx.py" --html web/index.html --out dist/deck.pptx --audit --json
    <python> "<SKILL_DIR>/scripts/verify_deck.py" --html web/index.html --pptx dist/deck.pptx --out-dir verify --json
    ```
-   - **文本、字体与比例表格**：通过浏览器 `Range.getClientRects()` 精确捕获真实折行位置、字号、计算后颜色与累积 `opacity` 混色；按 `theme.font_style` 映射中西文与等宽字体（如 `editorial` -> `Georgia` + `Songti SC`，`tech` -> `Space Grotesk` + `JetBrains Mono`）；`<table>` 按实测单元格像素宽或 `<col>`/`<th>` 宽度规格生成比例 `<a:gridCol>` 与行高；
-   - **全矢量 SVG 与曲线路径编译**：内联 `<svg>`（含 `data-icon` 展开图标与 `<g transform="...">` 仿射变换）中的 `<rect>`、`<circle>`、`<ellipse>`、`<line>`、`<polygon>`、`<text>` 及**任意带圆弧/三次/二次贝塞尔曲线的 `<path>`（`M/L/H/V/C/S/Q/T/A/Z`）** 均直接编译为原生 PowerPoint 矢量形状（`<a:prstGeom>` / `<a:custGeom>` / `<a:cubicBezTo>`）与可编辑文本框，并自动继承 `currentColor`；
-   - **HTML + SVG 原子图元统一单锚点 `!!morph` 契约**：`data-morph-id="<id>"` 可挂在单个可编辑 HTML 文本元素、单个 `<img>`，或 `<svg>` 内的单个原子图元（`<rect>` / `<circle>` / `<ellipse>` / `<line>` / `<polygon>` / `<path>` / `<text>`；其中 SVG `<text>` 可跨页与 HTML 标题互通配对）。挂在 `<svg>` 根、`<g>` 组、多行拆分文本或同页重名元素上时，编译器保留全部内容、跳过 `!!<id>` 并在 `diagnostics` 明确报告原因；目标页 `transition="none"` 抑制 Morph，显式 `transition="morph"` 无有效配对时自动降级为 `<p:fade/>`；
-   - **可选分步展开导出（`--expand-click-steps`）**：默认关闭以保持 HTML 与 PPTX 页数 1:1 对齐；当页面含 `data-anim-trigger="click"` 或 `data-focus-step="1..N"` 且用户希望在 PPT 翻页时保留分步揭示与聚光灯降暗节奏时，追加 `--expand-click-steps` 即可自动克隆展开为渐进幻灯片帧并保持前后页 `!!morph` 衔接；
-   - **无头截图核验**：安装 `Pillow` 且本机有浏览器时，即使未装 `playwright` 包，`verify_deck.py` 也会自动走 `dom-cdp` 截取每页 `html-sNN.png` 并拼接 `html-overview.png`。
+   - **文本分组模式与二次编辑边界（`--text-grouping line|block`）**：默认 `line` 按 `Range.getClientRects()` 冻结逐行折行坐标以实现 1:1 视觉几何保真（适合定稿放映；大幅增删多行标题/加粗短语时相邻行盒不会联动重排，多行拆分标题也会按单锚契约跳过 `!!morph`）。若要求导出后整段改字重排，传 `--text-grouping block` 将语义块（`h1..h6`/`p`/`li`/`blockquote`/`pre`，不含嵌套 `data-morph-id` 或内嵌媒体）合并为单个保留内联 `<a:r>` 样式 run 与 `<a:br>` 换行的自动折行框；`s01` 双栏封面标题已绑定 `var(--ts-h1, 102px)`，遇超长中文标题（`> 18` 字）或窄竖版时可在 `theme.json` 的 `tokens` 下调 `"--ts-h1"` 或在分片覆写 `.ed-title` / 改用 `s09`/`s10` 布局；
+   - **全矢量 SVG 与曲线路径编译**：内联 `<svg>` 中的 `<rect>`、`<circle>`、`<ellipse>`、`<line>`、`<polyline>`、`<polygon>`、`<text>` 及带圆弧/贝塞尔曲线的 `<path>`（`M/L/H/V/C/S/Q/T/A/Z`）编译为原生 PowerPoint 矢量形状（含旋转/斜切等价路径转换、局部 `color` 与半透明混色保真）；
+   - **HTML + SVG 原子图元统一单锚点 `!!morph` 契约**：`data-morph-id="<id>"` 可挂在单个可编辑 HTML 文本框、单个 `<img>` 或单个 SVG 原子图元；挂在容器、多行拆分文本或同页重名元素上时保留内容并在 `diagnostics` 报告原因；
+   - **可选分步展开导出（`--expand-click-steps`）**：将 `data-anim-trigger="click"` 与 `data-focus-step="1..N"` 克隆展开为渐进帧（自动同步改写每帧 HTML/SVG/ARIA/`url(#...)` 与作用域 CSS `#id` 选择器），并在包元数据记录分步标记；`verify_deck.py` 自动识别并按展开帧核对文案、表格、内嵌图片内容及出现次数（背景图单独核对）、备注和无转场跟进帧。`--slides` 按源 HTML 页号过滤并自动映射至展开帧。核对图片时保留源素材；WebP 等需转码的素材使用编译器的同一转换路径生成期望内容。静态 PPTX 的 `pptx_transition_parity` 由源稿重算转场与锚点；实时 DOM 模式不会从成品推断锚点资格，需重做源稿 DOM 量测的转场报告为 `skipped`，显式无转场、淡入及跟进帧等确定性规则仍会检查；
+   - **HTML 舞台无头截图（`browser_screenshots`）**：静态 `lint_deck` 通过且 `Pillow` 与浏览器就绪时，`verify_deck.py` 在离线隔离上下文截取 HTML 舞台 `html-sNN.png` 并拼接 `html-overview.png`（注：该层验证的是 HTML 舞台渲染，不等同于 PowerPoint/WPS 实机放映）。
 
 2. **纯静态无浏览器编译路径**（优先级 3 `static-ooxml`：传入 `--no-browser`、`--from-manifest`，或处于无浏览器的纯命令行服务器）：
    ```text
