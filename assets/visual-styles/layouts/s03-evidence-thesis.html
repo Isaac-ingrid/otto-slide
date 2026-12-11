@@ -1,7 +1,19 @@
 <!-- slide: {"slide_number": 3, "visual_role": "reading"} -->
-<p class="vs-mast">SYSTEMS BRIEF &nbsp;/&nbsp; TRUST BOUNDARIES</p>
-<h2 class="vs-thesis">连得上，<br><em class="vs-accent" style="font-style:normal">不等于能随意改。</em></h2>
-<div class="vs-evidence" style="left:5.8%"><h3>01 / 验证身份</h3><p>远程请求先通过<br>OAuth 2.1 + PKCE 授权。</p></div>
-<div class="vs-evidence" style="left:36.8%"><h3>02 / 限定目录</h3><p>只开放白名单内的项目。<br>本机留存不等于远端看不到回包。</p></div>
-<div class="vs-evidence" style="left:67.8%"><h3>03 / 确认修改</h3><p>补丁绑定文件版本；<br>删除需要先预览再确认。</p></div>
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; TRUST BOUNDARIES</p>
+<h2 class="vs-thesis">连得上，<br><em class="vs-text-shine" style="font-style:normal">不等于能随意改。</em></h2>
+<div class="vs-evidence vs-seam" style="left:5.8%">
+  <div class="vs-metric"><span class="vs-metric-val">2.1</span><span class="vs-metric-unit">OAUTH</span><span class="vs-metric-pill">PKCE S256</span></div>
+  <h3>01 / 验证身份</h3>
+  <p>远程请求先通过授权码校验，<br>拒绝匿名会话与弱口令直连。</p>
+</div>
+<div class="vs-evidence vs-seam" style="left:37.0%">
+  <div class="vs-metric"><span class="vs-metric-val">3</span><span class="vs-metric-unit">ROOTS</span><span class="vs-metric-pill">ALLOWLIST ONLY</span></div>
+  <h3>02 / 限定目录</h3>
+  <p>只开放白名单内的项目路径。<br>本机留存不等于远端看不到回包。</p>
+</div>
+<div class="vs-evidence vs-seam" style="left:68.2%">
+  <div class="vs-metric"><span class="vs-metric-val">2</span><span class="vs-metric-unit">STEPS</span><span class="vs-metric-pill">SHA-256 + TRASH</span></div>
+  <h3>03 / 确认修改</h3>
+  <p>乐观锁补丁强校验文件哈希；<br>删除须先预览再移入回收站。</p>
+</div>
 <p class="vs-rail">03 &nbsp;/&nbsp; AUTHENTICATE → SCOPE → CONFIRM</p>

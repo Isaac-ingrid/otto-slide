@@ -27,6 +27,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import _color_oklch as okc
 import _runtime_utils as ru
 import _story_preview as sp
+import _visual_style_preview as vsp
 import deck_shell as ds
 import verify_contrast as vc
 
@@ -183,19 +184,17 @@ def _render_card_canvas_inner(
 
 
 def generate_style_preview(
-    out_path: Path,
-    *,
-    title: str = "Deterministic Slide Architecture",
+    out_path: Path, *, title: str = "Deterministic Slide Architecture",
     subtitle: str = "Dual-track visual synthesis with 16x8 WCAG contrast and editable native PPTX export.",
-    kicker: str = "OTTO-SLIDE PREVIEW",
-    metric: str = "4.8x",
-    metric_label: str = "Faster Iteration",
-    brand_color: str | None = None,
-    presets: list[str] | None = None,
-    ratio: str = "16:9",
-    story_path: Path | None = None,
+    kicker: str = "OTTO-SLIDE PREVIEW", metric: str = "4.8x", metric_label: str = "Faster Iteration",
+    brand_color: str | None = None, presets: list[str] | None = None, ratio: str = "16:9",
+    story_path: Path | None = None, visual_styles: bool = False,
 ) -> dict[str, Any]:
-    """Generate a 3-option cover or story comparison and sibling JSON theme presets."""
+    """Generate a 3-option cover/story comparison or 8x3 visual-styles board plus sibling JSON."""
+    if visual_styles and story_path is not None:
+        raise ValueError("--visual-styles and --story cannot be combined")
+    if visual_styles:
+        return vsp.generate_visual_styles_preview(out_path, title=title, ratio=ratio)
     canvas_w, canvas_h, ratio_str = ds.resolve_canvas_dimensions(ratio=ratio)
     if story_path is not None and ratio_str != "16:9":
         raise ValueError("--story currently supports only the 16:9 canvas")
@@ -459,8 +458,9 @@ def generate_style_preview(
 
 def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Compare three visual directions as covers or 3-page stories.")
+    parser = argparse.ArgumentParser(description="Compare visual directions as covers, 3-page stories, or 8x3 visual_style triptychs.")
     parser.add_argument("--story", type=Path, help="Story JSON (16:9 only; supplies all slide copy and data)")
+    parser.add_argument("--visual-styles", action="store_true", help="Render 8 opt-in 16:9 visual_style presets across cover/diagram/reading roles")
     parser.add_argument("--title", type=str, default="Deterministic Slide Architecture", help="Cover headline")
     parser.add_argument("--subtitle", type=str, default="Dual-track visual synthesis with 16x8 WCAG contrast and native PPTX.", help="Cover subtitle")
     parser.add_argument("--kicker", type=str, default="OTTO-SLIDE PREVIEW", help="Top eyebrow / kicker text")
@@ -476,7 +476,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         res = generate_style_preview(
             args.out, title=args.title, subtitle=args.subtitle, kicker=args.kicker, metric=args.metric,
-            metric_label=args.metric_label, brand_color=args.brand_color, presets=preset_list, ratio=args.ratio, story_path=args.story,
+            metric_label=args.metric_label, brand_color=args.brand_color, presets=preset_list,
+            ratio=args.ratio, story_path=args.story, visual_styles=args.visual_styles,
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)

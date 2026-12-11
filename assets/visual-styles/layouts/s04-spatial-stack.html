@@ -1,0 +1,61 @@
+<!-- slide: {"slide_number": 4, "visual_role": "diagram"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; SPATIAL ARCHITECTURE</p>
+<h2 class="vs-title">三层解耦，让能力<em class="vs-text-shine" style="font-style:normal">分层落地。</em></h2>
+<p class="vs-note">意图规划、受控鉴权与本机文件副作用严格隔离在三个独立平面。</p>
+<svg class="vs-spatial" data-lightbox="true" viewBox="0 0 1696 600" role="img" aria-labelledby="vs04-stack-t vs04-stack-d">
+  <title id="vs04-stack-t">三层悬浮空间架构图</title>
+  <desc id="vs04-stack-d">L1 云端推理层、L2 受控隧道鉴权层与 L3 本机白名单执行层呈 2.5D 等距自上而下叠放，右侧折线直标各层职责并支持三步聚光灯高亮。</desc>
+
+  <!-- Layer 1 (Top): Cloud Intent Plane -->
+  <g data-focus-step="1">
+    <polygon points="460,26 900,84 520,158 80,100" fill="var(--ink)" fill-opacity="0.05" stroke="var(--border)" stroke-width="2.2"/>
+    <polygon points="80,100 520,158 520,168 80,110" fill="var(--ink)" fill-opacity="0.09" stroke="none"/>
+    <polygon points="520,158 900,84 900,94 520,168" fill="var(--ink)" fill-opacity="0.14" stroke="none"/>
+    <text x="490" y="99" text-anchor="middle" fill="var(--ink)" font-size="25" font-weight="700">L1 · 云端推理与意图规划</text>
+    <circle cx="908" cy="84" r="5" fill="var(--ink-muted)"/>
+    <polyline points="914,84 974,56 1046,56" fill="none" stroke="var(--border)" stroke-width="2.2"/>
+    <text x="1064" y="64" fill="var(--ink)" font-size="27" font-weight="700">01 / 云端推理层 · Gemini App</text>
+    <text x="1064" y="104" fill="var(--ink-muted)" font-size="22">解析用户意图与工具调用计划，不直接持久化本地代码仓</text>
+  </g>
+
+  <!-- Conduit L1 -> L2 -->
+  <g data-focus-step="1 2">
+    <path d="M490 164 V240" fill="none" stroke="currentColor" stroke-width="12" stroke-opacity="0.16" stroke-linecap="round"/>
+    <path d="M490 164 V240" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="490" cy="240" r="6" fill="currentColor"/>
+  </g>
+
+  <!-- Layer 2 (Middle Focal): Guarded Bridge & Policy Gate -->
+  <g data-focus-step="2">
+    <ellipse cx="490" cy="290" rx="280" ry="62" fill="currentColor" fill-opacity="0.09" stroke="none"/>
+    <polygon points="460,216 900,274 520,348 80,290" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="3.2"/>
+    <polygon points="80,290 520,348 520,360 80,302" fill="currentColor" fill-opacity="0.24" stroke="none"/>
+    <polygon points="520,348 900,274 900,286 520,360" fill="currentColor" fill-opacity="0.34" stroke="none"/>
+    <text x="490" y="289" text-anchor="middle" fill="var(--ink)" font-size="26" font-weight="700">L2 · 受控隧道与 OAuth 2.1 闸门</text>
+    <circle cx="908" cy="274" r="12" fill="currentColor" fill-opacity="0.20" stroke="none"/>
+    <circle cx="908" cy="274" r="5.5" fill="currentColor"/>
+    <polyline points="916,274 974,246 1046,246" fill="none" stroke="currentColor" stroke-width="2.8"/>
+    <text x="1064" y="254" fill="currentColor" font-size="28" font-weight="700">02 / 受控接入层 · 出站隧道 + PKCE</text>
+    <text x="1064" y="294" fill="var(--ink-muted)" font-size="22">零入站端口暴露，每次工具请求均经授权令牌与目录边界核验</text>
+  </g>
+
+  <!-- Conduit L2 -> L3 -->
+  <g data-focus-step="2 3">
+    <path d="M490 356 V430" fill="none" stroke="currentColor" stroke-width="12" stroke-opacity="0.16" stroke-linecap="round"/>
+    <path d="M490 356 V430" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="490" cy="430" r="6" fill="currentColor"/>
+  </g>
+
+  <!-- Layer 3 (Bottom): Local Windows Sandbox -->
+  <g data-focus-step="3">
+    <polygon points="460,406 900,464 520,538 80,480" fill="var(--ink)" fill-opacity="0.06" stroke="var(--border)" stroke-width="2.4"/>
+    <polygon points="80,480 520,538 520,550 80,492" fill="var(--ink)" fill-opacity="0.11" stroke="none"/>
+    <polygon points="520,538 900,464 900,476 520,550" fill="var(--ink)" fill-opacity="0.16" stroke="none"/>
+    <text x="490" y="479" text-anchor="middle" fill="var(--ink)" font-size="25" font-weight="700">L3 · Windows 白名单与原子沙箱</text>
+    <circle cx="908" cy="464" r="5" fill="var(--ink-muted)"/>
+    <polyline points="914,464 974,436 1046,436" fill="none" stroke="var(--border)" stroke-width="2.2"/>
+    <text x="1064" y="444" fill="var(--ink)" font-size="27" font-weight="700">03 / 本机执行层 · 乐观锁与回收站</text>
+    <text x="1064" y="484" fill="var(--ink-muted)" font-size="22">限定授权目录，SHA-256 精准补丁与两步确认安全删除</text>
+  </g>
+</svg>
+<p class="vs-rail">04 &nbsp;/&nbsp; L1 CLOUD INTENT → L2 GUARDED BRIDGE → L3 LOCAL SANDBOX</p>
