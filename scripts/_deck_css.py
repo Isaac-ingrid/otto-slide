@@ -11,15 +11,18 @@ from typing import Any
 STAGE_CHROME_IDS = frozenset({
     "deck-overview", "deck-controls", "deck-notes-hud",
     "deck-lightbox", "deck-blackout", "deck-presenter",
+    "deck-proofbar", "deck-progress",
 })
 
 
 def load_stage_template(stage_dir: Path) -> str:
-    """Compose `stage.html.tmpl` with modular presenter/lightbox addon fragments."""
+    """Compose `stage.html.tmpl` with modular presenter/lightbox/signature addon fragments."""
     raw = (stage_dir / "stage.html.tmpl").read_text(encoding="utf-8")
     for marker, fname in (
         ("/*__STAGE_ADDONS_CSS__*/", "stage-addons.css.tmpl"),
+        ("/*__STAGE_SIGNATURE_CSS__*/", "stage-signature.css.tmpl"),
         ("<!--__STAGE_ADDONS_HTML__-->", "stage-addons.html.tmpl"),
+        ("/*__STAGE_SIGNATURE_JS__*/", "stage-signature.js.tmpl"),
         ("/*__STAGE_ADDONS_JS__*/", "stage-addons.js.tmpl"),
     ):
         raw = raw.replace(marker, (stage_dir / fname).read_text(encoding="utf-8"))

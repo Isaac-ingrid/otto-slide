@@ -1,4 +1,10 @@
       const presenterOpenBtn = document.getElementById('deck-presenter-btn');
+      const editOpenBtn = document.getElementById('deck-edit-btn');
+      const progressFillEl = document.getElementById('deck-progress-fill');
+      const proofbarEl = document.getElementById('deck-proofbar');
+      const proofCountEl = document.getElementById('deck-proof-count');
+      const proofExportBtn = document.getElementById('deck-proof-export');
+      const proofCloseBtn = document.getElementById('deck-proof-close');
       const lightboxEl = document.getElementById('deck-lightbox');
       const lightboxContent = document.getElementById('deck-lightbox-content');
       const lightboxCaption = document.getElementById('deck-lightbox-caption');
@@ -19,6 +25,216 @@
       const presCurLabel = document.getElementById('presenter-cur-label');
       const presNextLabel = document.getElementById('presenter-next-label');
       const presNotesEl = document.getElementById('presenter-notes');
+      const EDITABLE_SEL = 'h1, h2, h3, p, li, td, th, .vs-metric-val, .vs-metric-unit, .vs-metric-pill';
+      let editMode = false;
+
+      function scaleOverviewThumbs() {{
+        if (!overviewGrid) return;
+        overviewGrid.querySelectorAll('.deck-overview-thumb').forEach((box) => {{
+          const inner = box.querySelector('.deck-overview-thumb-inner');
+          if (!inner) return;
+          const w = box.clientWidth || 260;
+          inner.style.transform = `scale(${{(w / {canvas_w}).toFixed(4)}})`;
+        }});
+      }}
+
+      function buildOverviewGrid() {{
+        if (!overviewGrid) return;
+        overviewGrid.innerHTML = '';
+        const slideIdMaps = [];
+        slides.forEach((sl, idx) => {{
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'deck-overview-card' + (idx === currentIndex ? ' is-current' : '');
+          const thumb = document.createElement('div');
+          thumb.className = 'deck-overview-thumb';
+          const inner = document.createElement('div');
+          inner.className = 'deck-overview-thumb-inner';
+          const clone = sl.cloneNode(true);
+          const idMap = isolateCloneIds(clone, `ov${{idx + 1}}`);
+          if (idMap.size) slideIdMaps.push({{ slideNum: idx + 1, idMap }});
+          clone.classList.add('is-active');
+          clone.classList.remove('is-leaving', 'is-entering');
+          clone.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused, .is-callout-hidden, .is-callout-active').forEach((n) => {{
+            n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused', 'is-callout-hidden', 'is-callout-active');
+          }});
+          markSignaturesFinal(clone);
+          inner.appendChild(clone);
+          thumb.appendChild(inner);
+
+          const meta = document.createElement('div');
+          meta.className = 'deck-overview-meta';
+          const num = document.createElement('span');
+          num.className = 'deck-overview-num';
+          num.textContent = String(idx + 1).padStart(2, '0');
+          const headingEl = sl.querySelector('h1, h2, h3');
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = headingEl ? headingEl.textContent.trim().slice(0, 42) : `Slide ${{idx + 1}}`;
+          meta.appendChild(num);
+          meta.appendChild(titleSpan);
+
+          card.appendChild(thumb);
+          card.appendChild(meta);
+          card.addEventListener('click', (e) => {{
+            e.stopPropagation();
+            toggleOverview(false);
+            goTo(idx, {{ instant: false }});
+          }});
+          overviewGrid.appendChild(card);
+        }});
+        syncOverviewIdStyles(slideIdMaps);
+        requestAnimationFrame(scaleOverviewThumbs);
+      }}
+
+      function toggleOverview(force) {{
+        if (!overviewEl) return;
+        const nextOpen = typeof force === 'boolean' ? force : !overviewOpen;
+        if (nextOpen && editMode) toggleEditMode(false);
+        overviewOpen = nextOpen;
+        if (overviewOpen) buildOverviewGrid();
+        overviewEl.classList.toggle('is-open', overviewOpen);
+        if (gridBtn) gridBtn.setAttribute('aria-pressed', overviewOpen ? 'true' : 'false');
+      }}
+
+      function updateProgressBar() {{
+        if (!progressFillEl || total <= 0) return;
+        const pct = ((currentIndex + 1) / total) * 100;
+        progressFillEl.style.width = `${{Math.max(0, Math.min(100, pct)).toFixed(3)}}%`;
+      }}
+
+      function collectEditableNodes(slideEl) {{
+        if (!slideEl || !slideEl.querySelectorAll) return [];
+        return Array.from(slideEl.querySelectorAll(EDITABLE_SEL)).filter((el) => {{
+          if (el.closest('svg, script, style, template, noscript, aside.notes, .slide-header')) return false;
+          if (el.querySelector('div, table, ul, ol, svg')) return false;
+          return true;
+        }});
+      }}
+
+      function countEditedNodes() {{
+        let changed = 0;
+        slides.forEach((s) => {{
+          s.querySelectorAll('[data-proof-orig]').forEach((el) => {{
+            if ((el.textContent || '') !== (el.getAttribute('data-proof-orig') || '')) changed += 1;
+          }});
+        }});
+        return changed;
+      }}
+
+      function updateProofCount() {{
+        const c = countEditedNodes();
+        if (proofCountEl) proofCountEl.textContent = `${{c}} 处修改`;
+        return c;
+      }}
+
+      function syncActiveSlideEditables() {{
+        slides.forEach((s, idx) => {{
+          const active = editMode && idx === currentIndex;
+          collectEditableNodes(s).forEach((el) => {{
+            if (active) {{
+              if (el.getAttribute('data-proof-orig') === null) {{
+                el.setAttribute('data-proof-orig', el.textContent || '');
+              }}
+              el.setAttribute('contenteditable', 'true');
+              el.setAttribute('spellcheck', 'false');
+            }} else {{
+              el.removeAttribute('contenteditable');
+              el.removeAttribute('spellcheck');
+            }}
+          }});
+        }});
+        updateProofCount();
+      }}
+
+      function toggleEditMode(force) {{
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (presenterMode || overviewOpen || lightboxOpen || blackoutOpen) {{
+          if (force !== false) return false;
+        }}
+        const next = typeof force === 'boolean' ? force : !editMode;
+        if (next === editMode) return editMode;
+        editMode = next;
+        document.body.classList.toggle('edit-mode', editMode);
+        if (proofbarEl) proofbarEl.classList.toggle('is-open', editMode);
+        if (editOpenBtn) editOpenBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
+        if (editMode) {{
+          settleAll();
+          setupClickSteps(slides[currentIndex], true);
+        }} else if (document.activeElement && document.activeElement.isContentEditable) {{
+          try {{ document.activeElement.blur(); }} catch (_e) {{}}
+        }}
+        syncActiveSlideEditables();
+        return editMode;
+      }}
+
+      function buildExportedHtml() {{
+        const clone = document.documentElement.cloneNode(true);
+        clone.removeAttribute('style');
+        clone.querySelectorAll('[contenteditable], [spellcheck], [data-proof-orig]').forEach((el) => {{
+          el.removeAttribute('contenteditable');
+          el.removeAttribute('spellcheck');
+          el.removeAttribute('data-proof-orig');
+        }});
+        clone.querySelectorAll('[data-count-final]').forEach((el) => {{
+          el.textContent = el.getAttribute('data-count-final') || el.textContent;
+          el.removeAttribute('data-count-final');
+        }});
+        clone.querySelectorAll('[data-pulse-dot]').forEach((dot) => {{
+          restorePulseDot(dot);
+          dot.removeAttribute('data-orig-cx');
+          dot.removeAttribute('data-orig-cy');
+          if (!dot.getAttribute('class')) dot.removeAttribute('class');
+          if (!dot.getAttribute('style')) dot.removeAttribute('style');
+        }});
+        clone.querySelectorAll('[data-signature]').forEach((sig) => {{
+          sig.classList.remove('is-final');
+          sig.style.clipPath = '';
+          if (!sig.getAttribute('style')) sig.removeAttribute('style');
+        }});
+        const cBody = clone.querySelector('body');
+        if (cBody) {{
+          cBody.removeAttribute('style');
+          cBody.classList.remove('edit-mode', 'capture-mode', 'presenter-mode');
+        }}
+        const ovStyle = clone.querySelector('#deck-overview-id-styles');
+        if (ovStyle) ovStyle.remove();
+        ['#deck-overview-grid', '#deck-lightbox-content', '#presenter-current-inner', '#presenter-next-inner'].forEach((sel) => {{
+          const box = clone.querySelector(sel);
+          if (box) box.innerHTML = '';
+        }});
+        const cStage = clone.querySelector('#deck-stage');
+        if (cStage) {{
+          cStage.removeAttribute('style');
+          cStage.querySelectorAll('.deck-morph-underlay, .vs-seam-sweeper').forEach((n) => n.remove());
+          Array.from(cStage.querySelectorAll('.slide')).forEach((sl, idx) => {{
+            sl.classList.toggle('is-active', idx === 0);
+            sl.classList.remove('is-leaving', 'is-entering', 'has-focus-active', 'has-seam-pending');
+            sl.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused, .is-callout-hidden, .is-callout-active').forEach((n) => {{
+              n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused', 'is-callout-hidden', 'is-callout-active');
+            }});
+          }});
+        }}
+        clone.querySelectorAll('.deck-proofbar, .deck-lightbox, .deck-blackout, .deck-overview, .deck-notes-hud').forEach((el) => {{
+          el.classList.remove('is-open');
+        }});
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+      }}
+
+      function exportEditedHtml() {{
+        const htmlText = buildExportedHtml();
+        try {{
+          const blob = new Blob([htmlText], {{ type: 'text/html;charset=utf-8' }});
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index-proofread.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 500);
+        }} catch (_e) {{}}
+        return htmlText;
+      }}
 
       function fitPresenterThumbs() {{
         [[presCurVp, presCurInner], [presNextVp, presNextInner]].forEach((pair) => {{
@@ -54,8 +270,8 @@
           nxtClone.classList.add('is-active');
           nxtClone.classList.remove('is-leaving', 'is-entering');
           nxtClone.style.display = 'block';
-          nxtClone.querySelectorAll('.is-step-hidden, .is-focus-dimmed').forEach((n) => {{
-            n.classList.remove('is-step-hidden', 'is-focus-dimmed');
+          nxtClone.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-callout-hidden').forEach((n) => {{
+            n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-callout-hidden');
           }});
           presNextInner.appendChild(nxtClone);
         }} else {{
@@ -113,6 +329,7 @@
 
       function toggleBlackout(force, fromSync) {{
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (editMode) toggleEditMode(false);
         blackoutOpen = typeof force === 'boolean' ? force : !blackoutOpen;
         if (blackoutEl) {{
           blackoutEl.classList.toggle('is-open', blackoutOpen);
@@ -125,12 +342,12 @@
 
       function openLightbox(targetEl) {{
         if (!targetEl || !lightboxEl || !lightboxContent) return false;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed') || presenterMode) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed') || presenterMode || editMode) return false;
         const active = slides[currentIndex];
         lightboxContent.innerHTML = '';
         if (active) {{
           const acs = getComputedStyle(active);
-          ['--bg', '--ink', '--ink-muted', '--accent', '--surface', '--border'].forEach((tok) => {{
+          ['--bg', '--ink', '--ink-muted', '--accent', '--accent-2', '--surface', '--border'].forEach((tok) => {{
             const v = acs.getPropertyValue(tok);
             if (v) lightboxContent.style.setProperty(tok, v.trim());
           }});
@@ -140,6 +357,7 @@
         const clone = targetEl.cloneNode(true);
         isolateCloneIds(clone, 'lightbox');
         clone.removeAttribute('data-lightbox');
+        markSignaturesFinal(clone);
         const tag = (clone.tagName || '').toLowerCase();
         const rect = targetEl.getBoundingClientRect();
         clone.style.position = 'static';
@@ -192,6 +410,7 @@
 
       function openPresenter() {{
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (editMode) toggleEditMode(false);
         if (presenterMode) return true;
         let targetUrl = '?presenter=1';
         try {{
@@ -234,14 +453,10 @@
           if (typeof msg.stepIndex === 'number' && Number.isFinite(msg.stepIndex)) {{
             const targetStep = Math.max(0, Math.trunc(msg.stepIndex));
             while (clickStepIndex < targetStep && hasNextStep()) {{
-              const grp = clickGroups[clickStepIndex++];
-              if (grp.reveal.length) revealClickGroup(grp.reveal);
-              if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+              stepForward();
             }}
             while (clickStepIndex > targetStep && clickStepIndex > 0) {{
-              clickStepIndex -= 1;
-              clickGroups[clickStepIndex].reveal.forEach((el) => el.classList.add('is-step-hidden'));
-              if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+              stepBackward();
             }}
           }}
           if (presenterMode) renderPresenterViews();
@@ -252,6 +467,10 @@
 
       function wireStageAddonControls() {{
         if (presenterOpenBtn) presenterOpenBtn.addEventListener('click', (e) => {{ e.stopPropagation(); openPresenter(); }});
+        if (editOpenBtn) editOpenBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleEditMode(); }});
+        if (proofExportBtn) proofExportBtn.addEventListener('click', (e) => {{ e.stopPropagation(); exportEditedHtml(); }});
+        if (proofCloseBtn) proofCloseBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleEditMode(false); }});
+        stage.addEventListener('input', () => {{ if (editMode) updateProofCount(); }});
         if (lightboxClose) lightboxClose.addEventListener('click', (e) => {{ e.stopPropagation(); closeLightbox(); }});
         if (lightboxEl) lightboxEl.addEventListener('click', (e) => {{
           if (e.target === lightboxEl) {{ e.stopPropagation(); closeLightbox(); }}

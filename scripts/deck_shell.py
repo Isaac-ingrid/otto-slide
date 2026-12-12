@@ -41,6 +41,7 @@ from _deck_css import (
     type_scale_defaults as _type_scale_defaults,
 )
 from _icon_catalog import expand_data_icons
+from _qr_svg import expand_data_qrs
 import _runtime_utils as ru
 from _visual_styles import resolve_style, publish_style_assets
 import verify_contrast as vc
@@ -210,7 +211,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
                     meta["slide_number"] = ds_num
             if "id" not in meta and attrs.get("id", "").strip():
                 meta["id"] = html_lib.unescape(attrs["id"].strip())
-            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
+            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-chrome", "chrome"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
                 if mk not in meta and attrs.get(ak):
                     meta[mk] = html_lib.unescape(attrs[ak])
             if "bg_image" not in meta and "data-bg-image" in attrs:
@@ -232,7 +233,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
 
 
 def serialize_slide_fragment_html(slide: dict[str, Any]) -> str:
-    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "notes", "include_header", "transition", "transition_dur", "visual_role")
+    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "chrome", "notes", "include_header", "transition", "transition_dur", "visual_role")
     meta = {k: slide[k] for k in meta_keys if k in slide and slide[k] is not None}
     parts = [f"<!-- slide: {json.dumps(meta, ensure_ascii=False)} -->"] if meta else []
     if css := str(slide.get("css") or "").strip():
@@ -295,9 +296,10 @@ def assemble_deck_html(
     for idx, raw in enumerate(slides, start=1):
         if not isinstance(raw, dict):
             raise ValueError(f"slides[{idx - 1}] must be an object/dict.")
+        s_num_i = int(raw.get("slide_number") or idx)
         clean_html, clean_notes = _extract_and_strip_notes(str(raw.get("html") or ""), raw.get("notes"))
-        expanded_html = expand_data_icons(clean_html)
-        normalized_slides.append({**raw, "slide_number": int(raw.get("slide_number") or idx), "html": expanded_html, "notes": clean_notes})
+        expanded_html = expand_data_qrs(expand_data_icons(clean_html), slide_num=s_num_i)
+        normalized_slides.append({**raw, "slide_number": s_num_i, "html": expanded_html, "notes": clean_notes})
     normalized_slides.sort(key=lambda s: s["slide_number"])
 
     total_slides = len(normalized_slides)
@@ -318,6 +320,8 @@ def assemble_deck_html(
         **okc.derive_semantic_tokens(default_bg_hex, default_surface, default_ink, default_accent, default_polarity),
         **_type_scale_defaults(canvas_w, canvas_h),
     }
+    if acc2_cfg := str(theme_cfg.get("accent_2") or "").strip():
+        root_tokens["--accent-2"] = acc2_cfg
     if isinstance(theme_cfg.get("tokens"), dict):
         for k, v in theme_cfg["tokens"].items():
             if ks := str(k).strip():
@@ -351,6 +355,7 @@ def assemble_deck_html(
         slide_bg_image = str(slide["bg_image"]).strip() if ("bg_image" in slide and slide["bg_image"] is not None) else default_bg_image
         slide_polarity = str(slide.get("polarity") or (_infer_polarity(slide_bg_hex, base_s_pol) if slide.get("bg") else base_s_pol)).strip().lower()
         slide_tier, slide_density = str(slide.get("tier") or "").strip(), str(slide.get("density") or "").strip()
+        slide_chrome = str(slide.get("chrome") or "").strip().lower()
         slide_notes = str(slide.get("notes") or "").strip()
         any_notes = any_notes or bool(slide_notes)
         slide_transition = str(slide.get("transition") or "auto").strip().lower()
@@ -387,6 +392,7 @@ def assemble_deck_html(
             ' data-variant="inverse"' if is_inv else "",
             f' data-tier="{html_lib.escape(slide_tier, quote=True)}"' if slide_tier else "",
             f' data-density="{html_lib.escape(slide_density, quote=True)}"' if slide_density else "",
+            f' data-chrome="{html_lib.escape(slide_chrome, quote=True)}"' if slide_chrome else "",
             f' data-notes="{html_lib.escape(slide_notes, quote=True)}"' if slide_notes else "",
             f' data-transition="{html_lib.escape(slide_transition, quote=True)}"' if slide_transition != "auto" else "",
             f' data-transition-dur="{slide_transition_dur}"' if slide_transition_dur is not None else "",
@@ -412,6 +418,7 @@ def assemble_deck_html(
         slides_css_section=("\n    /* === Per-Slide CSS === */\n" + "\n\n".join(per_slide_css_blocks) + "\n") if per_slide_css_blocks else "",
         default_polarity=default_polarity, escaped_bg=html_lib.escape(default_bg_hex, quote=True),
         font_style=html_lib.escape(font_style, quote=True), motion_preset=motion_preset, ratio_str=ratio_str,
+        progress_attr="off" if theme_cfg.get("progress_bar") is False else "on",
         sections_html="\n".join(slide_sections), total_slides=total_slides,
         notes_btn_html='    <button type="button" id="deck-notes-btn" title="Speaker notes (S)" aria-label="Toggle speaker notes">N</button>\n' if any_notes else "",
         canvas_w_94=int(canvas_w * 0.94), canvas_h_92=int(canvas_h * 0.92), canvas_w_72=int(canvas_w * 0.72), canvas_h_64=int(canvas_h * 0.64),

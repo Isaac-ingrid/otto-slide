@@ -1,0 +1,158 @@
+    /* === Signature Moments (.is-final deterministic contract) & Focus Glow === */
+    .vs-panel.is-focused {{
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 1px var(--accent), 0 14px 34px rgba(0, 0, 0, 0.14);
+    }}
+
+    svg .is-focused path:not([stroke-opacity]),
+    svg .is-focused line:not([stroke-opacity]),
+    svg .is-focused polyline:not([stroke-opacity]),
+    svg .is-focused polygon:not([stroke-opacity]) {{
+      stroke-opacity: 1;
+    }}
+
+    svg g.is-focused > polygon:first-of-type,
+    svg g.is-focused > rect:first-of-type,
+    svg g.is-focused [data-layer-face="top"] {{
+      stroke: var(--accent);
+      stroke-opacity: 1;
+      stroke-width: 3.2;
+      fill: var(--accent);
+      fill-opacity: 0.16;
+    }}
+
+    svg g.is-focused [data-layer-wire] {{
+      stroke: var(--accent);
+      stroke-opacity: 1;
+      stroke-width: 2.8;
+    }}
+
+    svg g.is-focused [data-layer-dot],
+    svg g.is-focused [data-layer-title] {{
+      fill: var(--accent);
+    }}
+
+    .is-callout-hidden {{
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }}
+
+    .is-callout-active {{
+      opacity: 1 !important;
+      visibility: visible !important;
+      transition: opacity 240ms ease;
+    }}
+
+    body[data-motion="refined"]:not(.capture-mode) [data-signature="seam-sweep"]:not(.is-final),
+    body[data-motion="cinematic"]:not(.capture-mode) [data-signature="seam-sweep"]:not(.is-final) {{
+      clip-path: inset(0 100% 0 0);
+    }}
+
+    body[data-motion="refined"]:not(.capture-mode) .slide.has-seam-pending [data-seam-before],
+    body[data-motion="cinematic"]:not(.capture-mode) .slide.has-seam-pending [data-seam-before] {{
+      filter: saturate(0.32);
+      opacity: 0.76;
+      transition: filter 420ms ease, opacity 420ms ease;
+    }}
+
+    .vs-seam-sweeper {{
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 3px;
+      pointer-events: none;
+      z-index: 15;
+      background: linear-gradient(180deg, transparent 0%, var(--accent) 26%, var(--accent-2, var(--accent)) 74%, transparent 100%);
+      box-shadow: 0 0 18px var(--accent);
+    }}
+
+    @keyframes otto-pulse-packet {{
+      0% {{ offset-distance: 0%; opacity: 0.25; }}
+      14% {{ opacity: 1; }}
+      86% {{ opacity: 1; }}
+      100% {{ offset-distance: 100%; opacity: 0.92; }}
+    }}
+
+    @keyframes otto-endpoint-halo {{
+      0%, 100% {{ transform: scale(1); opacity: 0.20; }}
+      50% {{ transform: scale(1.26); opacity: 0.46; }}
+    }}
+
+    body[data-motion="refined"]:not(.capture-mode) [data-signature="pulse-packet"]:not(.is-final) [data-pulse-dot].has-offset-path,
+    body[data-motion="cinematic"]:not(.capture-mode) [data-signature="pulse-packet"]:not(.is-final) [data-pulse-dot].has-offset-path {{
+      animation: otto-pulse-packet 2.4s cubic-bezier(0.33, 1, 0.68, 1) infinite;
+    }}
+
+    body[data-motion="refined"]:not(.capture-mode) [data-signature="pulse-packet"]:not(.is-final) [data-pulse-ring],
+    body[data-motion="cinematic"]:not(.capture-mode) [data-signature="pulse-packet"]:not(.is-final) [data-pulse-ring] {{
+      transform-box: fill-box;
+      transform-origin: center center;
+      animation: otto-endpoint-halo 2.4s ease-in-out infinite;
+    }}
+
+    [data-signature].is-final,
+    body.capture-mode [data-signature] {{
+      clip-path: none !important;
+      transform: none !important;
+      filter: none !important;
+      opacity: 1 !important;
+    }}
+
+    [data-signature].is-final [data-explode-layer],
+    [data-signature].is-final [data-pulse-dot],
+    [data-signature].is-final [data-pulse-ring],
+    body.capture-mode [data-explode-layer],
+    body.capture-mode [data-pulse-dot],
+    body.capture-mode [data-pulse-ring] {{
+      offset-path: none !important;
+      animation: none !important;
+      transform: none !important;
+      opacity: 1 !important;
+    }}
+
+    body.capture-mode .is-callout-hidden {{
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }}
+
+    @media (prefers-reduced-motion: reduce) {{
+      [data-signature],
+      [data-signature] [data-explode-layer],
+      [data-signature] [data-pulse-dot],
+      [data-signature] [data-pulse-ring] {{
+        clip-path: none !important;
+        offset-path: none !important;
+        animation: none !important;
+        transform: none !important;
+        filter: none !important;
+        opacity: 1 !important;
+      }}
+      .is-callout-hidden {{
+        opacity: 1 !important;
+        visibility: visible !important;
+      }}
+    }}
+
+    @media print {{
+      [data-signature],
+      [data-signature] [data-explode-layer],
+      [data-signature] [data-pulse-dot],
+      [data-signature] [data-pulse-ring] {{
+        clip-path: none !important;
+        offset-path: none !important;
+        animation: none !important;
+        transform: none !important;
+        filter: none !important;
+        opacity: 1 !important;
+      }}
+      .is-callout-hidden {{
+        opacity: 1 !important;
+        visibility: visible !important;
+      }}
+      .vs-seam-sweeper {{
+        display: none !important;
+      }}
+    }}

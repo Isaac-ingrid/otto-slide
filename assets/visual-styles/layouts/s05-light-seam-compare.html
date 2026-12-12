@@ -3,7 +3,7 @@
 <h2 class="vs-title">从手工搬运，到<em class="vs-text-shine" style="font-style:normal">本机原子闭环。</em></h2>
 <p class="vs-note">以垂直光缝切分新旧工作流：消除跨窗口复制粘贴与无锁整文件覆盖。</p>
 
-<div class="vs-compare-col vs-compare-base" style="left:5.8%">
+<div class="vs-compare-col vs-compare-base" data-seam-before="true" style="left:5.8%">
   <p class="vs-compare-tag">BEFORE &nbsp;/&nbsp; 手工上下文搬运</p>
   <div class="vs-metric"><span class="vs-metric-val">6+</span><span class="vs-metric-unit">MANUAL HOPS</span><span class="vs-metric-pill">DRIFT PRONE</span></div>
   <h3>跨窗口粘贴与整文件覆写</h3>
@@ -11,18 +11,18 @@
   <p class="vs-compare-item">整段回贴覆盖源文件，缺少基线哈希校验、Git 只读探针与回收站兜底。</p>
 </div>
 
-<svg class="vs-vseam" viewBox="0 0 80 520" role="img" aria-labelledby="vs05-seam-t vs05-seam-d">
+<svg class="vs-vseam" data-seam-bar="true" viewBox="0 0 80 520" role="img" aria-labelledby="vs05-seam-t vs05-seam-d">
   <title id="vs05-seam-t">工作流演进垂直光缝</title>
-  <desc id="vs05-seam-d">垂直光缝分隔手工搬运基线与受控本机闭环，中心信标箭头指向演进后方案。</desc>
+  <desc id="vs05-seam-d">双色相垂直光缝分隔手工搬运基线与受控本机闭环，中心信标箭头指向演进后方案。</desc>
   <line x1="40" y1="16" x2="40" y2="504" stroke="var(--border)" stroke-width="1.5"/>
-  <line x1="40" y1="86" x2="40" y2="434" stroke="currentColor" stroke-width="10" stroke-opacity="0.15" stroke-linecap="round"/>
+  <line x1="40" y1="86" x2="40" y2="434" stroke="var(--accent-2, currentColor)" stroke-width="10" stroke-opacity="0.16" stroke-linecap="round"/>
   <path d="M40 112 V236 M40 284 V408" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
-  <circle cx="40" cy="260" r="29" fill="currentColor" fill-opacity="0.14" stroke="none"/>
+  <circle cx="40" cy="260" r="29" fill="var(--accent-2, currentColor)" fill-opacity="0.16" stroke="none"/>
   <circle cx="40" cy="260" r="19" fill="var(--bg)" stroke="currentColor" stroke-width="2.4"/>
   <path d="M33 260H47 M41 254L47 260L41 266" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 
-<div class="vs-compare-col vs-panel" style="left:54.7%">
+<div class="vs-compare-col vs-panel" data-signature="seam-sweep" data-seam-after="true" style="left:54.7%">
   <p class="vs-compare-tag is-after">AFTER &nbsp;/&nbsp; 受控本机闭环</p>
   <div class="vs-metric"><span class="vs-metric-val">1</span><span class="vs-metric-unit">GUARDED LOOP</span><span class="vs-metric-pill">SHA-256 + TRASH</span></div>
   <h3>按需查仓与乐观锁精准补丁</h3>

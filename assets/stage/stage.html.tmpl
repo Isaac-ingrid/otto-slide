@@ -475,6 +475,7 @@
     }}
 
 /*__STAGE_ADDONS_CSS__*/
+/*__STAGE_SIGNATURE_CSS__*/
 
     .deck-tapzones {{
       position: fixed;
@@ -588,6 +589,8 @@
       .deck-tapzones,
       .deck-notes-hud,
       .deck-overview,
+      .deck-progress,
+      .deck-proofbar,
       .deck-lightbox,
       .deck-blackout,
       .deck-presenter,
@@ -597,7 +600,7 @@
     }}
 {global_css_section}{slides_css_section}  </style>
 </head>
-<body data-polarity="{default_polarity}" data-bg="{escaped_bg}" data-font-style="{font_style}" data-motion="{motion_preset}" data-ratio="{ratio_str}" data-canvas="{canvas_w}x{canvas_h}">
+<body data-polarity="{default_polarity}" data-bg="{escaped_bg}" data-font-style="{font_style}" data-motion="{motion_preset}" data-progress="{progress_attr}" data-ratio="{ratio_str}" data-canvas="{canvas_w}x{canvas_h}">
   <main class="deck-viewport">
     <div class="deck-stage" id="deck-stage">
 {sections_html}
@@ -629,7 +632,8 @@
     <button type="button" id="deck-prev" aria-label="Previous slide">&#8592;</button>
     <span class="ctrl-counter" id="deck-counter">01 / {total_slides:02d}</span>
     <button type="button" id="deck-next" aria-label="Next slide">&#8594;</button>
-{notes_btn_html}    <button type="button" id="deck-presenter-btn" title="Presenter view (P)" aria-label="Open dual-window presenter view">P</button>
+{notes_btn_html}    <button type="button" id="deck-edit-btn" title="Inline proofread (E)" aria-label="Toggle inline proofreading">E</button>
+    <button type="button" id="deck-presenter-btn" title="Presenter view (P)" aria-label="Open dual-window presenter view">P</button>
     <button type="button" id="deck-grid-btn" title="Overview grid (O)" aria-label="Toggle slide overview">&#8862;</button>
   </nav>
 
@@ -750,182 +754,6 @@
       function toggleNotes(force) {{
         notesOpen = typeof force === 'boolean' ? force : !notesOpen;
         syncNotesHud();
-      }}
-
-      function isolateCloneIds(root, suffix) {{
-        const idMap = new Map();
-        if (!root || !root.querySelectorAll) return idMap;
-        const register = (el) => {{
-          if (!el || !el.getAttribute) return;
-          const oldId = (el.getAttribute('id') || '').trim();
-          if (!oldId) return;
-          const newId = `${{oldId}}-${{suffix}}`;
-          idMap.set(oldId, newId);
-          el.setAttribute('id', newId);
-        }};
-        register(root);
-        root.querySelectorAll('[id]').forEach(register);
-        if (!idMap.size) return idMap;
-        const listAttrs = ['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'headers'];
-        const singleAttrs = ['for', 'aria-activedescendant'];
-        const urlAttrs = ['style', 'fill', 'stroke', 'clip-path', 'mask', 'filter', 'marker-start', 'marker-mid', 'marker-end'];
-        const rewriteUrls = (val) => val.replace(/url\(\s*(['"]?)#([a-zA-Z0-9_.:-]+)\1\s*\)/gi, (m, q, id) => (
-          idMap.has(id) ? `url(${{q}}#${{idMap.get(id)}}${{q}})` : m
-        ));
-        const allNodes = [root, ...Array.from(root.querySelectorAll('*'))];
-        allNodes.forEach((el) => {{
-          if (!el || !el.getAttribute) return;
-          listAttrs.forEach((attr) => {{
-            const raw = el.getAttribute(attr);
-            if (raw) {{
-              const mapped = raw.split(/\s+/).filter(Boolean).map((t) => idMap.get(t) || t).join(' ');
-              if (mapped !== raw) el.setAttribute(attr, mapped);
-            }}
-          }});
-          singleAttrs.forEach((attr) => {{
-            const raw = el.getAttribute(attr);
-            if (raw && idMap.has(raw)) el.setAttribute(attr, idMap.get(raw));
-          }});
-          ['href', 'xlink:href'].forEach((attr) => {{
-            const raw = (el.getAttribute(attr) || '').trim();
-            if (raw.startsWith('#') && idMap.has(raw.slice(1))) el.setAttribute(attr, `#${{idMap.get(raw.slice(1))}}`);
-          }});
-          urlAttrs.forEach((attr) => {{
-            const raw = el.getAttribute(attr);
-            if (raw && raw.toLowerCase().includes('url(')) {{
-              const mapped = rewriteUrls(raw);
-              if (mapped !== raw) el.setAttribute(attr, mapped);
-            }}
-          }});
-        }});
-        return idMap;
-      }}
-
-      function syncOverviewIdStyles(slideIdMaps) {{
-        let styleEl = document.getElementById('deck-overview-id-styles');
-        const mapBySlide = new Map();
-        (slideIdMaps || []).forEach((entry) => {{
-          if (entry && entry.idMap && entry.idMap.size) mapBySlide.set(String(entry.slideNum), entry.idMap);
-        }});
-        if (!mapBySlide.size) {{
-          if (styleEl) styleEl.textContent = '';
-          return;
-        }}
-        const rewriteWithMap = (text, idMap) => text
-          .replace(/#([a-zA-Z_][a-zA-Z0-9_-]*)/g, (m, id) => (idMap.has(id) ? `#${{idMap.get(id)}}` : m))
-          .replace(/url\(\s*(['"]?)#([a-zA-Z0-9_.:-]+)\1\s*\)/gi, (m, q, id) => (
-            idMap.has(id) ? `url(${{q}}#${{idMap.get(id)}}${{q}})` : m
-          ));
-        const extraRules = [];
-        const visitRules = (rules) => {{
-          if (!rules) return;
-          for (let i = 0; i < rules.length; i++) {{
-            const rule = rules[i];
-            if (rule.cssRules && rule.conditionText) {{
-              visitRules(rule.cssRules);
-              continue;
-            }}
-            const selText = rule.selectorText || '';
-            const cssText = rule.cssText || '';
-            if (!selText || (!selText.includes('#') && !cssText.toLowerCase().includes('url(#'))) continue;
-            const bIdx = cssText.indexOf('{{');
-            if (bIdx < 0) continue;
-            const bodyPart = cssText.slice(bIdx);
-            selText.split(',').forEach((rawSel) => {{
-              const s = rawSel.trim();
-              if (!s) return;
-              const mScoped = s.match(/\.slide\[data-slide="(\d+)"\]/);
-              if (mScoped) {{
-                const idMap = mapBySlide.get(mScoped[1]);
-                if (!idMap) return;
-                const mappedSel = rewriteWithMap(s, idMap);
-                const mappedBody = rewriteWithMap(bodyPart, idMap);
-                if (mappedSel !== s || mappedBody !== bodyPart) extraRules.push(`#deck-overview ${{mappedSel}} ${{mappedBody}}`);
-              }} else {{
-                mapBySlide.forEach((idMap) => {{
-                  const mappedSel = rewriteWithMap(s, idMap);
-                  const mappedBody = rewriteWithMap(bodyPart, idMap);
-                  if (mappedSel !== s || mappedBody !== bodyPart) extraRules.push(`#deck-overview ${{mappedSel}} ${{mappedBody}}`);
-                }});
-              }}
-            }});
-          }}
-        }};
-        Array.from(document.styleSheets || []).forEach((sheet) => {{
-          if (sheet.ownerNode && sheet.ownerNode.id === 'deck-overview-id-styles') return;
-          try {{ visitRules(sheet.cssRules); }} catch (_e) {{}}
-        }});
-        if (!styleEl) {{
-          styleEl = document.createElement('style');
-          styleEl.id = 'deck-overview-id-styles';
-          document.head.appendChild(styleEl);
-        }}
-        styleEl.textContent = extraRules.join('\n');
-      }}
-
-      function scaleOverviewThumbs() {{
-        if (!overviewGrid) return;
-        overviewGrid.querySelectorAll('.deck-overview-thumb').forEach((box) => {{
-          const inner = box.querySelector('.deck-overview-thumb-inner');
-          if (!inner) return;
-          const w = box.clientWidth || 260;
-          inner.style.transform = `scale(${{(w / {canvas_w}).toFixed(4)}})`;
-        }});
-      }}
-
-      function buildOverviewGrid() {{
-        if (!overviewGrid) return;
-        overviewGrid.innerHTML = '';
-        const slideIdMaps = [];
-        slides.forEach((sl, idx) => {{
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = 'deck-overview-card' + (idx === currentIndex ? ' is-current' : '');
-          const thumb = document.createElement('div');
-          thumb.className = 'deck-overview-thumb';
-          const inner = document.createElement('div');
-          inner.className = 'deck-overview-thumb-inner';
-          const clone = sl.cloneNode(true);
-          const idMap = isolateCloneIds(clone, `ov${{idx + 1}}`);
-          if (idMap.size) slideIdMaps.push({{ slideNum: idx + 1, idMap }});
-          clone.classList.add('is-active');
-          clone.classList.remove('is-leaving', 'is-entering');
-          clone.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused').forEach((n) => {{
-            n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused');
-          }});
-          inner.appendChild(clone);
-          thumb.appendChild(inner);
-
-          const meta = document.createElement('div');
-          meta.className = 'deck-overview-meta';
-          const num = document.createElement('span');
-          num.className = 'deck-overview-num';
-          num.textContent = String(idx + 1).padStart(2, '0');
-          const headingEl = sl.querySelector('h1, h2, h3');
-          const titleSpan = document.createElement('span');
-          titleSpan.textContent = headingEl ? headingEl.textContent.trim().slice(0, 42) : `Slide ${{idx + 1}}`;
-          meta.appendChild(num);
-          meta.appendChild(titleSpan);
-
-          card.appendChild(thumb);
-          card.appendChild(meta);
-          card.addEventListener('click', (e) => {{
-            e.stopPropagation();
-            toggleOverview(false);
-            goTo(idx, {{ instant: false }});
-          }});
-          overviewGrid.appendChild(card);
-        }});
-        syncOverviewIdStyles(slideIdMaps);
-        requestAnimationFrame(scaleOverviewThumbs);
-      }}
-
-      function toggleOverview(force) {{
-        if (!overviewEl) return;
-        overviewOpen = typeof force === 'boolean' ? force : !overviewOpen;
-        if (overviewOpen) buildOverviewGrid();
-        overviewEl.classList.toggle('is-open', overviewOpen);
-        if (gridBtn) gridBtn.setAttribute('aria-pressed', overviewOpen ? 'true' : 'false');
       }}
 
       function getStageCoords(el) {{
@@ -1194,20 +1022,25 @@
         return maxEnd;
       }}
 
+/*__STAGE_SIGNATURE_JS__*/
+
       function setupClickSteps(slideEl, revealAll) {{
         clickGroups = [];
         focusAllEls = [];
+        calloutAllEls = [];
         clickStepIndex = 0;
         slides.forEach((s) => {{
           s.querySelectorAll('.is-step-hidden').forEach((n) => n.classList.remove('is-step-hidden'));
         }});
         clearFocusClasses();
-        if (!slideEl || revealAll || isMotionDisabled()) return;
+        clearCalloutClasses();
         const byOrder = new Map();
         const ensureOrder = (k) => {{
-          if (!byOrder.has(k)) byOrder.set(k, {{ order: k, reveal: [], focus: [] }});
+          if (!byOrder.has(k)) byOrder.set(k, {{ order: k, reveal: [], focus: [], callouts: [], signatures: [] }});
           return byOrder.get(k);
         }};
+        armSlideSignatures(slideEl, ensureOrder, Boolean(revealAll));
+        if (!slideEl || revealAll || isMotionDisabled()) return;
         const rawClickEls = Array.from(slideEl.querySelectorAll('[data-anim-trigger="click"]')).filter(
           (el) => (el.getAttribute('data-anim') || 'float-up').toLowerCase() !== 'none'
         );
@@ -1223,6 +1056,14 @@
           if (!steps.length) return;
           focusAllEls.push(el);
           steps.forEach((k) => ensureOrder(k).focus.push(el));
+        }});
+        const rawCalloutEls = Array.from(slideEl.querySelectorAll('[data-step-callout]'));
+        rawCalloutEls.forEach((el) => {{
+          const steps = parseFocusSteps(el.getAttribute('data-step-callout'));
+          if (!steps.length) return;
+          calloutAllEls.push(el);
+          el.classList.add('is-callout-hidden');
+          steps.forEach((k) => ensureOrder(k).callouts.push(el));
         }});
         clickGroups = Array.from(byOrder.keys()).sort((a, b) => a - b).map((k) => byOrder.get(k));
       }}
@@ -1272,7 +1113,11 @@
           items = collectAutoEntranceTargets(slideEl, morphMatchedSet);
         }}
 
-        let maxEnd = Math.max(runSvgDataDraws(slideEl, baseDelayMs + 80), runCountUps(slideEl, baseDelayMs + 40));
+        let maxEnd = Math.max(
+          runSvgDataDraws(slideEl, baseDelayMs + 80),
+          runCountUps(slideEl, baseDelayMs + 40),
+          runSignatureEntrances(slideEl, baseDelayMs + 20)
+        );
         items.forEach((item) => {{
           const delay = item.delay !== null ? baseDelayMs + item.delay : baseDelayMs + (item.order - 1) * cfg.stagger;
           const dur = item.dur !== null ? item.dur : cfg.enter;
@@ -1317,6 +1162,8 @@
         }}
         document.body.setAttribute('data-polarity', pol);
         if (counterEl) counterEl.textContent = formatCounter(clamped);
+        updateProgressBar();
+        if (editMode) syncActiveSlideEditables();
         syncNotesHud();
         if (window.parent && window.parent !== window && clamped !== lastNotifiedSlideIndex) {{
           lastNotifiedSlideIndex = clamped;
@@ -1488,7 +1335,9 @@
         if (!hasNextStep()) return false;
         const grp = clickGroups[clickStepIndex++];
         if (grp.reveal.length) revealClickGroup(grp.reveal);
+        if (grp.signatures && grp.signatures.length) revealSignatureGroup(grp.signatures);
         if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+        if (calloutAllEls.length) applyCalloutsForStepIndex(clickStepIndex);
         if (presenterMode) renderPresenterViews();
         broadcastDeckState();
         return true;
@@ -1496,8 +1345,11 @@
       function stepBackward() {{
         if (clickStepIndex <= 0) return false;
         clickStepIndex -= 1;
-        clickGroups[clickStepIndex].reveal.forEach((el) => el.classList.add('is-step-hidden'));
+        const grp = clickGroups[clickStepIndex];
+        grp.reveal.forEach((el) => el.classList.add('is-step-hidden'));
+        if (grp.signatures && grp.signatures.length) rewindSignatureGroup(grp.signatures);
         if (focusAllEls.length) applyFocusForStepIndex(clickStepIndex);
+        if (calloutAllEls.length) applyCalloutsForStepIndex(clickStepIndex);
         if (presenterMode) renderPresenterViews();
         broadcastDeckState();
         return true;
@@ -1579,11 +1431,13 @@
       window.addEventListener('resize', fitStage);
       window.addEventListener('mousemove', pokeControls, {{ passive: true }});
       window.addEventListener('beforeprint', () => {{
+        toggleEditMode(false);
         closeLightbox();
         toggleBlackout(false, true);
         toggleOverview(false);
         settleAll();
         setupClickSteps(null, true);
+        markSignaturesFinal(stage);
       }});
 
       let lastSwipeAt = 0;
@@ -1599,20 +1453,20 @@
       wireStageAddonControls();
       if (tapPrev) tapPrev.addEventListener('click', (e) => {{
         e.stopPropagation();
-        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode) return;
+        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
         prev();
       }});
       if (tapNext) tapNext.addEventListener('click', (e) => {{
         e.stopPropagation();
-        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode) return;
+        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
         next();
       }});
 
       document.addEventListener('touchstart', (e) => {{
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-notes-hud, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
@@ -1622,7 +1476,7 @@
       document.addEventListener('touchend', (e) => {{
         if (!touchTracking) return;
         touchTracking = false;
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
         if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
@@ -1635,6 +1489,11 @@
 
       document.addEventListener('keydown', (e) => {{
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (e.key === 'Escape' && editMode) {{
+          e.preventDefault();
+          toggleEditMode(false);
+          return;
+        }}
         const tag = (e.target && e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
         if (e.key === 'Escape') {{
@@ -1644,8 +1503,16 @@
           if (notesOpen) {{ e.preventDefault(); toggleNotes(false); return; }}
           return;
         }}
+        if (editMode) {{
+          if (e.key === 'e' || e.key === 'E') {{ e.preventDefault(); toggleEditMode(false); }}
+          return;
+        }}
         if (lightboxOpen) return;
-        if (e.key === 'p' || e.key === 'P') {{
+        if ((e.key === 'e' || e.key === 'E') && !presenterMode && !overviewOpen && !blackoutOpen) {{
+          e.preventDefault();
+          toggleEditMode();
+          return;
+        }} else if (e.key === 'p' || e.key === 'P') {{
           e.preventDefault();
           openPresenter();
           return;
@@ -1682,7 +1549,7 @@
       }});
 
       document.addEventListener('click', (e) => {{
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || Date.now() - lastSwipeAt < 350) return;
+        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
         const lbTarget = e.target && e.target.closest ? e.target.closest('.slide.is-active [data-lightbox]') : null;
         if (lbTarget) {{
@@ -1691,7 +1558,7 @@
           openLightbox(lbTarget);
           return;
         }}
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-proofbar, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         const ratio = e.clientX / Math.max(1, window.innerWidth);
         if (ratio < 0.25) prev();
         else next();
@@ -1724,7 +1591,7 @@
       }});
 
       window.deckApi = {{
-        version: 4,
+        version: 5,
         goTo: (n, opts) => goTo((n || 1) - 1, opts),
         next,
         prev,
@@ -1735,8 +1602,14 @@
         stepCount: () => clickGroups.length,
         replay,
         settle: settleAll,
+        settleSignatures: () => markSignaturesFinal(stage),
         toggleOverview,
         toggleNotes,
+        toggleEditMode,
+        isEditMode: () => editMode,
+        editCount: () => countEditedNodes(),
+        exportEditedHtml: buildExportedHtml,
+        progressPercent: () => (progressFillEl ? parseFloat(progressFillEl.style.width || '0') : 0),
         openPresenter,
         isPresenterMode: () => presenterMode,
         channelName: () => syncChannelName,

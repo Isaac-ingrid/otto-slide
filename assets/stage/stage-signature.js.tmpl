@@ -1,0 +1,305 @@
+      let calloutAllEls = [];
+
+      function isolateCloneIds(root, suffix) {{
+        const idMap = new Map();
+        if (!root || !root.querySelectorAll) return idMap;
+        const register = (el) => {{
+          if (!el || !el.getAttribute) return;
+          const oldId = (el.getAttribute('id') || '').trim();
+          if (!oldId) return;
+          const newId = `${{oldId}}-${{suffix}}`;
+          idMap.set(oldId, newId);
+          el.setAttribute('id', newId);
+        }};
+        register(root);
+        root.querySelectorAll('[id]').forEach(register);
+        if (!idMap.size) return idMap;
+        const listAttrs = ['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'headers'];
+        const singleAttrs = ['for', 'aria-activedescendant', 'data-pulse-dot'];
+        const urlAttrs = ['style', 'fill', 'stroke', 'clip-path', 'mask', 'filter', 'marker-start', 'marker-mid', 'marker-end'];
+        const rewriteUrls = (val) => val.replace(/url\(\s*(['"]?)#([a-zA-Z0-9_.:-]+)\1\s*\)/gi, (m, q, id) => (
+          idMap.has(id) ? `url(${{q}}#${{idMap.get(id)}}${{q}})` : m
+        ));
+        const allNodes = [root, ...Array.from(root.querySelectorAll('*'))];
+        allNodes.forEach((el) => {{
+          if (!el || !el.getAttribute) return;
+          listAttrs.forEach((attr) => {{
+            const raw = el.getAttribute(attr);
+            if (raw) {{
+              const mapped = raw.split(/\s+/).filter(Boolean).map((t) => idMap.get(t) || t).join(' ');
+              if (mapped !== raw) el.setAttribute(attr, mapped);
+            }}
+          }});
+          singleAttrs.forEach((attr) => {{
+            const raw = el.getAttribute(attr);
+            if (raw && idMap.has(raw)) el.setAttribute(attr, idMap.get(raw));
+          }});
+          ['href', 'xlink:href'].forEach((attr) => {{
+            const raw = (el.getAttribute(attr) || '').trim();
+            if (raw.startsWith('#') && idMap.has(raw.slice(1))) el.setAttribute(attr, `#${{idMap.get(raw.slice(1))}}`);
+          }});
+          urlAttrs.forEach((attr) => {{
+            const raw = el.getAttribute(attr);
+            if (raw && raw.toLowerCase().includes('url(')) {{
+              const mapped = rewriteUrls(raw);
+              if (mapped !== raw) el.setAttribute(attr, mapped);
+            }}
+          }});
+        }});
+        return idMap;
+      }}
+
+      function syncOverviewIdStyles(slideIdMaps) {{
+        let styleEl = document.getElementById('deck-overview-id-styles');
+        const mapBySlide = new Map();
+        (slideIdMaps || []).forEach((entry) => {{
+          if (entry && entry.idMap && entry.idMap.size) mapBySlide.set(String(entry.slideNum), entry.idMap);
+        }});
+        if (!mapBySlide.size) {{
+          if (styleEl) styleEl.textContent = '';
+          return;
+        }}
+        const rewriteWithMap = (text, idMap) => text
+          .replace(/#([a-zA-Z_][a-zA-Z0-9_-]*)/g, (m, id) => (idMap.has(id) ? `#${{idMap.get(id)}}` : m))
+          .replace(/url\(\s*(['"]?)#([a-zA-Z0-9_.:-]+)\1\s*\)/gi, (m, q, id) => (
+            idMap.has(id) ? `url(${{q}}#${{idMap.get(id)}}${{q}})` : m
+          ));
+        const extraRules = [];
+        const visitRules = (rules) => {{
+          if (!rules) return;
+          for (let i = 0; i < rules.length; i++) {{
+            const rule = rules[i];
+            if (rule.cssRules && rule.conditionText) {{
+              visitRules(rule.cssRules);
+              continue;
+            }}
+            const selText = rule.selectorText || '';
+            const cssText = rule.cssText || '';
+            if (!selText || (!selText.includes('#') && !cssText.toLowerCase().includes('url(#'))) continue;
+            const bIdx = cssText.indexOf('{{');
+            if (bIdx < 0) continue;
+            const bodyPart = cssText.slice(bIdx);
+            selText.split(',').forEach((rawSel) => {{
+              const s = rawSel.trim();
+              if (!s) return;
+              const mScoped = s.match(/\.slide\[data-slide="(\d+)"\]/);
+              if (mScoped) {{
+                const idMap = mapBySlide.get(mScoped[1]);
+                if (!idMap) return;
+                const mappedSel = rewriteWithMap(s, idMap);
+                const mappedBody = rewriteWithMap(bodyPart, idMap);
+                if (mappedSel !== s || mappedBody !== bodyPart) extraRules.push(`#deck-overview ${{mappedSel}} ${{mappedBody}}`);
+              }} else {{
+                mapBySlide.forEach((idMap) => {{
+                  const mappedSel = rewriteWithMap(s, idMap);
+                  const mappedBody = rewriteWithMap(bodyPart, idMap);
+                  if (mappedSel !== s || mappedBody !== bodyPart) extraRules.push(`#deck-overview ${{mappedSel}} ${{mappedBody}}`);
+                }});
+              }}
+            }});
+          }}
+        }};
+        Array.from(document.styleSheets || []).forEach((sheet) => {{
+          if (sheet.ownerNode && sheet.ownerNode.id === 'deck-overview-id-styles') return;
+          try {{ visitRules(sheet.cssRules); }} catch (_e) {{}}
+        }});
+        if (!styleEl) {{
+          styleEl = document.createElement('style');
+          styleEl.id = 'deck-overview-id-styles';
+          document.head.appendChild(styleEl);
+        }}
+        styleEl.textContent = extraRules.join('\n');
+      }}
+
+      function restorePulseDot(dot) {{
+        if (!dot || !dot.getAttribute) return;
+        const ox = dot.getAttribute('data-orig-cx');
+        const oy = dot.getAttribute('data-orig-cy');
+        if (ox !== null) dot.setAttribute('cx', ox);
+        if (oy !== null) dot.setAttribute('cy', oy);
+        dot.style.offsetPath = '';
+        dot.classList.remove('has-offset-path');
+      }}
+
+      function markSignaturesFinal(rootEl) {{
+        const scope = rootEl || stage;
+        if (!scope) return;
+        const sigs = [];
+        if (scope.hasAttribute && scope.hasAttribute('data-signature')) sigs.push(scope);
+        if (scope.querySelectorAll) {{
+          scope.querySelectorAll('[data-signature]').forEach((n) => sigs.push(n));
+          scope.querySelectorAll('.vs-seam-sweeper').forEach((n) => n.remove());
+          scope.querySelectorAll('.has-seam-pending').forEach((n) => n.classList.remove('has-seam-pending'));
+        }}
+        if (scope.classList) scope.classList.remove('has-seam-pending');
+        sigs.forEach((el) => {{
+          el.classList.add('is-final');
+          el.style.clipPath = '';
+          if (el.querySelectorAll) {{
+            el.querySelectorAll('[data-explode-layer]').forEach((ly) => {{ ly.style.transform = ''; ly.style.opacity = ''; }});
+            el.querySelectorAll('[data-pulse-dot]').forEach(restorePulseDot);
+          }}
+        }});
+      }}
+
+      function clearCalloutClasses() {{
+        slides.forEach((s) => {{
+          s.querySelectorAll('.is-callout-hidden, .is-callout-active').forEach((n) => {{
+            n.classList.remove('is-callout-hidden', 'is-callout-active');
+          }});
+        }});
+      }}
+
+      function applyCalloutsForStepIndex(stepIdx) {{
+        slides.forEach((s) => {{
+          s.querySelectorAll('.is-callout-active').forEach((n) => n.classList.remove('is-callout-active'));
+        }});
+        if (!calloutAllEls.length || isMotionDisabled()) {{
+          clearCalloutClasses();
+          return;
+        }}
+        let activeOrder = 0;
+        if (stepIdx > 0) {{
+          for (let i = Math.min(stepIdx - 1, clickGroups.length - 1); i >= 0; i--) {{
+            if (clickGroups[i] && (clickGroups[i].focus.length > 0 || clickGroups[i].callouts.length > 0)) {{
+              activeOrder = clickGroups[i].order;
+              break;
+            }}
+          }}
+        }}
+        calloutAllEls.forEach((el) => {{
+          const steps = parseFocusSteps(el.getAttribute('data-step-callout'));
+          if (activeOrder > 0 && steps.includes(activeOrder)) {{
+            el.classList.remove('is-callout-hidden');
+            el.classList.add('is-callout-active');
+          }} else {{
+            el.classList.remove('is-callout-active');
+            el.classList.add('is-callout-hidden');
+          }}
+        }});
+      }}
+
+      function armSlideSignatures(slideEl, ensureOrder, revealAll) {{
+        slides.forEach((s) => {{
+          if (s !== slideEl) markSignaturesFinal(s);
+        }});
+        if (!slideEl || revealAll || isMotionDisabled()) {{
+          markSignaturesFinal(slideEl);
+          return;
+        }}
+        slideEl.querySelectorAll('[data-signature]').forEach((sig) => {{
+          const kind = (sig.getAttribute('data-signature') || '').trim().toLowerCase();
+          if (kind === 'seam-sweep') {{
+            sig.classList.remove('is-final');
+            slideEl.classList.add('has-seam-pending');
+            ensureOrder(1).signatures.push(sig);
+          }} else if (kind === 'spatial-explode') {{
+            sig.classList.remove('is-final');
+          }} else if (kind === 'pulse-packet') {{
+            sig.classList.remove('is-final');
+            const canOffset = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('offset-path', 'path("M0 0 L10 10")');
+            sig.querySelectorAll('[data-pulse-dot]').forEach((dot) => {{
+              if (dot.getAttribute('data-orig-cx') === null) {{
+                dot.setAttribute('data-orig-cx', dot.getAttribute('cx') || '0');
+                dot.setAttribute('data-orig-cy', dot.getAttribute('cy') || '0');
+              }}
+              const pid = (dot.getAttribute('data-pulse-dot') || '').trim();
+              if (!canOffset || !pid) return;
+              const pathEl = Array.from(slideEl.querySelectorAll('[id]')).find((n) => n.id === pid) || document.getElementById(pid);
+              const d = pathEl ? (pathEl.getAttribute('d') || '').trim() : '';
+              if (d) {{
+                dot.setAttribute('cx', '0');
+                dot.setAttribute('cy', '0');
+                dot.style.offsetPath = `path("${{d.replace(/"/g, '')}}")`;
+                dot.classList.add('has-offset-path');
+              }}
+            }});
+          }}
+        }});
+      }}
+
+      function runSignatureEntrances(slideEl, baseDelayMs) {{
+        if (!slideEl || isMotionDisabled() || typeof slideEl.animate !== 'function') {{
+          markSignaturesFinal(slideEl);
+          return 0;
+        }}
+        let maxEnd = 0;
+        slideEl.querySelectorAll('[data-signature="spatial-explode"]').forEach((sig) => {{
+          const layers = Array.from(sig.querySelectorAll('[data-explode-layer]'));
+          if (!layers.length) {{
+            sig.classList.add('is-final');
+            return;
+          }}
+          const dur = getMotionPreset() === 'cinematic' ? 760 : 620;
+          const delay = Math.max(0, baseDelayMs || 0);
+          maxEnd = Math.max(maxEnd, delay + dur);
+          addCleanup(() => sig.classList.add('is-final'));
+          layers.forEach((ly) => {{
+            const idx = parseInt(ly.getAttribute('data-explode-layer') || '2', 10);
+            const dy = idx === 1 ? 28 : (idx === 3 ? -28 : 0);
+            const anim = trackAnim(ly.animate(
+              [
+                {{ transform: `translateY(${{dy}}px)`, opacity: idx === 2 ? 0.82 : 0.45 }},
+                {{ transform: 'translateY(0px)', opacity: 1 }},
+              ],
+              {{ duration: dur, delay, easing: EASE_SPRING_GLIDE, fill: 'both' }}
+            ));
+            if (anim) {{
+              anim.onfinish = () => {{
+                sig.classList.add('is-final');
+                try {{ anim.cancel(); }} catch (_e) {{}}
+              }};
+            }}
+          }});
+        }});
+        return maxEnd;
+      }}
+
+      function revealSignatureGroup(sigs) {{
+        const activeSlide = slides[currentIndex];
+        sigs.forEach((sig) => {{
+          const kind = (sig.getAttribute('data-signature') || '').trim().toLowerCase();
+          if (kind !== 'seam-sweep') {{
+            sig.classList.add('is-final');
+            return;
+          }}
+          if (activeSlide) activeSlide.classList.remove('has-seam-pending');
+          if (isMotionDisabled() || typeof sig.animate !== 'function') {{
+            sig.classList.add('is-final');
+            return;
+          }}
+          const dur = getMotionPreset() === 'cinematic' ? 680 : 540;
+          const sweeper = document.createElement('div');
+          sweeper.className = 'vs-seam-sweeper';
+          sig.appendChild(sweeper);
+          addCleanup(() => {{
+            sweeper.remove();
+            sig.classList.add('is-final');
+          }});
+          trackAnim(sweeper.animate(
+            [{{ left: '0%', opacity: 1 }}, {{ left: '100%', opacity: 0.9 }}, {{ left: '100%', opacity: 0 }}],
+            {{ duration: dur, easing: EASE_OUT_EXPO, fill: 'both' }}
+          ));
+          const anim = trackAnim(sig.animate(
+            [{{ clipPath: 'inset(0 100% 0 0)' }}, {{ clipPath: 'inset(0 0% 0 0)' }}],
+            {{ duration: dur, easing: EASE_OUT_EXPO, fill: 'both' }}
+          ));
+          if (anim) {{
+            anim.onfinish = () => {{
+              sweeper.remove();
+              sig.classList.add('is-final');
+              try {{ anim.cancel(); }} catch (_e) {{}}
+            }};
+          }}
+        }});
+      }}
+
+      function rewindSignatureGroup(sigs) {{
+        const activeSlide = slides[currentIndex];
+        sigs.forEach((sig) => {{
+          if ((sig.getAttribute('data-signature') || '').trim().toLowerCase() === 'seam-sweep') {{
+            sig.classList.remove('is-final');
+            if (activeSlide) activeSlide.classList.add('has-seam-pending');
+          }}
+        }});
+      }}

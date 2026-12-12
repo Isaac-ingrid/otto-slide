@@ -1,0 +1,69 @@
+<!-- slide: {"slide_number": 7, "visual_role": "reading"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; DIRECT DATA EVIDENCE</p>
+<h2 class="vs-title">拐点直标与延迟拆解，<em class="vs-text-shine" style="font-style:normal">一眼锁定收益。</em></h2>
+<p class="vs-note">摒弃孤立图例盒：左栏在曲线拐点直标锁机制收益，右栏用瀑布图拆解检索延迟削减路径。</p>
+
+<div class="vs-chart-col vs-panel" style="left:5.8%">
+  <p class="vs-chart-kicker">01 / 并发编辑冲突率拐点直标</p>
+  <svg class="vs-chart-svg" data-lightbox="true" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-curve-t vs07-curve-d">
+    <title id="vs07-curve-t">编辑冲突率拐点直标曲线</title>
+    <desc id="vs07-curve-d">启用 SHA-256 乐观锁后，多轮并发补丁冲突回滚率从 38% 断崖下降至 0.2%，线上直接折线标注拐点与终点数值。</desc>
+    <line x1="48" y1="338" x2="696" y2="338" stroke="var(--border)" stroke-width="1.8"/>
+    <text x="64" y="378" fill="var(--ink-muted)" font-size="19">W1 基线</text>
+    <text x="226" y="378" fill="var(--ink-muted)" font-size="19">W2 远程接入</text>
+    <text x="404" y="378" fill="var(--ink-muted)" font-size="19">W3 乐观锁上线</text>
+
+    <!-- Unguarded baseline curve -->
+    <path d="M72 214 C190 208 320 198 556 186" fill="none" stroke="var(--ink-muted)" stroke-width="3" stroke-dasharray="8 7"/>
+    <circle cx="556" cy="186" r="5" fill="var(--ink-muted)"/>
+    <text x="572" y="192" fill="var(--ink-muted)" font-size="19" font-weight="700">手工覆写 38%</text>
+
+    <!-- Guarded SHA-256 curve + inflection callout -->
+    <path d="M72 214 C180 212 270 210 346 218 C392 224 426 308 556 320" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="356" cy="222" r="14" fill="var(--accent-2, currentColor)" fill-opacity="0.22"/>
+    <circle cx="356" cy="222" r="6.5" fill="var(--accent-2, currentColor)"/>
+    <polyline points="364,212 406,96 456,96" fill="none" stroke="var(--accent-2, currentColor)" stroke-width="2.4"/>
+    <text x="468" y="92" fill="var(--ink)" font-size="20" font-weight="700">拐点：启用 SHA-256 锁</text>
+    <text x="468" y="122" fill="var(--ink-muted)" font-size="18">哈希失配自动拒绝脏写</text>
+
+    <circle cx="556" cy="320" r="6" fill="currentColor"/>
+    <text x="572" y="325" fill="currentColor" font-size="20" font-weight="800">原子闭环 0.2%</text>
+  </svg>
+</div>
+
+<div class="vs-chart-col vs-panel" style="left:52.0%">
+  <p class="vs-chart-kicker">02 / 单次检索往返延迟瀑布拆解 (P95)</p>
+  <svg class="vs-chart-svg" data-lightbox="true" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-wf-t vs07-wf-d">
+    <title id="vs07-wf-t">检索往返延迟瀑布图</title>
+    <desc id="vs07-wf-d">从全仓拉取 420ms 出发，经增量树剪枝减少 190ms、本机批量切片减少 145ms，终态稳定在 85ms。</desc>
+    <line x1="48" y1="338" x2="696" y2="338" stroke="var(--border)" stroke-width="1.8"/>
+
+    <!-- Bar 1: Initial 420ms -->
+    <text x="122" y="76" text-anchor="middle" fill="var(--ink)" font-size="21" font-weight="700">420ms</text>
+    <rect x="68" y="94" width="108" height="244" rx="8" fill="var(--ink)" fill-opacity="0.16" stroke="var(--border)" stroke-width="1.8"/>
+    <text x="122" y="378" text-anchor="middle" fill="var(--ink-muted)" font-size="19">全量拉取</text>
+
+    <line x1="176" y1="94" x2="232" y2="94" stroke="var(--border)" stroke-width="1.6" stroke-dasharray="4 4"/>
+
+    <!-- Bar 2: -190ms delta -->
+    <text x="286" y="76" text-anchor="middle" fill="currentColor" font-size="21" font-weight="700">-190ms</text>
+    <rect x="232" y="94" width="108" height="110" rx="8" fill="currentColor" fill-opacity="0.20" stroke="currentColor" stroke-width="2"/>
+    <text x="286" y="378" text-anchor="middle" fill="var(--ink-muted)" font-size="19">目录剪枝</text>
+
+    <line x1="340" y1="204" x2="396" y2="204" stroke="var(--border)" stroke-width="1.6" stroke-dasharray="4 4"/>
+
+    <!-- Bar 3: -145ms delta -->
+    <text x="450" y="186" text-anchor="middle" fill="currentColor" font-size="21" font-weight="700">-145ms</text>
+    <rect x="396" y="204" width="108" height="84" rx="8" fill="currentColor" fill-opacity="0.20" stroke="currentColor" stroke-width="2"/>
+    <text x="450" y="378" text-anchor="middle" fill="var(--ink-muted)" font-size="19">批量切片</text>
+
+    <line x1="504" y1="288" x2="560" y2="288" stroke="var(--border)" stroke-width="1.6" stroke-dasharray="4 4"/>
+
+    <!-- Bar 4: Final 85ms -->
+    <text x="614" y="268" text-anchor="middle" fill="var(--accent-2, currentColor)" font-size="22" font-weight="800">85ms</text>
+    <rect x="560" y="288" width="108" height="50" rx="8" fill="var(--accent-2, currentColor)" fill-opacity="0.28" stroke="var(--accent-2, currentColor)" stroke-width="2.4"/>
+    <text x="614" y="378" text-anchor="middle" fill="var(--ink)" font-size="19" font-weight="700">本机终态</text>
+  </svg>
+</div>
+
+<p class="vs-rail">07 &nbsp;/&nbsp; INFLECTION CALLOUT &amp; LATENCY WATERFALL</p>

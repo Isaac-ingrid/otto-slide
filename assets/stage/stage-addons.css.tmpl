@@ -9,7 +9,8 @@
       animation: none;
     }}
 
-    body[data-motion="refined"]:not(.capture-mode) [data-signal-pulse] {{
+    body[data-motion="refined"]:not(.capture-mode) [data-signal-pulse],
+    body[data-motion="cinematic"]:not(.capture-mode) [data-signal-pulse] {{
       stroke-dasharray: 12 22;
       stroke-dashoffset: 0;
       animation: otto-signal-pulse 2.8s linear infinite;
@@ -21,8 +22,74 @@
       animation: none !important;
     }}
 
-    body:not(.capture-mode):not(.studio-embed):not(.presenter-mode) .slide [data-lightbox] {{
+    body:not(.capture-mode):not(.studio-embed):not(.presenter-mode):not(.edit-mode) .slide [data-lightbox] {{
       cursor: zoom-in;
+    }}
+
+    .deck-progress {{
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      z-index: 195;
+      pointer-events: none;
+      background: rgba(127, 140, 160, 0.14);
+    }}
+
+    .deck-progress-fill {{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2, var(--accent)) 100%);
+      transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+
+    body[data-progress="off"] .deck-progress,
+    body.presenter-mode .deck-progress {{
+      display: none !important;
+    }}
+
+    .deck-proofbar {{
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 235;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: rgba(11, 16, 27, 0.92);
+      color: #F8FAFC;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }}
+
+    .deck-proofbar.is-open {{
+      display: flex;
+    }}
+
+    .deck-proof-count {{
+      color: #7DD3FC;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }}
+
+    body.edit-mode .slide.is-active [contenteditable="true"] {{
+      outline: 1px dashed var(--accent);
+      outline-offset: 4px;
+      border-radius: 4px;
+      cursor: text;
+    }}
+
+    body.edit-mode .slide.is-active [contenteditable="true"]:focus {{
+      outline: 2px solid var(--accent);
+      background: rgba(127, 155, 190, 0.10);
     }}
 
     .deck-lightbox {{
@@ -240,6 +307,10 @@
       white-space: pre-wrap;
     }}
 
+    body.capture-mode .deck-progress,
+    body.studio-embed .deck-progress,
+    body.capture-mode .deck-proofbar,
+    body.studio-embed .deck-proofbar,
     body.capture-mode .deck-lightbox,
     body.studio-embed .deck-lightbox,
     body.capture-mode .deck-blackout,
