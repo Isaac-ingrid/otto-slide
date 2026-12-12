@@ -41,6 +41,7 @@ from _pptx_parts import (
     resolve_pptx_font_scheme,
     sanitize_xml10_text,
 )
+from _pptx_surfaces import compile_surface_xml
 from _pptx_svg_path import compile_path_primitive_xml
 
 
@@ -322,11 +323,16 @@ def write_ooxml_pptx(
         shapes_xml: list[str] = []
         sid = 2
         st_counts = {"slide": s_num, "text_boxes": 0, "tables": 0, "pictures": 0, "vector_shapes": 0, "transition": eff_transition, "morph": eff_transition == "morph"}
-        for el in sl["elements"]:
+        ordered_els = [e for e in sl["elements"] if e["kind"] == "surface"] + [e for e in sl["elements"] if e["kind"] != "surface"]
+        for el in ordered_els:
             ekind = el["kind"]
             mid = str(el.get("morph_id") or "").strip()
             morph_name = f"!!{mid}" if (ekind in ("text", "image") and mid and mid in active_morphs) else ""
-            if ekind == "text":
+            if ekind == "surface":
+                surf_shapes, sid = compile_surface_xml(el, sid)
+                shapes_xml.extend(surf_shapes)
+                st_counts["vector_shapes"] += len(surf_shapes)
+            elif ekind == "text":
                 sname = morph_name or ("Title 1" if el.get("is_title") else f"TextBox {sid}")
                 is_maj = bool(el.get("is_title")) or el.get("tag") in ("h1", "h2", "h3", "kpi")
                 shapes_xml.append(

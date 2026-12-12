@@ -346,6 +346,30 @@ EXTRACT_JS = r"""
     col_widths_px: Array.from(el.rows[0]?.cells || []).map(c => box(c.getBoundingClientRect()).w),
     row_heights_px: Array.from(el.rows || []).map(r => box(r.getBoundingClientRect()).h),
   }));
+  const surfaceSel = '.vs-panel, .vs-metric-pill, .vs-seam, .vs-rail, [data-pptx-surface="true"]';
+  const surfaces = [];
+  for (const el of active.querySelectorAll(surfaceSel)) {
+    if (el.closest('svg,table,script,style,template,noscript,aside.notes') || !visible(el)) continue;
+    const b = box(el.getBoundingClientRect());
+    if (b.w <= 1 || b.h <= 0.5) continue;
+    const cs = getComputedStyle(el);
+    let role = 'panel';
+    if (el.classList.contains('vs-metric-pill')) role = 'pill';
+    else if (el.classList.contains('vs-seam')) role = 'seam';
+    else if (el.classList.contains('vs-rail')) role = 'rule';
+    else if (el.dataset.pptxSurfaceRole) role = el.dataset.pptxSurfaceRole;
+    const bw = Math.max(parseFloat(cs.borderTopWidth) || 0, parseFloat(cs.borderLeftWidth) || 0);
+    const brdCss = (parseFloat(cs.borderTopWidth) || 0) >= (parseFloat(cs.borderLeftWidth) || 0) ? cs.borderTopColor : cs.borderLeftColor;
+    surfaces.push({
+      ...b,
+      role,
+      rx: parseFloat(cs.borderTopLeftRadius) || 0,
+      bg_css: cs.backgroundColor || '',
+      border_css: brdCss || '',
+      border_w: bw,
+      opacity: effOpacity(el),
+    });
+  }
   // Place all fragments of the primary heading first. The PPTX reader extracts
   // the actual title placeholder before other text, and its continuations follow.
   return {
@@ -354,6 +378,7 @@ EXTRACT_JS = r"""
     images,
     svgs,
     tables,
+    surfaces,
     validSvgMorphIds,
     morphDiagnostics,
     attemptedMorphIds: Array.from(idCounts.keys()),

@@ -18,6 +18,7 @@ from _pptx_static_css import (
     append_block_text,
     build_div_stack_entry,
     commit_static_text_block,
+    emit_static_div_surface,
     is_hidden_attrs,
     lookup_static_props,
     open_inline_run,
@@ -101,6 +102,7 @@ class _StaticDeckParser(HTMLParser):
                     "polarity": amap.get("data-polarity") or "light", "variant": amap.get("data-variant") or "default",
                     "notes": amap.get("data-notes", "").strip(), "transition": amap.get("data-transition", "auto"),
                     "tokens": s_toks, "elements": [], "_svg_invalid_morphs": [],
+                    "_minimal_chrome": amap.get("data-chrome", "").strip().lower() == "minimal" or "vs-chrome-minimal" in classes,
                     "_section_depth": 1, "_in_notes_aside": 0, "_notes_buf": [],
                     "_cursor_y": 136.0, "_stat_cursor_y": 420.0, "_col_left_y": None, "_col_right_y": None, "_has_split": False,
                 }
@@ -117,7 +119,8 @@ class _StaticDeckParser(HTMLParser):
         s_num, bg_hex, s_toks = self.cur_slide["slide_number"], self.cur_slide["bg_hex"], self._slide_tokens()
         props = lookup_static_props(self.rules, self.div_stack, s_num, tag_l, classes, amap.get("style", ""))
         allow_ah = tag_l == "svg" and bool(amap.get("data-icon")) and self.cur_svg is None
-        if is_hidden_attrs(amap, props, allow_aria_hidden=allow_ah):
+        in_min_chrome = bool(self.cur_slide.get("_minimal_chrome")) or any("vs-chrome-minimal" in d["classes"] for d in self.div_stack)
+        if is_hidden_attrs(amap, props, allow_aria_hidden=allow_ah) or (in_min_chrome and ("vs-mast" in classes or "vs-rail" in classes)):
             if tag_l not in self.HTML_VOID_TAGS:
                 self._hidden_stack.append(tag_l)
             return
@@ -257,7 +260,7 @@ class _StaticDeckParser(HTMLParser):
                 self.cur_text_block = {
                     "kind": "text", "tag": "vs-metric" if is_metric else "kpi", "depth": 1, "fs": fs, "bold": True, "mono": False,
                     "color": col or "1D4ED8", "morph_id": amap.get("data-morph-id", "").strip(),
-                    "chunks": [], "runs": [], "run_stack": [], "props": props,
+                    "chunks": [], "runs": [], "run_stack": [], "props": props, "classes": classes, "opacity": self._div_opacity(),
                 }
             return
 
@@ -300,7 +303,8 @@ class _StaticDeckParser(HTMLParser):
                 "kind": "text", "tag": tag_l, "depth": 1, "inline": is_inline,
                 "mono": tag_l in ("pre", "code") or "mono" in ff_low or "consolas" in ff_low,
                 "fs": fs, "bold": bold, "color": blend_hex6(raw_col, bg_hex, el_op) or fb_col,
-                "morph_id": amap.get("data-morph-id", "").strip(), "chunks": [], "runs": [], "run_stack": [], "props": props,
+                "morph_id": amap.get("data-morph-id", "").strip(), "chunks": [], "runs": [], "run_stack": [],
+                "props": props, "classes": classes, "opacity": el_op,
             }
 
     def handle_data(self, data: str) -> None:
@@ -416,6 +420,7 @@ class _StaticDeckParser(HTMLParser):
                 self._commit_text_block()
             if self.div_stack:
                 popped_div = self.div_stack.pop()
+                emit_static_div_surface(popped_div, self.cur_slide, self.canvas_w, self.canvas_h, s_toks, self._div_opacity())
                 if popped_div.get("col_role") in ("left", "right"):
                     ly, ry = self.cur_slide.get("_col_left_y") or self.cur_slide["_cursor_y"], self.cur_slide.get("_col_right_y") or self.cur_slide["_cursor_y"]
                     self.cur_slide["_cursor_y"] = max(float(self.cur_slide["_cursor_y"]), float(ly), float(ry))
@@ -438,7 +443,7 @@ class _StaticDeckParser(HTMLParser):
                 if aside_notes:
                     prev_n = self.cur_slide.get("notes", "").strip()
                     self.cur_slide["notes"] = f"{prev_n}\n{aside_notes}".strip() if (prev_n and aside_notes not in prev_n) else (prev_n or aside_notes)
-                for k in ("_section_depth", "_in_notes_aside", "_cursor_y", "_stat_cursor_y", "_col_left_y", "_col_right_y", "_has_split", "_icon_slot", "_icon_row_y"):
+                for k in ("_minimal_chrome", "_section_depth", "_in_notes_aside", "_cursor_y", "_stat_cursor_y", "_col_left_y", "_col_right_y", "_has_split", "_icon_slot", "_icon_row_y"):
                     self.cur_slide.pop(k, None)
                 self.slides.append(self.cur_slide)
                 self.cur_slide = None

@@ -12,6 +12,7 @@ from _pptx_parts import (
     resolve_css_paint,
     resolve_css_vars,
 )
+from _pptx_surfaces import make_static_surface
 from _pptx_svg_path import blend_hex6
 
 
@@ -110,15 +111,55 @@ def build_div_stack_entry(
                 - _parse_num(props.get("padding-left"), 0.0, s_toks)
                 - _parse_num(props.get("padding-right"), 0.0, s_toks),
             ),
+            "raw_x": parse_dim(props.get("left"), canvas_w, 112.0, s_toks),
+            "raw_y": parse_dim(props.get("top"), canvas_h, float(cur_slide["_cursor_y"]), s_toks),
+            "raw_w": parse_dim(props.get("width"), canvas_w, float(canvas_w - 224), s_toks),
+            "min_h": parse_dim(props.get("height") or props.get("min-height"), canvas_h, 0.0, s_toks),
+            "pad_b": _parse_num(props.get("padding-bottom"), 28.0, s_toks),
         }
         if is_abs_slot else None
     )
+    surf_role = ""
+    if "vs-panel" in classes:
+        surf_role = "panel"
+    elif "vs-seam" in classes:
+        surf_role = "seam"
+    elif amap.get("data-pptx-surface", "").strip().lower() == "true":
+        surf_role = amap.get("data-pptx-surface-role", "panel").strip().lower() or "panel"
     entry = {
         "classes": classes, "tokens": toks, "props": props, "morph_id": amap.get("data-morph-id", "").strip(),
         "space_bar": is_space_bar, "bar_items": 0, "bar_y": None, "col_role": col_role,
         "rail": "chap-rail" in classes, "rail_items": 0, "rail_y": None, "abs_box": abs_box,
+        "surface_role": surf_role, "start_y": float(cur_slide["_cursor_y"]),
     }
     return entry, is_kpi, is_metric
+
+
+def emit_static_div_surface(
+    popped_div: dict[str, Any], cur_slide: dict[str, Any], canvas_w: int, canvas_h: int, s_toks: dict[str, str], div_opacity: float,
+) -> None:
+    role = str(popped_div.get("surface_role") or "")
+    if not role:
+        return
+    props = popped_div["props"]
+    op = div_opacity * (_parse_num(props.get("opacity"), 1.0, s_toks) if "opacity" in props else 1.0)
+    if op <= 0.01:
+        return
+    ab = popped_div.get("abs_box")
+    if ab is not None:
+        sx, sy, sw = float(ab["raw_x"]), float(ab["raw_y"]), float(ab["raw_w"])
+        content_bottom = max(sy + 44.0, float(ab["y"]) + float(ab.get("pad_b", 24.0)) - 16.0)
+        sh = max(float(ab.get("min_h") or 0.0), content_bottom - sy)
+    else:
+        sx = parse_dim(props.get("left"), canvas_w, 112.0, s_toks)
+        sy = parse_dim(props.get("top"), canvas_h, float(popped_div.get("start_y", 180.0)), s_toks)
+        sw = parse_dim(props.get("width"), canvas_w, float(canvas_w - 224), s_toks)
+        sh = max(parse_dim(props.get("height") or props.get("min-height"), canvas_h, 0.0, s_toks), max(48.0, float(cur_slide["_cursor_y"]) - sy))
+    rx = _parse_num(props.get("border-radius"), 20.0, s_toks)
+    cur_slide["elements"].append(make_static_surface(
+        role, x=sx, y=sy, w=sw, h=sh, rx=rx, opacity=op,
+        tokens=s_toks, bg_hex=cur_slide["bg_hex"], polarity=cur_slide.get("polarity", "light"),
+    ))
 
 
 def open_inline_run(
@@ -138,7 +179,8 @@ def open_inline_run(
     if blk["tag"] == "vs-metric" and blk["chunks"] and not blk["chunks"][-1].endswith(" "):
         blk["chunks"].append(" ")
         blk["runs"].append({"text": " ", "fs": r_fs, "bold": r_bold, "mono": r_mono, "color": r_col})
-    blk.setdefault("run_stack", []).append({"tag": tag_l, "fs": r_fs, "bold": r_bold, "mono": r_mono, "color": r_col})
+    is_pill = "padding" in props and _parse_num(props.get("border-radius"), 0.0, s_toks) >= 100.0
+    blk.setdefault("run_stack", []).append({"tag": tag_l, "fs": r_fs, "bold": r_bold, "mono": r_mono, "color": r_col, "pill": is_pill})
 
 
 def append_block_text(blk: dict[str, Any], data: str) -> None:
@@ -147,7 +189,8 @@ def append_block_text(blk: dict[str, Any], data: str) -> None:
     if norm:
         st = blk["run_stack"][-1] if blk.get("run_stack") else blk
         blk.setdefault("runs", []).append({
-            "text": norm, "fs": st["fs"], "bold": st["bold"], "mono": bool(st.get("mono")), "color": st["color"],
+            "text": norm, "fs": st["fs"], "bold": st["bold"], "mono": bool(st.get("mono")),
+            "color": st["color"], "pill": bool(st.get("pill")),
         })
 
 
@@ -180,6 +223,15 @@ def place_root_svg(
         sw = parse_dim(props.get("width"), canvas_w, 480.0, s_toks)
         sh = parse_dim(props.get("height"), canvas_h, 300.0, s_toks)
         root_svg.update({"x": sx, "y": sy, "w": sw, "h": sh})
+    elif abs_div is not None:
+        ab = abs_div["abs_box"]
+        sx, sy = float(ab["x"]), float(ab["y"])
+        sw = parse_dim(props.get("width") or attr_w, float(ab["w"]), float(ab["w"]), s_toks)
+        max_avail_h = max(80.0, float(canvas_h) - sy - 92.0)
+        def_h = min(max_avail_h, max(160.0, float(ab.get("min_h") or 0.0) - (sy - float(ab.get("raw_y", sy))) - float(ab.get("pad_b", 24.0))))
+        sh = min(max_avail_h, parse_dim(props.get("height") or attr_h, max_avail_h, def_h, s_toks))
+        root_svg.update({"x": sx, "y": sy, "w": sw, "h": sh})
+        ab["y"] = sy + sh + 16.0
     else:
         cy = max(240.0, cur_slide["_cursor_y"])
         avail_h = max(300.0, canvas_h - cy - 120.0)
@@ -299,4 +351,38 @@ def commit_static_text_block(
     }
     if has_rich_runs:
         el_out["runs"] = raw_runs
+    blk_cls = set(blk.get("classes") or [])
+    blk_op = float(blk.get("opacity", 1.0))
+    if "vs-seam" in blk_cls:
+        cur_slide["elements"].append(make_static_surface(
+            "seam", x=x, y=y, w=w, h=max(4.0, h), opacity=blk_op,
+            tokens=s_toks, bg_hex=cur_slide["bg_hex"], polarity=cur_slide.get("polarity", "light"),
+        ))
+    elif "vs-rail" in blk_cls:
+        cur_slide["elements"].append(make_static_surface(
+            "rule", x=x, y=y, w=w, h=2.0, opacity=blk_op,
+            tokens=s_toks, bg_hex=cur_slide["bg_hex"], polarity=cur_slide.get("polarity", "light"),
+        ))
+    elif "vs-metric-pill" in blk_cls:
+        pw = max(68.0, lg.estimate_text_width_px(txt, fs, bold=blk["bold"]) + 28.0)
+        cur_slide["elements"].append(make_static_surface(
+            "pill", x=max(0.0, x - 12.0), y=max(0.0, y - 4.0), w=pw, h=max(32.0, fs * 1.65), rx=999.0, opacity=blk_op,
+            tokens=s_toks, bg_hex=cur_slide["bg_hex"], polarity=cur_slide.get("polarity", "light"),
+        ))
+    if blk["tag"] == "vs-metric" and raw_runs:
+        cx_off = x
+        for r_it in raw_runs:
+            if r_it.get("br"):
+                continue
+            r_txt = str(r_it.get("text") or "")
+            r_fs = float(r_it.get("fs") or fs)
+            rw_est = lg.estimate_text_width_px(r_txt, r_fs, bold=bool(r_it.get("bold", True)))
+            if r_it.get("pill") and r_txt.strip():
+                ph = max(32.0, r_fs * 1.65)
+                py = y + max(0.0, (h - ph) * 0.5)
+                cur_slide["elements"].append(make_static_surface(
+                    "pill", x=cx_off, y=py, w=max(68.0, rw_est + 26.0), h=ph, rx=999.0, opacity=blk_op,
+                    tokens=s_toks, bg_hex=cur_slide["bg_hex"], polarity=cur_slide.get("polarity", "light"),
+                ))
+            cx_off += rw_est + 4.0
     cur_slide["elements"].append(el_out)

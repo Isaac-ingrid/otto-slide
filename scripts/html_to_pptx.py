@@ -25,6 +25,7 @@ import _layout_guards as lg
 from _pptx_dom import EXTRACT_JS
 from _pptx_ooxml import HAS_PILLOW, audit_compiled_pptx, write_ooxml_pptx
 from _pptx_parts import detect_font_style_from_html
+from _pptx_surfaces import normalize_dom_surfaces
 from _pptx_static import (
     EMU_PER_PX,
     PT_PER_PX,
@@ -69,7 +70,7 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
     valid_svg_mids = set(dom_data.get("validSvgMorphIds") or [])
     artwork: list[dict[str, Any]] = []
     for el in sl["elements"]:
-        if el["kind"] not in ("text", "image"):
+        if el["kind"] not in ("text", "image", "surface"):
             copied = dict(el)
             copied.pop("morph_id", None)
             if copied.get("kind") == "svg":
@@ -81,6 +82,12 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
                     c_prims.append(p_copy)
                 copied["primitives"] = c_prims
             artwork.append(copied)
+    dom_surfaces = normalize_dom_surfaces(
+        dom_data.get("surfaces"),
+        tokens=sl.get("tokens") or {},
+        bg_hex=sl.get("bg_hex") or "FFFFFF",
+        polarity=sl.get("polarity") or "light",
+    )
     for el in dom_data["text"]:
         col = resolve_color_hex(el.pop("css_color"), {}, sl["bg_hex"])
         op = float(el.pop("opacity", 1.0))
@@ -106,7 +113,7 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
     dom_images = [dict(im) for im in (dom_data.get("images") or [])]
     text, title_count = dom_data["text"], dom_data["titleCount"]
     return (
-        text[:title_count] + artwork + dom_images + text[title_count:],
+        text[:title_count] + dom_surfaces + artwork + dom_images + text[title_count:],
         list(dom_data.get("morphDiagnostics") or []),
         list(dom_data.get("attemptedMorphIds") or []),
     )
@@ -352,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Compile HTML/SVG deck or manifest JSON into native editable .pptx.")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--html", type=Path, help="Input web/index.html")
+    group.add_argument("--html", "--input", dest="html", type=Path, help="Input web/index.html")
     group.add_argument("--from-manifest", type=Path, help="Input deck-manifest.json (headless-free)")
     parser.add_argument("--assets-dir", type=Path, default=None, help="Assets root directory for --from-manifest")
     parser.add_argument("--out", type=Path, required=True, help="Output .pptx path")

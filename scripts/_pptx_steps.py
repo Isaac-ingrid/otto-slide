@@ -18,7 +18,7 @@ _ANY_ID_DECL_RE = re.compile(r'(?<![a-zA-Z0-9_:-])id\s*=\s*(?:"([^"]+)"|\'([^\']
 _URL_FRAG_RE = re.compile(r"""url\(\s*(['"]?)#([a-zA-Z0-9_.:-]+)\1\s*\)""", re.IGNORECASE)
 _CSS_ID_SEL_RE = re.compile(r"#([a-zA-Z_][a-zA-Z0-9_-]*)")
 _IDREF_LIST_ATTRS = frozenset({"aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "headers"})
-_IDREF_SINGLE_ATTRS = frozenset({"for", "aria-activedescendant"})
+_IDREF_SINGLE_ATTRS = frozenset({"for", "aria-activedescendant", "data-pulse-dot"})
 
 
 class _SlideSectionLocator(HTMLParser):
@@ -376,7 +376,10 @@ def _render_slide_step_body(
         start, end = item["span"]
         out_parts.append(body_html[cursor:start])
         tag_txt = body_html[start:end]
-        hide = item["click_order"] is not None and (active_order is None or item["click_order"] > active_order)
+        c_steps = item.get("callout_steps") or set()
+        hide_click = item["click_order"] is not None and (active_order is None or item["click_order"] > active_order)
+        hide_callout = bool(c_steps) and (active_order is None or active_order not in c_steps)
+        hide = hide_click or hide_callout
         dim = (
             not hide
             and bool(item["focus_steps"])
@@ -423,7 +426,8 @@ def expand_html_click_steps(raw_html: str) -> tuple[str, dict[str, Any]]:
         click_seq = 0
         for m_tag in _OPEN_TAG_RE.finditer(body_html):
             attrs_raw = m_tag.group(2) or ""
-            if "data-anim-trigger" not in attrs_raw.lower() and "data-focus-step" not in attrs_raw.lower():
+            low_attrs = attrs_raw.lower()
+            if "data-anim-trigger" not in low_attrs and "data-focus-step" not in low_attrs and "data-step-callout" not in low_attrs:
                 continue
             amap = {k.lower(): v for k, v in _parse_attrs(attrs_raw)}
             click_ord: int | None = None
@@ -433,11 +437,12 @@ def expand_html_click_steps(raw_html: str) -> tuple[str, dict[str, Any]]:
                 click_ord = int(raw_ord) if (raw_ord.lstrip("+-").isdigit() and int(raw_ord) > 0) else click_seq
                 all_orders.add(click_ord)
             f_steps = _parse_focus_steps(amap.get("data-focus-step", ""))
-            if f_steps:
-                all_orders |= f_steps
-                focus_orders |= f_steps
-            if click_ord is not None or f_steps:
-                step_items.append({"span": m_tag.span(), "click_order": click_ord, "focus_steps": f_steps})
+            c_steps = _parse_focus_steps(amap.get("data-step-callout", ""))
+            if f_steps or c_steps:
+                all_orders |= f_steps | c_steps
+                focus_orders |= f_steps | c_steps
+            if click_ord is not None or f_steps or c_steps:
+                step_items.append({"span": m_tag.span(), "click_order": click_ord, "focus_steps": f_steps, "callout_steps": c_steps})
 
         sorted_orders = sorted(all_orders)
         if not sorted_orders:
@@ -527,7 +532,8 @@ def _render_slide_step_body_split(
         start, end = item["span"]
         out_parts.append(body_html[cursor:start])
         tag_txt = body_html[start:end]
-        hide = item["click_order"] is not None and item["click_order"] > click_cutoff
+        c_steps = item.get("callout_steps") or set()
+        hide = (item["click_order"] is not None and item["click_order"] > click_cutoff) or (bool(c_steps) and focus_order not in c_steps)
         dim = not hide and bool(item["focus_steps"]) and (focus_order not in item["focus_steps"])
         if hide:
             tag_txt = _append_inline_style(tag_txt, "visibility: hidden; opacity: 0;")

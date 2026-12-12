@@ -19,6 +19,7 @@ class _SlideCopy(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.slides: list[list[tuple[str, str]]] = []
         self.stack: list[tuple[str, bool, bool]] = []  # tag, excluded, split boundary
+        self._minimal_stack: list[bool] = []
         self.chunks: list[str] = []
 
     def _flush(self) -> None:
@@ -31,15 +32,19 @@ class _SlideCopy(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         fields = {key: value or '' for key, value in attrs}
         classes = set(fields.get('class', '').split())
+        is_min_self = fields.get('data-chrome', '').strip().lower() == 'minimal' or 'vs-chrome-minimal' in classes
         if not self.stack:
             if tag == 'section' and ('slide' in classes or 'data-slide' in fields):
                 self.slides.append([])
                 self.stack.append((tag, False, True))
+                self._minimal_stack.append(is_min_self)
             return
+        in_minimal = self._minimal_stack[-1] or is_min_self
         excluded = (self.stack[-1][1] or tag in _IGNORE or 'hidden' in fields
                     or fields.get('aria-hidden', '').lower() == 'true'
                     or _HIDDEN_STYLE.search(fields.get('style', '')) is not None
                     or (tag == 'aside' and 'notes' in classes)
+                    or (in_minimal and bool(classes & {'vs-mast', 'vs-rail'}))
                     or (len(self.stack) == 1 and tag == 'header' and 'slide-header' in classes))
         if tag in _VOID:
             if tag in ('br', 'wbr') and not excluded:
@@ -52,6 +57,7 @@ class _SlideCopy(HTMLParser):
         if boundary:
             self._flush()
         self.stack.append((tag, excluded, boundary))
+        self._minimal_stack.append(in_minimal)
 
     def handle_endtag(self, tag: str) -> None:
         for idx in range(len(self.stack) - 1, -1, -1):
@@ -59,6 +65,7 @@ class _SlideCopy(HTMLParser):
                 if any(boundary for _, _, boundary in self.stack[idx:]):
                     self._flush()
                 del self.stack[idx:]
+                del self._minimal_stack[idx:]
                 break
 
     def handle_data(self, data: str) -> None:
@@ -87,13 +94,12 @@ def check_copy(
     source.feed(html)
     source.close()
 
-    final_frame_by_source: dict[int, int] = {}
+    frames_by_source: dict[int, list[int]] = {}
     if frames_plan:
         for fp in frames_plan:
             src_num = int(fp["source_slide"])
             f_num = int(fp["frame_number"])
-            if f_num > final_frame_by_source.get(src_num, 0):
-                final_frame_by_source[src_num] = f_num
+            frames_by_source.setdefault(src_num, []).append(f_num)
 
     checked_slides, missing, premature = [], [], []
     checked_units = 0
@@ -123,9 +129,14 @@ def check_copy(
 
         if frames_plan and number <= len(frames_plan):
             fp = frames_plan[number - 1]
-            final_f = final_frame_by_source.get(int(fp["source_slide"]), number)
-            if number < final_f <= len(source.slides):
-                unrevealed_counts = Counter(source.slides[final_f - 1]) - Counter(units)
+            sib_frames = [f for f in frames_by_source.get(int(fp["source_slide"]), []) if 1 <= f <= len(source.slides)]
+            if len(sib_frames) > 1:
+                superset_counts: Counter[tuple[str, str]] = Counter()
+                for sf in sib_frames:
+                    for u_key, u_cnt in Counter(source.slides[sf - 1]).items():
+                        if u_cnt > superset_counts[u_key]:
+                            superset_counts[u_key] = u_cnt
+                unrevealed_counts = superset_counts - Counter(units)
                 forbidden_units = [u for u, cnt in unrevealed_counts.items() for _ in range(cnt)]
                 f_needles = [_compact(text) for _, text in forbidden_units]
                 for f_idx in sorted(range(len(forbidden_units)), key=lambda i: -len(f_needles[i])):
