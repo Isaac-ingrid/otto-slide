@@ -1,19 +1,19 @@
-# 渐变风格与技术演示版式（16:9）
+# 双光谱渐变风格与发布会级技术版式（16:9）
 
-`visual_style` 是 `deck_shell.py` 写文件时可选的主题字段，不会改变既有默认主题。先用同一套五页技术叙事样稿（封面、图标流、论断证据、2.5D 空间分层、光缝对比）检视明暗与角色路由，再确定整稿画风。
+`visual_style` 是 `deck_shell.py` 写文件时可选的主题字段，不会改变既有默认主题。8 套预设均配备双色相光谱（`--accent` + `--accent-2`，双底面 WCAG `≥ 4.5:1`）与三类差异化构图母题（`aurora` 流光丝带、`spatial` 透视工程底网、`pulse` 遥测脉冲弧），可先用八页技术叙事样稿（`s01..s08`）检视明暗与角色路由，再确定整稿画风。
 
-| `visual_style` | 风格 | 极性 | 推荐场合 |
-| --- | --- | --- | --- |
-| `ice-fog` | 冰蓝雾面 | `light` | 讲义、研究、常规技术汇报 |
-| `mint-glass` | 薄荷玻璃 | `light` | 安全、工作区、工具链 |
-| `deep-aurora` | 深空极光 | `dark` | 发布会或章节转场 |
-| `titanium` | 石墨钛金 | `dark` | 正式简报、产品亮相 |
-| `amber` | 琥珀信标 | `dark` | 路线图、里程碑、复盘 |
-| `cobalt` | 钴蓝电场 | `dark` | 基础设施、工程架构 |
-| `orchid` | 雾紫光谱 | `light` | AI 研究、教学、趋势报告 |
-| `rose` | 玫瑰铜箔 | `light` | 案例拆解、合作提案 |
+| `visual_style` | 风格 | 极性 | 母题 (`motif`) | 推荐场合 |
+| --- | --- | --- | --- | --- |
+| `ice-fog` | 冰蓝雾面 | `light` | `spatial` | 讲义、研究、常规技术汇报 |
+| `mint-glass` | 薄荷玻璃 | `light` | `pulse` | 安全、工作区、工具链 |
+| `deep-aurora` | 深空极光 | `dark` | `aurora` | 发布会或章节转场 |
+| `titanium` | 石墨钛金 | `dark` | `spatial` | 正式简报、产品亮相 |
+| `amber` | 琥珀信标 | `dark` | `pulse` | 路线图、里程碑、复盘 |
+| `cobalt` | 钴蓝电场 | `dark` | `spatial` | 基础设施、工程架构 |
+| `orchid` | 雾紫光谱 | `light` | `aurora` | AI 研究、教学、趋势报告 |
+| `rose` | 玫瑰铜箔 | `light` | `aurora` | 案例拆解、合作提案 |
 
-## 从三联选样看板与五页样稿试起
+## 从三联选样看板与八页样稿试起
 
 先生成 8 套渐变预设在 `cover / diagram / reading` 三角色下的同屏三联选样板（含明暗极性筛选、灰度检视、全屏放大与一键复制 `theme.json`）：
 
@@ -34,17 +34,22 @@
 <python> "<SKILL_DIR>/scripts/verify_deck.py" --html web/index.html --pptx dist/deck.pptx --out-dir verify --json
 ```
 
-五页起始分片（`assets/visual-styles/layouts/`）均可直接复制并用真实业务事实替换：
+八页起始分片（`assets/visual-styles/layouts/`）均可直接复制并用真实业务事实替换：
 
-1. `s01-signal-cover.html`（`cover`）：光缝眉题（`.vs-seam`）、两拍渐变高光标题（`.vs-text-shine`）、三段式 KPI 锚点（`.vs-metric`）与双层零滤镜光晕信号主图。
-2. `s02-icon-flow.html`（`diagram`）：96 图标库双层 `data-icon-variant="duotone"` + `data-icon-frame="halo|tile|reticle"` 等高三步链路与 `.vs-panel` 顶缘折射面板；开启 `motion: "refined"` 或 `--expand-click-steps` 时按 `01` 进页即亮 → `data-anim-trigger="click"` 逐击生长 `→ 02`、`→ 03`（线性流程避免只用 `data-focus-step` 导致“先全亮剧透、点击反而退暗”）。
-3. `s03-evidence-thesis.html`（`reading`）：核心论断配三列光缝证据（`.vs-seam`）与等基线三段 KPI 锁排（`.vs-metric`），行内数值+单位用 `.nowrap-metric` 防断行。
-4. `s04-spatial-stack.html`（`diagram`）：纯 SVG `<polygon>` 绘制的 2.5D 等距三层悬浮架构平面 + 右侧 `<polyline>` 折线图上直标（消灭独立图例盒；导出 `.pptx` 后每层多边形与文字独立可编辑，且受 `_svg_guards.py` 斜线/边线穿字检测保护）。默认按请求流向自上而下统一标为 `L1/01 → L2/02 → L3/03`（空间仍保持云端在上、闸门居中、本机在下，与 `s02` 编号同向），并在三个平面 `<g data-focus-step="1|2|3">` 与导流管 `<g data-focus-step="1 2|2 3">` 上示范“全貌先览 + 逐层聚光”。
-5. `s05-light-seam-compare.html`（`reading`）：垂直光缝（`.vs-vseam`）切分的 Before vs. After 架构/效率演进对照页。
+1. `s01-signal-cover.html`（`cover`）：双色光缝眉题（`.vs-seam`）、双光谱高光标题（`.vs-text-shine`）、三段式 KPI 锚点（`.vs-metric`）与 `data-signature="pulse-packet"` 沿线光弹主图（可按需设 `<!-- slide: {"chrome": "minimal"} -->` 切换无框满幅英雄封面）。
+2. `s02-icon-flow.html`（`diagram`）：96 图标库双层 `data-icon-variant="duotone"` + `data-icon-frame="halo|tile|reticle"` 等高三步链路与 `.vs-panel` 顶缘折射面板；开启 `motion: "refined"` 或 `--expand-click-steps` 时按 `01` 进页即亮 → `data-anim-trigger="click"` 逐击生长 `→ 02`、`→ 03`。
+3. `s03-evidence-thesis.html`（`reading`）：核心论断配三列光缝证据（`.vs-seam`）与等基线三段 KPI 锁排（`.vs-metric`），胶囊（`.vs-metric-pill`）与光缝均编译为原生 PPTX 底层矢量形状。
+4. `s04-spatial-stack.html`（`diagram`）：透视工程地平底网 + 3 层均衡玻璃 2.5D 等距悬浮面（含对称层内模块块）+ 右侧折线图上直标，配合 `data-signature="spatial-explode"` 进页分层展开与 `data-focus-step="1..3"` 逐层动态点亮（点哪层、亮哪层；仅在题材明确需要讲横切治理/可观测总线时才额外叠加垂直切面）。
+5. `s05-light-seam-compare.html`（`reading`）：垂直光缝（`.vs-vseam`）切分的 Before vs. After 演进对照页，配合 `data-signature="seam-sweep"` 点击触发高光竖缝横扫揭晓右侧受光面板。
+6. `s06-pulse-telemetry.html`（`diagram`）：纯 SVG 环形进度仪表盘（Radial Gauge）+ 3 跳检索管线 + `data-signature="pulse-packet"` 沿线光弹 + `data-step-callout="1..3"` 因果短批注（与 `--expand-click-steps` 逐帧联动且零早泄）。
+7. `s07-data-direct-callout.html`（`reading`）：左栏曲线拐点折线直标（零独立图例盒）+ 右栏结构化延迟瀑布拆解图（Waterfall），全程受 `_svg_guards.py` 斜线穿字检测保护。
+8. `s08-terminal-qr-closing.html`（`reading`）：左侧带聚焦高亮行（`data-code-focus="true"`）的 CLI 终端门禁回执 + 右侧构建期纯标准库展开的 `<svg data-qr="...">` 单复合路径离线矢量二维码（导出 `.pptx` 仅占 2 个原生形状）。
 
-## 前景光学原语与双端保真规则
+## 前景光学原语、PPTX 容器保真与舞台生产力
 
-- **双端安全的渐变高光字（`.vs-text-shine`）**：浏览器以线性渐变裁切渲染金属/极光高光；`html_to_pptx.py`（`dom-playwright` / `dom-cdp` / `static-ooxml`）读取 `color: var(--accent)` 实色导出高对比可编辑文字，`@media print` 自动回退实色。
+- **双光谱渐变高光字（`.vs-text-shine`）与 PPTX 容器矢量保真**：浏览器以 `--accent` → `--accent-2` 渲染双色高光字；`html_to_pptx.py` 在 `dom-playwright` / `dom-cdp` / `static-ooxml` 三路径下不仅导出高对比实色文字，还将 `.vs-panel`（圆角半透明底板 + 顶缘高光条）、`.vs-seam`（双色光缝线 + 信标圆点）与 `.vs-metric-pill`（全圆角胶囊）编译为严格位于文字下层的原生 DrawingML 矢量形状。
+- **导演级 Signature Moments 与 `.is-final` 终态契约**：`seam-sweep`、`spatial-explode`、`pulse-packet` 仅在 `motion: "refined" | "cinematic"` 交互放映态运行；在 `?slide=N`（`capture-mode`）、`prefers-reduced-motion: reduce`、`@media print` 及动画结束态均确定性落入 `.is-final`。
+- **舞台校对（`E` 键）与进度光带**：演示页按 `E` 键可对当前页标题、段落、列表与指标切换页内 `contenteditable` 校对（自动暂停翻页快捷键并支持一键下载干净的已校对 HTML）；底部默认展示 `2px` 双色相章节进度光带（可在 `theme.json` 设 `"progress_bar": false` 关闭）。
 - **双层 Duotone 图标与光学线宽**：`<svg data-icon="..." data-icon-variant="duotone" data-icon-frame="halo|tile|reticle" class="vs-symbol"></svg>` 在构建期展开为闭合浅色块层 + 轮廓描边层（`vs-symbol` 自动匹配 `1.42` 光学线宽），导出 `.pptx` 时零位图化。
 - **受控信号脉冲（`[data-signal-pulse]`）**：仅在 `motion: "refined"` 的交互放映态激活 `stroke-dashoffset` 柔和流光；在 `motion: "none"`、`?slide=N` 截图捕获模式（`capture-mode`）、`prefers-reduced-motion: reduce`、`@media print` 以及导出的 `.pptx` 中恒为静态实线。
 - **背景路由与零覆盖发布**：`visual_role` 默认首页 `cover`、其余 `reading`，图示页显式设 `diagram`；单页设 `bg`、`bg_image` 或 `variant` 时优先尊重单页设置（`"bg_image": ""` 可关闭该页底板）。组装时仅复制用到的无字底板至 `web/media/otto-styles/`，遇异内容同名文件立即报错拒写。

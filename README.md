@@ -89,7 +89,7 @@ python scripts/preview_styles.py --visual-styles --title "From Cloud Prompt to L
 
 Open `preview/story-options.html` or `preview/visual-styles.html` offline. Each `--story` direction uses the same cover, evidence, and conclusion content; `--visual-styles` renders all 8 `16:9` gradient presets (`ice-fog`, `mint-glass`, `deep-aurora`, `titanium`, `amber`, `cobalt`, `orchid`, `rose`) across `cover / diagram / reading` roles with one-click `theme.json` copy. To use your own story content, copy the [sample JSON](assets/previews/global-ev-sales.zh-CN.json) and replace the copy and 2–4 nonnegative observations (`highlight` is a zero-based index). Keep slide copy short. The sample uses [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) figures. Copy `options[].theme` from the sibling JSON after choosing a direction; preview boards are not deck or PPTX export inputs.
 
-Open `web/index.html` in any browser (`Arrow` keys or touch swipe to navigate, `P` for the `BroadcastChannel` dual-window presenter console with live timer and next-slide preview, `B` for audience blackout, click `[data-lightbox]` diagrams to zoom full-screen, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
+Open `web/index.html` in any browser (`Arrow` keys or touch swipe to navigate, `E` for inline proofreading with clean HTML export, `P` for the `BroadcastChannel` dual-window presenter console with live timer and next-slide preview, `B` for audience blackout, click `[data-lightbox]` diagrams to zoom full-screen, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
 
 ```text
 Build a 6-slide 16:9 architecture review deck for our DAG dependency gate using otto-slide Track A (no image API) with an inverse chapter divider and inline data-icon badges, verify offline contrast and SVG geometry, and export an editable .pptx.
@@ -111,21 +111,21 @@ AI-generated slide decks often fail in two opposite ways: code-only generators t
   <tr>
     <td width="50%" valign="top">
       <strong>1. Topic-driven visual routing &amp; optical craft</strong><br>
-      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code> + 5 opt-in <code>visual_style</code> layouts <code>s01..s05</code> including 2.5D isometric <code>&lt;polygon&gt;</code> stacks &amp; light-seam comparisons, 52 SVG diagram types, and 96 monochrome/duotone <code>data-icon</code> symbols), brand keynotes to Track B, or combine both in Hybrid Track C.
+      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code> + 8 opt-in dual-spectrum <code>visual_style</code> layouts <code>s01..s08</code> across Aurora/Spatial/Pulse plates, 2.5D spatial stacks, radial gauges, direct-callout curves &amp; offline SVG QR closing slides, 52 SVG diagram types, and 96 monochrome/duotone <code>data-icon</code> symbols), brand keynotes to Track B, or combine both in Hybrid Track C.
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG matrix &amp; OKLCH hue lock</strong><br>
-      8 dark and 8 light skins paired with 8 categorical palettes (<code>1,024</code> swatch pairs + <code>80</code> role checks + <code>128</code> semantic <code>--status-ok/warn/danger/info</code> checks at <code>&ge; 4.65:1</code>), hue-preserving OKLCH brand calibration, and paired <code>variant: "inverse"</code> chapter dividers.
+      8 dark and 8 light skins paired with 8 categorical palettes (<code>1,024</code> swatch pairs + <code>80</code> role checks + <code>128</code> semantic <code>--status-ok/warn/danger/info</code> checks at <code>&ge; 4.65:1</code>), dual-spectrum <code>--accent-2</code> contrast gates, hue-preserving OKLCH brand calibration, and paired <code>variant: "inverse"</code> chapter dividers.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3. Controlled motion &amp; spotlight focus</strong><br>
-      Static-first stage (<code>motion: "none"</code> by default); opt into <code>"refined"</code> for cross-slide HTML &amp; SVG primitive <code>data-morph-id</code> transitions, <code>data-focus-step="1..N"</code> spotlight dimming, click reveals, and static-safe <code>data-count-up</code> KPI easing.
+      <strong>3. Controlled motion, Signature Moments &amp; spotlight focus</strong><br>
+      Static-first stage (<code>motion: "none"</code> by default); opt into <code>"refined"</code> for <code>seam-sweep</code>, <code>spatial-explode</code>, and <code>pulse-packet</code> Signature Moments (with deterministic <code>.is-final</code> capture/print freeze), cross-slide HTML &amp; SVG <code>data-morph-id</code> transitions, <code>data-focus-step</code> + <code>data-step-callout</code> causal callouts, and <code>data-count-up</code> KPI easing.
     </td>
     <td width="50%" valign="top">
-      <strong>4. 3-tier native editable .pptx compiler</strong><br>
-      <code>html_to_pptx.py</code> resolves live geometry via <code>dom-playwright</code>, zero-package local Chrome <code>dom-cdp</code>, or <code>static-ooxml</code>—compiling text, proportional tables, curved SVG <code>&lt;path&gt;</code>s (<code>&lt;a:cubicBezTo&gt;</code>), SVG/HTML <code>!!morph</code> pairs, <code>font_style</code> schemes, and optional <code>--expand-click-steps</code> builds.
+      <strong>4. 3-tier native editable .pptx compiler &amp; surface fidelity</strong><br>
+      <code>html_to_pptx.py</code> resolves live geometry via <code>dom-playwright</code>, zero-package local Chrome <code>dom-cdp</code>, or <code>static-ooxml</code>—compiling bottom-layer <code>.vs-panel</code> glass cards, specular top rims, <code>.vs-seam</code> light seams &amp; <code>.vs-metric-pill</code> capsules alongside editable text, tables, curved SVG <code>&lt;path&gt;</code>s, <code>!!morph</code> pairs, and <code>--expand-click-steps</code> builds.
     </td>
   </tr>
 </table>
@@ -167,7 +167,7 @@ otto-slide doctor (Python 3.14.6 on win32)
 
 | Track | Best fit | Visual anchor | Primary reference |
 | --- | --- | --- | --- |
-| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 11 Swiss/editorial layouts (`s01..s11`) + 8 opt-in `16:9` `visual_style` presets (`s01..s05`) + `16×8` WCAG/OKLCH skins + 96 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
+| **Track A · Editorial & SVG** | Architecture reviews, postmortems, coursework, data memos, or zero-API environments | 11 Swiss/editorial layouts (`s01..s11`) + 8 opt-in `16:9` `visual_style` presets (`s01..s08`) + `16×8` WCAG/OKLCH skins + 96 `data-icon` symbols + 52 SVG diagram types | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
 | **Track B · Art-Directed Master** | Product keynotes, narrative talks, story decks, `3:4` portrait social card bundles | Named art genres + brand-first card + master `s1.png` camera-angle derivation + 4-way restoration | [`references/track-b-art-direction.md`](./references/track-b-art-direction.md) |
 | **Track C · Hybrid Roadshow** | Technical launches and pitch decks needing both brand atmosphere and exact diagrams | Art-directed full-bleed cover/chapter plates + matching-palette SVG architecture and chart slides | Both Track A & Track B guides |
 
@@ -180,14 +180,14 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/extract_pptx_lite.py`](./scripts/extract_pptx_lite.py) | Tier 0 (stdlib) | Unpack legacy `.pptx` titles, paragraphs, tables, speaker notes, and deduplicated media via `zipfile` + XML |
 | [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0 (stdlib) | Render 3 HTML cover options, `3 × 3` `--story` comparisons, or `8 × 3` `--visual-styles` triptych boards |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0 (stdlib) | Optional host-neutral image CLI (`GEMINI_API_KEY` or `OPENAI_API_KEY`) with `--ref` and `--dry-run` |
-| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0 (stdlib) | Assemble `s01..sNN.html` + `theme.json` into offline `web/index.html` (`data-icon` mono/duotone, `P` dual-window presenter, `B` blackout, `data-lightbox`, `O` grid, `S` notes, print PDF) |
+| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0 (stdlib) | Assemble `s01..sNN.html` + `theme.json` into offline `web/index.html` (`data-icon` mono/duotone, `<svg data-qr>` offline QR, `E` proofreading, `2px` progress bar, `P` dual-window presenter, `B` blackout, `data-lightbox`, `O` grid, `S` notes, print PDF) |
 | [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0 (stdlib) | Enforce offline safety, 4D SVG geometry collisions, `< 18px` micro-text warnings, semantic token contrast, copy density, and anti-slop rules |
 | [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 3-tier OOXML `.pptx` compiler (`dom-playwright` -> zero-dep `dom-cdp` -> `static-ooxml`) with curved SVG paths, HTML/SVG `!!morph`, `font_style` themes, and `--expand-click-steps` |
 | [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | Verify HTML ↔ `.pptx` structure, shape overlaps, and editable slide copy parity; capture headless PNG screenshots via Playwright or zero-dep CDP |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1 (`Pillow`) | `brand-ref`, `prepare-ref`, `stitch`, `crop` (masks, edge fades, matte bg, bleed CSS), `sheet-slice`, `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1 (`Pillow`) | Measure Stage-1 draft colors, texture energy (`backdrop_recommendation`), bounding boxes, and font heights |
 | [`assets/icons/catalog.json`](./assets/icons/catalog.json) | Asset (MIT) | 96 monochrome & duotone `24×24` `currentColor` icons with optical stroke scaling (`python scripts/_icon_catalog.py --list`) |
-| [`references/visual-styles.md`](./references/visual-styles.md) | Reference | 8 opt-in `16:9` gradient presets, 5 optical/2.5D starter layouts (`s01..s05`), dual-end `.vs-text-shine`, and signal pulse rules |
+| [`references/visual-styles.md`](./references/visual-styles.md) | Reference | 8 opt-in dual-spectrum `16:9` gradient presets, 8 optical/spatial/telemetry layouts (`s01..s08`), PPTX vector surface fidelity, and Signature Moments |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | Reference | Multi-ratio canvas math (`2px = 1pt`), 4-way asset routing, 3-tier OOXML compilation, and HTML/SVG Morph contract |
 | [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | Reference | 10 presentation failure modes (`P0`–`P2`) and mandatory pre-delivery gate commands |
 
@@ -230,7 +230,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **Host agents** | Host-neutral `SKILL.md`; works with any coding or chat agent supporting standard skill folders |
 | **Tier 0 runtime** | Python 3.10+ standard library only; zero `pip` or `npm` packages required (includes `dom-cdp` live DOM measurement when local Chrome/Edge/Chromium is present) |
 | **Tier 1 runtime** | `Pillow` unlocks raster measurement, cropping, contact-sheet stitching, and image-pack export; `playwright` optionally provides managed Chromium |
-| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 68 unit tests |
+| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 74 unit tests |
 | **macOS / Linux** | Built on cross-platform `pathlib`, UTF-8 stdio, and standard browser/LibreOffice discovery paths (native machine verification pending) |
 
 ### Data Privacy & Write Boundaries
@@ -248,7 +248,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 
 ## Verification
 
-Run the full 68-test suite (Tier 0 stdlib + OKLCH/11+5 layouts + 96-icon mono/duotone curved SVG OOXML + SVG Morph/spotlight/presenter/step expansion):
+Run the full 74-test suite (Tier 0 stdlib + OKLCH/11+8 layouts + 96-icon mono/duotone curved SVG OOXML + PPTX surface vector fidelity + offline QR + SVG Morph/Signature Moments/spotlight/proofreading/presenter/step expansion):
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

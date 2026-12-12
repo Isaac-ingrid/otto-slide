@@ -89,7 +89,7 @@ python scripts/preview_styles.py --visual-styles --title "从云端提问到本�
 
 浏览器离线打开 `preview/story-options.html` 或 `preview/visual-styles.html`：`--story` 用三个方向展示同一套「封面 → 证据 → 结论」；`--visual-styles` 同屏呈现 8 套 `16:9` 渐变风格（`ice-fog`、`mint-glass`、`deep-aurora`、`titanium`、`amber`、`cobalt`、`orchid`、`rose`）在 `cover / diagram / reading` 三角色下的真实微缩预览并支持一键复制 `theme.json`。换成自己的叙事题材时，复制[示例 JSON](assets/previews/global-ev-sales.zh-CN.json)，替换短文案与 2–4 项非负观测值（`highlight` 为从 `0` 开始的高亮索引，示例采用 [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) 数据）。选定方向后从同名 JSON 的 `options[].theme` 提取主题配置；预览板本身不直接作为导出输入。
 
-用浏览器打开 `web/index.html`（方向键或触屏滑动翻页，按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者副屏查看当前页、下一页、备注与计时器，按 `B` 切换观众屏黑屏，点击带 `data-lightbox` 的架构图全屏放大检视，按 `O` 展开无 ID 冲突的缩略图总览网格，按 `S` 呼出演讲者备注浮层，按 `Ctrl/Cmd+P` 导出零黑边 `16:9` 矢量 PDF）；也可以直接用自然语言指示智能体：
+用浏览器打开 `web/index.html`（方向键或触屏滑动翻页，按 `E` 开启页内改字校对并一键导出干净 HTML，按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者副屏查看当前页、下一页、备注与计时器，按 `B` 切换观众屏黑屏，点击带 `data-lightbox` 的架构图全屏放大检视，按 `O` 展开无 ID 冲突的缩略图总览网格，按 `S` 呼出演讲者备注浮层，按 `Ctrl/Cmd+P` 导出零黑边 `16:9` 矢量 PDF）；也可以直接用自然语言指示智能体：
 
 ```text
 用 otto-slide Track A（不调生图接口）为我们的 DAG 依赖闸门做一套 6 页 16:9 架构评审幻灯片，穿插反极性章节页与 data-icon 内联图标，跑通离线对比度与 SVG 几何门禁，并导出可编辑 .pptx。
@@ -111,21 +111,21 @@ python scripts/preview_styles.py --visual-styles --title "从云端提问到本�
   <tr>
     <td width="50%" valign="top">
       <strong>1. 双轨三模与前景光学/空间骨架</strong><br>
-      架构评审与数据汇报走 Track A（<code>s01..s11</code> 十一套通用骨架 + 8 套渐变预设下的 <code>s01..s05</code> 光学与 2.5D 等距空间分层骨架、52 类放大字阶 SVG 图谱与 96 个单色/Duotone <code>data-icon</code> 矢量图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
+      架构评审与数据汇报走 Track A（<code>s01..s11</code> 十一套通用骨架 + 8 套双光谱渐变预设下的 <code>s01..s08</code> 光学、2.5D 空间分层、环形遥测、拐点/瀑布直标与离线 SVG 二维码收尾骨架、52 类放大字阶 SVG 图谱与 96 个单色/Duotone <code>data-icon</code> 矢量图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG 矩阵与 OKLCH 保色相校准</strong><br>
-      内置 8 暗 + 8 亮皮肤与 8 套数据色板（<code>1,024</code> 组色票 + <code>80</code> 项角色检查 + <code>128</code> 项色觉友好的 <code>--status-ok/warn/danger/info</code> 语义检查均 <code>&ge; 4.65:1</code>），品牌色沿 OKLCH 明度轴保色相校准，支持单页 <code>variant: "inverse"</code> 反极性章节翻转。
+      内置 8 暗 + 8 亮皮肤与 8 套数据色板（<code>1,024</code> 组色票 + <code>80</code> 项角色检查 + <code>128</code> 项色觉友好的 <code>--status-ok/warn/danger/info</code> 语义检查均 <code>&ge; 4.65:1</code>），双光谱 <code>--accent-2</code> 对比度硬门禁，品牌色沿 OKLCH 明度轴保色相校准，支持单页 <code>variant: "inverse"</code> 反极性章节翻转。
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3. 受控动效与语义聚光灯交互</strong><br>
-      默认静态优先（<code>motion: "none"</code>）；开启 <code>"refined"</code> 后支持跨页 HTML 与 SVG 原子图元 <code>data-morph-id</code> 平滑形变、<code>data-focus-step="1..N"</code> 聚光灯降暗、点击分步揭示以及 DOM 终值安全的 <code>data-count-up</code> 数字缓动。
+      <strong>3. 导演级 Signature 动效与语义聚光灯交互</strong><br>
+      默认静态优先（<code>motion: "none"</code>）；开启 <code>"refined"</code> 后支持 <code>seam-sweep</code>、<code>spatial-explode</code>、<code>pulse-packet</code> 三类导演级动效（截图/打印确定性落入 <code>.is-final</code>）、跨页 HTML/SVG <code>data-morph-id</code> 形变、<code>data-focus-step</code> + <code>data-step-callout</code> 因果短批注及 <code>data-count-up</code> 数字缓动。
     </td>
     <td width="50%" valign="top">
-      <strong>4. 三级渐进式全矢量原生 .pptx 编译</strong><br>
-      <code>html_to_pptx.py</code> 按 <code>dom-playwright</code> → 免第三方包直连本机 Chrome 的 <code>dom-cdp</code> → <code>static-ooxml</code> 渐进解析，将文本、比例列宽表格、带圆弧/贝塞尔曲线的 SVG <code>&lt;path&gt;</code>（<code>&lt;a:cubicBezTo&gt;</code>）、SVG/HTML <code>!!morph</code>、<code>font_style</code> 字族及可选 <code>--expand-click-steps</code> 分步帧编译进原生 OOXML。
+      <strong>4. 三级渐进式全矢量原生 .pptx 编译与容器保真</strong><br>
+      <code>html_to_pptx.py</code> 按 <code>dom-playwright</code> → 免第三方包直连本机 Chrome 的 <code>dom-cdp</code> → <code>static-ooxml</code> 渐进解析，将底层 <code>.vs-panel</code> 圆角玻璃面板、顶缘高光条、<code>.vs-seam</code> 光缝与 <code>.vs-metric-pill</code> 胶囊连同文本、比例表格、曲线 SVG <code>&lt;path&gt;</code>、<code>!!morph</code> 及可选 <code>--expand-click-steps</code> 分步帧完整编译进原生 OOXML。
     </td>
   </tr>
 </table>
@@ -167,7 +167,7 @@ otto-slide doctor (Python 3.14.6 on win32)
 
 | 视觉轨道 | 适用题材与环境 | 核心视觉载体 | 对应参考规范 |
 | --- | --- | --- | --- |
-| **Track A · 编辑网格与矢量图谱** | 架构评审、故障复盘、学术课件、咨询数据报告，或无生图接口环境 | 11 套反模板骨架（`s01..s11`）+ 8 套 `16:9` 渐变预设（`s01..s05`）+ `16×8` WCAG/OKLCH 皮肤 + 96 类 `data-icon` 图标 + 52 类 SVG 图谱 | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
+| **Track A · 编辑网格与矢量图谱** | 架构评审、故障复盘、学术课件、咨询数据报告，或无生图接口环境 | 11 套反模板骨架（`s01..s11`）+ 8 套 `16:9` 双光谱预设（`s01..s08`）+ `16×8` WCAG/OKLCH 皮肤 + 96 类 `data-icon` 图标 + 52 类 SVG 图谱 | [`references/track-a-editorial-svg.md`](./references/track-a-editorial-svg.md) |
 | **Track B · 艺术母图生图还原** | 新品发布会、主题演讲、故事绘本分享、`3:4` 小红书竖版图文组卡 | 有名字的艺术流派 + 品牌参考卡 + 封面母图 `s1.png` 星型换镜头派生 + 四路净板还原 | [`references/track-b-art-direction.md`](./references/track-b-art-direction.md) |
 | **Track C · 混合路演（常用）** | 既要品牌海报张力、又有硬核架构与跑分数据的技术产品发布 | 封面与章节转场页走 Track B 艺术净板；架构、对比与图表内页同色系走 Track A 矢量 SVG | 同时参考 Track A 与 Track B |
 
@@ -180,14 +180,14 @@ otto-slide doctor (Python 3.14.6 on win32)
 | [`scripts/extract_pptx_lite.py`](./scripts/extract_pptx_lite.py) | Tier 0（标准库） | 基于 `zipfile` + XML 零依赖拆解存量 `.pptx` 标题、正文、表格、演讲备注与 SHA-256 去重媒体图 |
 | [`scripts/preview_styles.py`](./scripts/preview_styles.py) | Tier 0（标准库） | 生成 3 套 HTML 封面对比看板、`--story` `3 × 3` 叙事预览或 `--visual-styles` `8 × 3` 渐变三联看板 |
 | [`scripts/gen_image_api.py`](./scripts/gen_image_api.py) | Tier 0（标准库） | 宿主中立可选生图 CLI（支持 `GEMINI_API_KEY` / `OPENAI_API_KEY`、`--ref` 参考图与 `--dry-run`） |
-| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0（标准库） | 合并 `s01..sNN.html` 与 `theme.json` 为离线 `web/index.html`（单色/Duotone 图标展开、`P` 双窗副屏、`B` 黑屏、`data-lightbox`、`O` 全览、`S` 备注与 PDF 打印） |
+| [`scripts/deck_shell.py`](./scripts/deck_shell.py) | Tier 0（标准库） | 合并 `s01..sNN.html` 与 `theme.json` 为离线 `web/index.html`（单色/Duotone 图标与 `<svg data-qr>` 离线二维码展开、`E` 页内校对、`2px` 进度光带、`P` 双窗副屏、`B` 黑屏、`data-lightbox`、`O` 全览、`S` 备注与 PDF 打印） |
 | [`scripts/lint_deck.py`](./scripts/lint_deck.py) | Tier 0（标准库） | 校验离线安全、SVG 四维几何防撞、`< 18px` 微字告警、根令牌与状态色对比度、字数预算与反模板感禁令 |
 | [`scripts/html_to_pptx.py`](./scripts/html_to_pptx.py) | Tier 0 / Tier 1 | 三级渐进式原生 OOXML `.pptx` 编译器（含曲线 `<path>` 转贝塞尔、HTML/SVG `!!morph`、`font_style` 映射、比例列宽与 `--expand-click-steps`） |
 | [`scripts/verify_deck.py`](./scripts/verify_deck.py) | Tier 0 / Tier 1 | 逐页核对 HTML ↔ `.pptx` 结构、叠框审计与可编辑文字保真；支持经 Playwright 或免包 CDP 截取无头 PNG 截图 |
 | [`scripts/media_tools.py`](./scripts/media_tools.py) | Tier 1（`Pillow`） | 聚合 `brand-ref`、`prepare-ref`、`stitch`、`crop`（遮罩/边缘渐隐/纯色底合成/出血检测）、`sheet-slice` 与 `export-images` |
 | [`scripts/measure_slide_layout.py`](./scripts/measure_slide_layout.py) | Tier 1（`Pillow`） | 吸取设计稿主色、判断底图纹理能量（`backdrop_recommendation`）、提取左右内容包围盒与标题估算字高 |
 | [`assets/icons/catalog.json`](./assets/icons/catalog.json) | 内置资产（MIT） | 五大类 96 个单色/Duotone `24×24` `currentColor` 演示图标，支持自适应光学线宽（`python scripts/_icon_catalog.py --list`） |
-| [`references/visual-styles.md`](./references/visual-styles.md) | 参考规范 | 8 套 `16:9` 渐变底板、5 页光学与 2.5D 空间架构样稿（`s01..s05`）、双端安全 `.vs-text-shine` 与信号脉冲规则 |
+| [`references/visual-styles.md`](./references/visual-styles.md) | 参考规范 | 8 套双光谱 `16:9` 渐变底板、8 页光学/空间/遥测/离线二维码样稿（`s01..s08`）、PPTX 容器保真与 Signature 动效 |
 | [`references/restore-and-pptx.md`](./references/restore-and-pptx.md) | 参考规范 | 多画幅像素换算（`2px = 1pt`）、四路素材路由、三级 OOXML 编译与 HTML/SVG 双端 Morph 契约 |
 | [`references/failure-modes-and-gates.md`](./references/failure-modes-and-gates.md) | 参考规范 | 10 类高频幻灯片失败模式（`P0`–`P2`）与交付前必跑门禁序列 |
 
@@ -230,7 +230,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **宿主兼容** | 宿主中立 `SKILL.md`，兼容任意支持标准技能目录的编码与对话智能体 |
 | **Tier 0 运行时** | Python 3.10+ 纯标准库，零 `pip` / 零 `npm` 依赖（本机装有 Chrome/Edge/Chromium 时可直接启用 `dom-cdp` 实时 DOM 量测） |
 | **Tier 1 运行时** | 安装 `Pillow` 解锁设计稿吸色测量、羽化裁切、缩略总览拼接与图片包导出；安装 `playwright` 可选提供托管 Chromium |
-| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + 本机 Chrome CDP + `uv` 离线 Playwright/Chromium）实机通过全部 68 项单元测试 |
+| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + 本机 Chrome CDP + `uv` 离线 Playwright/Chromium）实机通过全部 74 项单元测试 |
 | **macOS / Linux** | 基于跨平台 `pathlib`、UTF-8 标准流与通用浏览器 / LibreOffice 路径探测实现（待原生机器实测验证） |
 
 ### 数据隐私与写盘边界
@@ -248,7 +248,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 
 ## 测试与校验
 
-在仓库根目录运行全部 68 项回归测试（含 Tier 0 标准库、OKLCH 配色与 11+5 套版式、96 图标单色/Duotone 曲线 SVG 编译，以及 SVG Morph/聚光灯/双窗副屏/分步展开测试）：
+在仓库根目录运行全部 74 项回归测试（含 Tier 0 标准库、OKLCH 配色与 11+8 套版式、96 图标单色/Duotone 曲线 SVG 编译、PPTX 容器表面矢量保真、离线矢量二维码，以及 SVG Morph/Signature 动效/聚光灯/页内校对/双窗副屏/分步展开测试）：
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

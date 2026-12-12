@@ -6,7 +6,7 @@ license: MIT
 compatibility: >-
   宿主中立，兼容任意支持 SKILL.md 的智能体；Tier 0 核心层（环境探测、16x8 WCAG 与 OKLCH 感知配色校准、存量 PPTX 拆解、三方向风格小样与 8x3 渐变三联看样、含 96 图标单色/Duotone 内联展开与反极性章节的 HTML 双窗演讲舞台组装、SVG 四维几何与微字静态体检、原生可编辑 OOXML PPTX 编译及本机 Chrome/Edge 免包 CDP 量测）仅依赖 Python 3.10+ 标准库，零第三方包。Tier 1 高保真图像裁切、像素骨架量测与缩略总览拼接按需使用 Pillow，可选 Playwright 与 LibreOffice。已在 Windows 实测单元测试，macOS 与 Linux 遵循标准库路径语义。
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # otto-slide
@@ -46,7 +46,7 @@ metadata:
   ```text
   <python> "<SKILL_DIR>/scripts/preview_styles.py" --title "<标题>" --subtitle "<副标>" --kicker "<眉题>" --metric "<核心指标>" --metric-label "<说明>" --out preview/style-options.html --json
   ```
-- **渐变舞台与技术版式（16:9）**：运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --visual-styles --out preview/visual-styles.html --json` 生成 8 套 `visual_style` 在 `cover / diagram / reading` 三角色下的三联同屏看样板，结合[八种渐变预设与五页技术样稿](references/visual-styles.md)（含 2.5D 空间分层 `s04` 与垂直光缝对比 `s05`）选定 `theme.visual_style`。
+- **渐变舞台与技术版式（16:9）**：运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --visual-styles --out preview/visual-styles.html --json` 生成 8 套双色相（`--accent` + `--accent-2`）`visual_style` 在 `cover / diagram / reading` 三角色下的三联同屏看样板，结合[八种双光谱预设与八页技术样稿](references/visual-styles.md)（含 2.5D 空间爆炸分层 `s04`、光缝扫过对比 `s05`、环形遥测与因果批注 `s06`、曲线拐点/瀑布直标 `s07` 与终端+离线二维码收口 `s08`）选定 `theme.visual_style`。
 - **用内页选风格（16:9）**：若已有短大纲且证据适合 2–4 项非负数值比较，可参考 [`assets/previews/global-ev-sales.zh-CN.json`](assets/previews/global-ev-sales.zh-CN.json) 准备真实 `story.json`（不捏造数值），运行 `<python> "<SKILL_DIR>/scripts/preview_styles.py" --story story.json --out preview/story-options.html --json`。选定方向后从同名 JSON 的 `options[].theme` 取主题进入 Step 2（预览板本身不是导出输入）。
 - **Track B 出母图**：按 [Track B 艺术生图规范](references/track-b-art-direction.md) 三级路由（宿主原生生图优先 → `scripts/gen_image_api.py` 环境变量接口 → 无通道时切 Track A 或输出 6 段提示词包）并附上 [`assets/design-baseline.txt`](assets/design-baseline.txt) 生成封面候选，定稿母图 `s1.png` 后星型派生后续页（每批 ≤ 4 张，超 15 页分批确认）；`3:4` 竖版仅需图片时，Gemini/原生精确 `3:4`（`1104x1472`）直接运行 `scripts/media_tools.py export-images --deck . --ratio 3:4`，OpenAI 固定 `1024x1536`（`2:3`）预留边缘留白并加 `--fit crop` 居中裁切打包。
 
@@ -54,12 +54,12 @@ metadata:
 
 1. 读取 [阶段二还原与 PPTX 协议](references/restore-and-pptx.md)：
    - Track B 还原前逐张核对原图并运行 `<python> "<SKILL_DIR>/scripts/measure_slide_layout.py" --ref-dir assets/reference --out verify/layout-skeleton.json --json`，用 `scripts/media_tools.py` 处理净板、透明切片与裁切（**严禁将带字草稿 `<deck>/assets/reference/sN.png` 直嵌进 HTML**）。
-   - Track A / C 先定每页阅读主模式（讲述型 vs 查阅型），在 [`assets/layouts/s01-editorial-cover.html`](assets/layouts/s01-editorial-cover.html) 至 [`assets/layouts/s11-quadrant-matrix.html`](assets/layouts/s11-quadrant-matrix.html) 十一套骨架（或 `visual_style` 下的 [`assets/visual-styles/layouts/s01-signal-cover.html`](assets/visual-styles/layouts/s01-signal-cover.html) 至 [`assets/visual-styles/layouts/s05-light-seam-compare.html`](assets/visual-styles/layouts/s05-light-seam-compare.html) 五套光学/2.5D 空间骨架）及 [`assets/icons-and-mockups.svg`](assets/icons-and-mockups.svg) 大字阶样机框间切换节奏；图标写 `<svg data-icon="agent" class="icon-md"></svg>` 或大画幅 `<svg data-icon="oauth-key" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg>`（96 图标库自动按尺寸分级线宽并内联展开），复杂图谱可加 `data-lightbox="true"` 支持点击全屏放大，杜绝“三列圆角灰卡片墙”、`< 18px` 蚂蚁字与任何网页表单控件（`<input>` / `<select>` / `<textarea>`）。
-2. 写入 `web/theme.json`（设置 `font_style` 同步网页与 PPTX 字族；默认 `"motion": "none"` 静态，按需设 `"refined"` 配合跨页 HTML/SVG 原子图元 `data-morph-id`、讲者聚光灯 `data-focus-step="1..N"`、`data-signal-pulse` 柔和信号流光、`data-anim-trigger="click"` 或终值安全的 `data-count-up`）及每页独立的 `web/slides/s01.html .. sNN.html`（备注放入 `<aside class="notes">`）。
+   - Track A / C 先定每页阅读主模式（讲述型 vs 查阅型），在 [`assets/layouts/s01-editorial-cover.html`](assets/layouts/s01-editorial-cover.html) 至 [`assets/layouts/s11-quadrant-matrix.html`](assets/layouts/s11-quadrant-matrix.html) 十一套骨架（或 `visual_style` 下的 [`assets/visual-styles/layouts/s01-signal-cover.html`](assets/visual-styles/layouts/s01-signal-cover.html) 至 [`assets/visual-styles/layouts/s08-terminal-qr-closing.html`](assets/visual-styles/layouts/s08-terminal-qr-closing.html) 八套光学/空间/遥测/离线二维码骨架，封面或大字金句页可加 `"chrome": "minimal"` 隐藏顶底栏）及 [`assets/icons-and-mockups.svg`](assets/icons-and-mockups.svg) 大字阶样机框间切换节奏；图标写 `<svg data-icon="agent" class="icon-md"></svg>` 或大画幅 `<svg data-icon="oauth-key" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg>`（96 图标库自动按尺寸分级线宽并内联展开），离线二维码写 `<svg data-qr="https://..." class="vs-qr-box"></svg>`（纯标准库单复合路径展开），复杂图谱可加 `data-lightbox="true"` 支持点击全屏放大，杜绝“三列圆角灰卡片墙”、`< 18px` 蚂蚁字与任何网页表单控件（`<input>` / `<select>` / `<textarea>`）。
+2. 写入 `web/theme.json`（设置 `font_style` 同步网页与 PPTX 字族；默认 `"motion": "none"` 静态，按需设 `"refined"` 配合跨页 HTML/SVG 原子图元 `data-morph-id`、讲者聚光灯 `data-focus-step="1..N"` 与同步因果批注 `data-step-callout="1..N"`、`data-signature="seam-sweep|spatial-explode|pulse-packet"` 导演级动效、`data-signal-pulse` 柔和信号流光、`data-anim-trigger="click"` 或终值安全的 `data-count-up`；可设 `"progress_bar": false` 关闭底部 `2px` 进度光带）及每页独立的 `web/slides/s01.html .. sNN.html`（备注放入 `<aside class="notes">`）。
 
 ### Step 3：确定性壳组装与必跑质量门禁
 
-1. 组装离线单文件 `web/index.html`（内置 `O` 键总览、`S` 键备注、`P` 键 `BroadcastChannel` 双窗演讲者副屏、`B` 键黑屏、`data-lightbox` 点击灯箱、弹簧过渡与零黑边 `@media print` PDF）并运行静态门禁：
+1. 组装离线单文件 `web/index.html`（内置 `O` 键总览、`S` 键备注、`E` 键页内改字校对与 HTML 导出、`P` 键 `BroadcastChannel` 双窗演讲者副屏、`B` 键黑屏、`2px` 进度光带、`data-lightbox` 点击灯箱、弹簧过渡与零黑边 `@media print` PDF）并运行静态门禁：
    ```text
    <python> "<SKILL_DIR>/scripts/deck_shell.py" --slides-dir web/slides --theme web/theme.json --ratio 16:9 --out web/index.html --json
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
