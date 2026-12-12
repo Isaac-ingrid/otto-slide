@@ -9,6 +9,7 @@ from typing import Any
 
 import _icon_catalog as icat
 from _pptx_steps import _collect_declared_ids, _rewrite_html_id_refs
+from _qr_svg import expand_data_qrs
 from _visual_styles import publish_style_assets
 import deck_shell as ds
 
@@ -31,7 +32,7 @@ _STYLE_NOTES: dict[str, str] = {
 
 
 def _namespace_fragment_ids(raw_html: str, prefix: str) -> str:
-    expanded = icat.expand_data_icons(raw_html)
+    expanded = expand_data_qrs(icat.expand_data_icons(raw_html))
     declared = _collect_declared_ids(expanded)
     if not declared:
         return expanded
@@ -68,8 +69,10 @@ def generate_visual_styles_preview(
 
     for style_key, entry in catalog.items():
         st_title = str(entry["title"])
+        motif = str(entry.get("motif") or "aurora")
         t_cfg: dict[str, str] = dict(entry["theme"])
         pol = str(t_cfg.get("polarity") or "light")
+        acc2_val = str(t_cfg.get("accent_2") or t_cfg["accent"])
         theme_snippet_obj = {
             "visual_style": style_key,
             "title": clean_title,
@@ -81,6 +84,7 @@ def generate_visual_styles_preview(
             "id": style_key,
             "badge": f"{st_title} ({style_key})",
             "title": st_title,
+            "motif": motif,
             "polarity": pol,
             "roles": [r for r, _, _ in _ROLE_SPECIMENS],
             "theme": theme_snippet_obj,
@@ -89,7 +93,7 @@ def generate_visual_styles_preview(
 
         token_vars = (
             f"--bg:{t_cfg['bg']};--ink:{t_cfg['ink']};--ink-muted:{t_cfg['ink_muted']};"
-            f"--accent:{t_cfg['accent']};--surface:{t_cfg['surface']};--border:{t_cfg['border']};"
+            f"--accent:{t_cfg['accent']};--accent-2:{acc2_val};--surface:{t_cfg['surface']};--border:{t_cfg['border']};"
         )
         triptych_cols: list[str] = []
         for role, role_badge, _ in _ROLE_SPECIMENS:
@@ -108,7 +112,8 @@ def generate_visual_styles_preview(
 
         swatches = "".join(
             f'<span class="sw" style="background:{html_lib.escape(t_cfg[k], quote=True)}" title="{k}: {html_lib.escape(t_cfg[k], quote=True)}"></span>'
-            for k in ("bg", "accent", "ink", "ink_muted", "border")
+            for k in ("bg", "accent", "accent_2", "ink", "ink_muted", "border")
+            if k in t_cfg
         )
         note_txt = _STYLE_NOTES.get(style_key, "")
         cards_html.append(f"""      <section class="preset-card" data-visual-style="{html_lib.escape(style_key, quote=True)}" data-polarity="{html_lib.escape(pol, quote=True)}">

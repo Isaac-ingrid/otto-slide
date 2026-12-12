@@ -23,6 +23,13 @@ def resolve_style(
     if w * 9 != h * 16:
         raise ValueError('visual_style background plates require a 16:9 canvas')
     styled_theme = {**catalog[name]['theme'], **theme}
+    if catalog[name].get('motif') and 'motif' not in styled_theme:
+        styled_theme['motif'] = catalog[name]['motif']
+    acc2 = str(styled_theme.get('accent_2') or styled_theme.get('accent') or '').strip()
+    if acc2:
+        toks = dict(styled_theme.get('tokens') or {}) if isinstance(styled_theme.get('tokens'), dict) else {}
+        toks.setdefault('--accent-2', acc2)
+        styled_theme['tokens'] = toks
     styled_theme['global_css'] = (_ROOT / 'components.css').read_text(encoding='utf-8') + '\n' + str(theme.get('global_css') or '')
     derived, assets = [], {}
     first = min(range(len(slides)), key=lambda i: int(slides[i].get('slide_number') or i + 1), default=-1)

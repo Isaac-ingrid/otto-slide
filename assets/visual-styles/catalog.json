@@ -1,11 +1,13 @@
 {
   "ice-fog": {
     "title": "Ice Fog",
+    "motif": "spatial",
     "theme": {
       "bg": "#F9FCFE",
       "ink": "#102738",
       "ink_muted": "#3F596B",
       "accent": "#06569B",
+      "accent_2": "#0B6B6B",
       "surface": "#F9FCFE",
       "border": "#B4CBDA",
       "polarity": "light"
@@ -13,11 +15,13 @@
   },
   "mint-glass": {
     "title": "Mint Glass",
+    "motif": "pulse",
     "theme": {
       "bg": "#F7FAF7",
       "ink": "#153530",
       "ink_muted": "#405F58",
       "accent": "#075E51",
+      "accent_2": "#0A5B8C",
       "surface": "#F7FAF7",
       "border": "#A9C9BF",
       "polarity": "light"
@@ -25,11 +29,13 @@
   },
   "deep-aurora": {
     "title": "Deep Aurora",
+    "motif": "aurora",
     "theme": {
       "bg": "#101222",
       "ink": "#F4F3FF",
       "ink_muted": "#C9CBE4",
       "accent": "#9EEBDF",
+      "accent_2": "#DFABFF",
       "surface": "#101222",
       "border": "#55647A",
       "polarity": "dark"
@@ -37,11 +43,13 @@
   },
   "titanium": {
     "title": "Graphite Titanium",
+    "motif": "spatial",
     "theme": {
       "bg": "#161C24",
       "ink": "#F4F8FD",
       "ink_muted": "#C3CED9",
       "accent": "#9CD5FF",
+      "accent_2": "#F5C77E",
       "surface": "#161C24",
       "border": "#627A8B",
       "polarity": "dark"
@@ -49,11 +57,13 @@
   },
   "amber": {
     "title": "Amber Beacon",
+    "motif": "pulse",
     "theme": {
       "bg": "#1D1714",
       "ink": "#FFF6EA",
       "ink_muted": "#E8D4C4",
       "accent": "#FFCB84",
+      "accent_2": "#FF9678",
       "surface": "#1D1714",
       "border": "#866A55",
       "polarity": "dark"
@@ -61,11 +71,13 @@
   },
   "cobalt": {
     "title": "Cobalt Field",
+    "motif": "spatial",
     "theme": {
       "bg": "#112245",
       "ink": "#F3F7FF",
       "ink_muted": "#C6D7F5",
       "accent": "#A5DEFF",
+      "accent_2": "#7AF0D0",
       "surface": "#112245",
       "border": "#5E7FAF",
       "polarity": "dark"
@@ -73,11 +85,13 @@
   },
   "orchid": {
     "title": "Orchid Spectrum",
+    "motif": "aurora",
     "theme": {
       "bg": "#FCFAFE",
       "ink": "#2D2240",
       "ink_muted": "#554664",
       "accent": "#634293",
+      "accent_2": "#A23A72",
       "surface": "#FCFAFE",
       "border": "#C8B8D6",
       "polarity": "light"
@@ -85,11 +99,13 @@
   },
   "rose": {
     "title": "Rose Copper",
+    "motif": "aurora",
     "theme": {
       "bg": "#FCF7F2",
       "ink": "#3B2828",
       "ink_muted": "#63514E",
       "accent": "#883F3B",
+      "accent_2": "#965416",
       "surface": "#FCF7F2",
       "border": "#CDB1A9",
       "polarity": "light"

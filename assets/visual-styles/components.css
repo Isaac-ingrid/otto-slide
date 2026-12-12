@@ -3,10 +3,15 @@
 .vs-mast { top:8%; color:var(--accent) }
 .vs-rail { bottom:6%; color:var(--ink-muted) }
 
-/* Light-seam divider (.vs-seam): focal accent origin -> muted border -> transparent fade + 6px beacon dot */
+/* Optional full-bleed hero chrome suppression (<!-- slide: {"chrome": "minimal"} --> or .vs-chrome-minimal) */
+.slide[data-chrome="minimal"] .vs-mast, .slide[data-chrome="minimal"] .vs-rail,
+.slide.vs-chrome-minimal .vs-mast, .slide.vs-chrome-minimal .vs-rail,
+.vs-chrome-minimal .vs-mast, .vs-chrome-minimal .vs-rail { display:none !important }
+
+/* Light-seam divider (.vs-seam): dual-spectrum accent -> accent-2 -> muted border -> transparent fade + 6px beacon dot */
 .vs-seam { position:relative; border-top:none !important; padding-top:18px }
 .vs-mast.vs-seam, .vs-rail.vs-seam, .vs-evidence.vs-seam { position:absolute }
-.vs-seam::before { content:""; position:absolute; left:0; top:0; width:100%; height:1.5px; background:linear-gradient(90deg, var(--accent) 0%, var(--border) 46%, transparent 100%); pointer-events:none }
+.vs-seam::before { content:""; position:absolute; left:0; top:0; width:100%; height:1.5px; background:linear-gradient(90deg, var(--accent) 0%, var(--accent-2, var(--accent)) 28%, var(--border) 62%, transparent 100%); pointer-events:none }
 .vs-seam::after { content:""; position:absolute; left:0; top:-2.25px; width:6px; height:6px; border-radius:999px; background:var(--accent); box-shadow:0 0 10px var(--accent); pointer-events:none }
 .vs-mast.vs-seam, .vs-evidence.vs-seam { padding-left:16px }
 
@@ -23,20 +28,21 @@
 :lang(zh) .vs-lede, :lang(zh) .vs-note, :lang(zh) .vs-lane p, :lang(zh) .vs-evidence p, :lang(zh) .vs-compare-col p,
 :lang(zh-CN) .vs-lede, :lang(zh-CN) .vs-note, :lang(zh-CN) .vs-lane p, :lang(zh-CN) .vs-evidence p, :lang(zh-CN) .vs-compare-col p { font-feature-settings:"halt" 1 }
 
-/* Dual-end safe specular gradient text (.vs-text-shine): browser paints gradient, PPTX reads color:var(--accent) */
+/* Dual-spectrum specular gradient text (.vs-text-shine): browser paints gradient, PPTX reads color:var(--accent) */
 .vs-accent { color:var(--accent) }
+.vs-accent-2 { color:var(--accent-2, var(--accent)) }
 .vs-text-shine {
   color:var(--accent);
-  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 52%, var(--ink) 100%);
+  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 44%, var(--accent-2, var(--accent)) 100%);
   -webkit-background-clip:text;
   background-clip:text;
   -webkit-text-fill-color:transparent;
 }
 .slide[data-polarity="dark"] .vs-text-shine, [data-polarity="dark"] .vs-text-shine {
-  background-image:linear-gradient(108deg, #FFFFFF 0%, var(--accent) 48%, rgba(255,255,255,0.88) 100%);
+  background-image:linear-gradient(108deg, #FFFFFF 0%, var(--accent) 48%, var(--accent-2, var(--accent)) 100%);
 }
 .slide[data-polarity="light"] .vs-text-shine, [data-polarity="light"] .vs-text-shine {
-  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 58%, var(--ink) 100%);
+  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 44%, var(--accent-2, var(--accent)) 100%);
 }
 @media print {
   .vs-text-shine,
@@ -73,22 +79,22 @@
   right:8%;
   top:0;
   height:1.5px;
-  background:linear-gradient(90deg, transparent 0%, var(--accent) 36%, rgba(255,255,255,0.86) 64%, transparent 100%);
+  background:linear-gradient(90deg, transparent 0%, var(--accent) 34%, var(--accent-2, rgba(255,255,255,0.86)) 68%, transparent 100%);
   pointer-events:none;
 }
 .slide[data-polarity="dark"] .vs-panel, [data-polarity="dark"] .vs-panel {
-  background:rgba(255,255,255,0.038);
-  border-color:rgba(255,255,255,0.11);
+  background:rgba(255,255,255,0.042);
+  border-color:rgba(255,255,255,0.13);
 }
 .slide[data-polarity="light"] .vs-panel, [data-polarity="light"] .vs-panel {
-  background:rgba(255,255,255,0.66);
+  background:rgba(255,255,255,0.72);
   border-color:var(--border);
 }
 .slide[data-polarity="light"] .vs-panel::before, [data-polarity="light"] .vs-panel::before {
-  background:linear-gradient(90deg, transparent 0%, var(--accent) 48%, transparent 100%);
+  background:linear-gradient(90deg, transparent 0%, var(--accent) 36%, var(--accent-2, var(--accent)) 68%, transparent 100%);
 }
 
-/* Spatial slots for 16:9 starter layouts (s01..s05) & controlled signal pulse */
+/* Spatial slots for 16:9 starter layouts (s01..s08) & controlled signal pulse */
 .vs-emblem { position:absolute; left:63.5%; top:13%; width:30.5%; height:68%; color:var(--accent) }
 .vs-lane { position:absolute; top:39.5%; width:24.8% }
 .vs-lane.vs-panel { min-height:356px }
@@ -113,12 +119,32 @@
 .vs-compare-col p.vs-compare-item { margin:0 0 12px; font-size:24px; line-height:1.46; color:var(--ink-muted); text-wrap:pretty }
 .vs-vseam { position:absolute; left:47.9%; top:38.5%; width:4.2%; height:49%; color:var(--accent) }
 
+/* s06..s08 high-order diagram, direct callout & terminal+QR closing primitives */
+.vs-telemetry { position:absolute; left:5.8%; top:35.5%; width:88.4%; height:53.5%; color:var(--accent) }
+.vs-callout-badge { font:600 19px/1.25 var(--font-mono,monospace) }
+.vs-chart-col { position:absolute; top:37.5%; width:42.2%; height:50.5%; padding:26px 26px 22px }
+.vs-chart-col.vs-panel { position:absolute }
+.vs-chart-kicker { margin:0 0 10px; font:700 20px/1.2 var(--font-mono,monospace); letter-spacing:.08em; color:var(--accent) }
+.vs-chart-svg { display:block; width:100%; height:412px; color:var(--accent) }
+.vs-terminal-col { position:absolute; left:5.8%; top:37.5%; width:53.5%; min-height:476px; padding:28px 30px 26px }
+.vs-terminal-col.vs-panel { position:absolute }
+.vs-terminal-bar { display:flex; justify-content:space-between; align-items:center; margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid var(--border); font:600 19px/1.2 var(--font-mono,monospace); color:var(--ink-muted) }
+.vs-terminal-pre { margin:0; font:500 22px/1.62 var(--font-mono,monospace); color:var(--ink); white-space:pre-wrap }
+.vs-code-line { display:block; padding:2px 10px; margin:0 -10px; border-radius:6px }
+.vs-code-line[data-code-focus="true"] { background:rgba(127,155,190,0.14); color:var(--accent); font-weight:700 }
+.vs-qr-col { position:absolute; left:62.2%; top:37.5%; width:32.0%; min-height:476px; padding:28px 30px 26px }
+.vs-qr-col.vs-panel { position:absolute }
+.vs-qr-box { display:block; width:212px; height:212px; margin:4px 0 18px; color:var(--ink) }
+.vs-qr-col h3 { margin:0 0 10px; font-size:32px; color:var(--ink) }
+.vs-qr-col p { margin:0 0 14px; font-size:23px; line-height:1.44; color:var(--ink-muted) }
+
 @keyframes otto-signal-pulse {
   from { stroke-dashoffset:68 }
   to { stroke-dashoffset:0 }
 }
 [data-signal-pulse] { stroke-dasharray:none; stroke-dashoffset:0; animation:none }
-body[data-motion="refined"]:not(.capture-mode) [data-signal-pulse] {
+body[data-motion="refined"]:not(.capture-mode) [data-signal-pulse],
+body[data-motion="cinematic"]:not(.capture-mode) [data-signal-pulse] {
   stroke-dasharray:12 22;
   stroke-dashoffset:0;
   animation:otto-signal-pulse 2.8s linear infinite;

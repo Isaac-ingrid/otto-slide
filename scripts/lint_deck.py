@@ -35,6 +35,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 from _deck_css import STAGE_CHROME_IDS
 import _layout_guards as lg
 from _pptx_svg_path import tokenize_svg_path_checked
+from _qr_svg import expand_data_qrs
 import _runtime_utils as ru
 import verify_contrast as vc
 
@@ -369,6 +370,12 @@ def _audit_root_token_contrast(html_text: str) -> tuple[list[str], list[str]]:
         ratio = vc.contrast_ratio(accent, bg)
         if ratio < 3.0:
             errors.append(f"WCAG contrast failure: --accent ({accent}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.0:1)")
+    if accent_2 := tokens.get("--accent-2"):
+        r2_bg = vc.contrast_ratio(accent_2, bg)
+        if r2_bg < 4.5:
+            errors.append(f"WCAG contrast failure: --accent-2 ({accent_2}) on --bg ({bg}) is {r2_bg:.2f}:1 (< 4.5:1)")
+        if (surf := tokens.get("--surface")) and vc.contrast_ratio(accent_2, surf) < 4.5:
+            errors.append(f"WCAG contrast failure: --accent-2 ({accent_2}) on --surface ({surf}) is {vc.contrast_ratio(accent_2, surf):.2f}:1 (< 4.5:1)")
     for st_tok in ("--status-ok", "--status-warn", "--status-danger", "--status-info"):
         if st_val := tokens.get(st_tok):
             st_ratio = vc.contrast_ratio(st_val, bg)
@@ -385,11 +392,17 @@ def lint_deck_file(
     check_contrast: bool = True,
 ) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8", errors="replace")
+    qr_errors: list[str] = []
+    if "data-qr" in text.lower():
+        try:
+            text = expand_data_qrs(text)
+        except ValueError as exc:
+            qr_errors.append(str(exc))
     inspector = DeckInspector(offline=offline, strict_svg=strict_svg)
     inspector.feed(text)
     inspector.close()
 
-    errors = list(inspector.errors)
+    errors = qr_errors + list(inspector.errors)
     warnings = list(inspector.warnings)
 
     if offline and inspector.style_blocks:
