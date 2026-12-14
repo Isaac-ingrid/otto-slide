@@ -9,6 +9,7 @@ Progressive 3-tier geometry resolution:
 from __future__ import annotations
 
 import argparse
+import base64
 from contextlib import contextmanager
 import json
 from pathlib import Path
@@ -119,20 +120,54 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
     )
 
 
-def _commit_staged_dom(slides_ir: list[dict[str, Any]], staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]]) -> None:
-    for sl, (elements, morph_diags, attempted_ids) in zip(slides_ir, staged):
+_AMBIENT_EXPORT_JS = (
+    "((window.__ottoAmbientSilk && window.__ottoAmbientSilk.active) "
+    "? (window.__ottoAmbientSilk.exportBackgroundImage "
+    "? window.__ottoAmbientSilk.exportBackgroundImage('image/jpeg', 0.90) "
+    ": window.__ottoAmbientSilk.exportBackgroundPng()) : null)"
+)
+
+
+def _decode_ambient_image_data_url(raw: Any) -> tuple[bytes, str] | None:
+    if not isinstance(raw, str) or ";base64," not in raw:
+        return None
+    head, payload = raw.split(";base64,", 1)
+    head_l = head.strip().lower()
+    if head_l == "data:image/jpeg":
+        ext, magic = "jpg", b"\xff\xd8\xff"
+    elif head_l == "data:image/png":
+        ext, magic = "png", b"\x89PNG\r\n\x1a\n"
+    else:
+        return None
+    try:
+        blob = base64.b64decode(payload, validate=True)
+    except Exception:
+        return None
+    return (blob, ext) if blob.startswith(magic) else None
+
+
+def _commit_staged_dom(
+    slides_ir: list[dict[str, Any]],
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]],
+) -> None:
+    for sl, (elements, morph_diags, attempted_ids, baked_bg) in zip(slides_ir, staged):
         sl["elements"] = elements
         sl["_svg_invalid_morphs"] = []
         sl["_morph_diagnostics"] = morph_diags
         sl["_attempted_morph_ids"] = attempted_ids
+        if baked_bg:
+            sl["_baked_bg_bytes"], sl["_baked_bg_ext"] = baked_bg
 
 
 def _try_enrich_with_playwright(
-    html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *, text_grouping: str = "line",
+    html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *,
+    text_grouping: str = "line", bake_ambient_bg: bool = False,
+    source_slide_by_frame: dict[int, int] | None = None,
 ) -> bool:
     if not HAS_PLAYWRIGHT or pw_sync is None:
         return False
-    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]] = []
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]] = []
+    baked_cache: dict[int, tuple[bytes, str] | None] = {}
     js_fn = EXTRACT_JS.strip()
     g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
@@ -151,7 +186,14 @@ def _try_enrich_with_playwright(
                 dom_data = page.evaluate(f"({js_fn})({s_idx}, {g_arg})")
                 if not isinstance(dom_data, dict):
                     return False
-                staged.append(_stage_dom_measurement(sl, dom_data))
+                baked = None
+                if bake_ambient_bg and sl.get("ambient_slide") == "webgl-silk":
+                    src_key = (source_slide_by_frame or {}).get(s_idx, s_idx)
+                    if src_key not in baked_cache:
+                        baked_cache[src_key] = _decode_ambient_image_data_url(page.evaluate(_AMBIENT_EXPORT_JS))
+                    baked = baked_cache[src_key]
+                els, m_diags, att = _stage_dom_measurement(sl, dom_data)
+                staged.append((els, m_diags, att, baked))
             context.close()
             browser.close()
     except Exception:
@@ -162,16 +204,18 @@ def _try_enrich_with_playwright(
 
 def _try_enrich_with_cdp(
     html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *,
-    text_grouping: str = "line", err_out: list[str] | None = None,
+    text_grouping: str = "line", bake_ambient_bg: bool = False,
+    source_slide_by_frame: dict[int, int] | None = None, err_out: list[str] | None = None,
 ) -> bool:
     if not ru.find_browser():
         return False
-    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]] = []
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]] = []
+    baked_cache: dict[int, tuple[bytes, str] | None] = {}
     js_fn = EXTRACT_JS.strip()
     g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
         file_url = html_path.resolve().as_uri()
-        with cdp_dom.CdpBrowserSession(canvas_w, canvas_h, offline=True) as sess:
+        with cdp_dom.CdpBrowserSession(canvas_w, canvas_h, offline=True, enable_webgl=bake_ambient_bg) as sess:
             for sl in slides_ir:
                 s_idx = int(sl["slide_number"])
                 sess.goto_slide(file_url, s_idx)
@@ -180,7 +224,14 @@ def _try_enrich_with_cdp(
                     if err_out is not None:
                         err_out.append(f"CDP returned empty DOM measurement on slide {s_idx}")
                     return False
-                staged.append(_stage_dom_measurement(sl, dom_data))
+                baked = None
+                if bake_ambient_bg and sl.get("ambient_slide") == "webgl-silk":
+                    src_key = (source_slide_by_frame or {}).get(s_idx, s_idx)
+                    if src_key not in baked_cache:
+                        baked_cache[src_key] = _decode_ambient_image_data_url(sess.evaluate_json(_AMBIENT_EXPORT_JS))
+                    baked = baked_cache[src_key]
+                els, m_diags, att = _stage_dom_measurement(sl, dom_data)
+                staged.append((els, m_diags, att, baked))
     except Exception as exc:
         if err_out is not None:
             err_out.append(str(exc))
@@ -213,15 +264,22 @@ def _dom_source(html_path: Path, expanded_html: str | None) -> Iterator[Path]:
 def measure_source_dom(
     html_path: Path, slides: list[dict[str, Any]], width: int, height: int, *,
     modes: tuple[str, ...], text_grouping: str, expanded_html: str | None = None,
+    bake_ambient_bg: bool = False, source_slide_by_frame: dict[int, int] | None = None,
 ) -> tuple[str | None, str | None]:
     """Apply the first successful DOM measurement, in the caller's allowed engine order."""
     errors: list[str] = []
     try:
         with _dom_source(html_path, expanded_html) as target:
             for mode in modes:
-                if mode == "dom-playwright" and _try_enrich_with_playwright(target, slides, width, height, text_grouping=text_grouping):
+                if mode == "dom-playwright" and _try_enrich_with_playwright(
+                    target, slides, width, height, text_grouping=text_grouping,
+                    bake_ambient_bg=bake_ambient_bg, source_slide_by_frame=source_slide_by_frame,
+                ):
                     return mode, None
-                if mode == "dom-cdp" and _try_enrich_with_cdp(target, slides, width, height, text_grouping=text_grouping, err_out=errors):
+                if mode == "dom-cdp" and _try_enrich_with_cdp(
+                    target, slides, width, height, text_grouping=text_grouping,
+                    bake_ambient_bg=bake_ambient_bg, source_slide_by_frame=source_slide_by_frame, err_out=errors,
+                ):
                     return mode, None
     except OSError as exc:
         return None, f"unable to stage temporary step-expanded HTML in {html_path.parent} ({exc})"
@@ -242,7 +300,7 @@ def _predict_dom_mode(*, no_browser: bool) -> str:
 def compile_html_to_pptx(
     html_path: Path, out_path: Path, *, ratio: str | None = None, width: int | None = None, height: int | None = None,
     font_style: str | None = None, no_browser: bool = False, expand_click_steps: bool = False, do_audit: bool = True,
-    text_grouping: str = "line",
+    text_grouping: str = "line", bake_ambient_bg: bool = False,
 ) -> dict[str, Any]:
     html_abs = html_path.resolve()
     if not html_abs.is_file():
@@ -265,16 +323,28 @@ def compile_html_to_pptx(
     predicted_mode = _predict_dom_mode(no_browser=no_browser)
     dom_mode = None
     is_step_expanded = bool(step_meta and step_meta.get("expanded_slides_added", 0) > 0)
+    if no_browser and bake_ambient_bg:
+        warnings.append("bake-ambient-bg-skipped: --no-browser disables live WebGL canvas capture; using static background plates")
+    source_slide_by_frame = (
+        {int(fp["frame_number"]): int(fp["source_slide"]) for fp in (step_meta.get("frames") or [])}
+        if is_step_expanded and step_meta
+        else None
+    )
     if not no_browser:
         dom_mode, reason = measure_source_dom(
             html_abs, parser.slides, cw, ch, modes=("dom-playwright", "dom-cdp"),
             text_grouping=text_grouping, expanded_html=raw_html if is_step_expanded else None,
+            bake_ambient_bg=bake_ambient_bg, source_slide_by_frame=source_slide_by_frame,
         )
         if dom_mode is None:
             warnings.append(
                 f"degraded-to-static-ooxml: {reason}; exported via static layout estimator "
                 "(install Chrome/Chromium or 'playwright' for exact browser line-break geometry, or pass --no-browser when intentional)"
             )
+
+    any_baked_bg = any(bool(sl.get("_baked_bg_bytes")) for sl in parser.slides)
+    if bake_ambient_bg and not no_browser and dom_mode is not None and not any_baked_bg:
+        warnings.append("bake-ambient-bg-noop: deck has no active WebGL ambient canvas; exported with standard slide backgrounds")
 
     mode = dom_mode or "static-ooxml"
     compile_mode = dom_mode or ("static-ooxml" if no_browser else "static-ooxml-fallback")
@@ -283,11 +353,13 @@ def compile_html_to_pptx(
         assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style,
         compile_mode=compile_mode, step_expanded=is_step_expanded, do_audit=do_audit,
         dom_text_grouping=("block" if text_grouping == "block" else "line") if dom_mode else None,
+        ambient_bg_baked=any_baked_bg,
     )
     res: dict[str, Any] = {
         "ok": pkg["audit"]["ok"] if "audit" in pkg else True,
         "mode": mode, "predicted_mode": predicted_mode, "actual_mode": mode,
-        "text_grouping": text_grouping, "font_style": eff_font_style, "html": str(html_abs), "warnings": warnings, **pkg,
+        "text_grouping": text_grouping, "font_style": eff_font_style, "ambient_bg_baked": any_baked_bg,
+        "html": str(html_abs), "warnings": warnings, **pkg,
     }
     if step_meta is not None:
         res["step_expansion"] = step_meta
@@ -368,6 +440,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--height", type=int, default=None)
     parser.add_argument("--no-browser", action="store_true", help="Force pure static HTML/SVG compilation without browser DOM")
     parser.add_argument("--expand-click-steps", action="store_true", help="Expand click-reveal and focus-spotlight steps into progressive PPTX slides")
+    parser.add_argument("--bake-ambient-bg", action="store_true", help="When ambient='webgl-silk' is active under browser DOM mode, bake each slide's frozen WebGL canvas frame as its PPTX background")
     parser.add_argument("--text-grouping", choices=("line", "block"), default="line", help="DOM text export grouping: 'line' (exact wrapped line geometry) or 'block' (reflowable semantic paragraph boxes with inline styled runs)")
     audit_grp = parser.add_mutually_exclusive_group()
     audit_grp.add_argument("--audit", dest="do_audit", action="store_true", default=True, help="Audit generated OOXML package structure and shapes (default)")
@@ -383,6 +456,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.html, args.out, ratio=args.ratio, width=args.width, height=args.height,
                 no_browser=args.no_browser, expand_click_steps=args.expand_click_steps,
                 do_audit=args.do_audit, text_grouping=args.text_grouping,
+                bake_ambient_bg=args.bake_ambient_bg,
             )
         )
     except (FileNotFoundError, ValueError) as exc:

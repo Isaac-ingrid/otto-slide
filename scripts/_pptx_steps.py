@@ -321,6 +321,8 @@ def _rewrite_section_open_tag(
     attrs = _parse_attrs(open_tag[len("<section") : -1])
     rebuilt: list[tuple[str, str]] = []
     saw_slide = False
+    saw_source_slide = False
+    orig_slide_val = ""
     saw_trans = False
     for k, v in attrs:
         kl = k.lower()
@@ -329,8 +331,11 @@ def _rewrite_section_open_tag(
         elif kl == "class" and is_followup_frame:
             v = " ".join(c for c in v.split() if c != "is-active")
         elif kl == "data-slide":
+            orig_slide_val = v
             v = str(new_slide_num)
             saw_slide = True
+        elif kl == "data-source-slide":
+            saw_source_slide = True
         elif kl == "data-notes" and is_followup_frame:
             continue
         elif kl == "data-transition" and is_followup_frame:
@@ -343,6 +348,8 @@ def _rewrite_section_open_tag(
         rebuilt.append((k, v))
     if not saw_slide:
         rebuilt.append(("data-slide", str(new_slide_num)))
+    if orig_slide_val and not saw_source_slide:
+        rebuilt.append(("data-source-slide", orig_slide_val))
     if is_followup_frame and not saw_trans:
         rebuilt.append(("data-transition", "none"))
     attr_s = " ".join(f'{k}="{html_lib.escape(html_lib.unescape(v), quote=True)}"' for k, v in rebuilt)

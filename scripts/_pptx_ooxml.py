@@ -279,6 +279,7 @@ def write_ooxml_pptx(
     slides_ir: list[dict[str, Any]], out_path: Path, *, title: str, canvas_w: int, canvas_h: int,
     assets_root: Path, tokens: dict[str, str], font_style: str = "sans", compile_mode: str = "static-ooxml",
     step_expanded: bool = False, do_audit: bool = False, dom_text_grouping: str | None = None,
+    ambient_bg_baked: bool = False,
 ) -> dict[str, Any]:
     slide_w_emu, slide_h_emu = px_emu(canvas_w), px_emu(canvas_h)
     media_reg = bind_slide_media(slides_ir, assets_root)
@@ -291,6 +292,8 @@ def write_ooxml_pptx(
     notes_xml_map: dict[str, str] = {}
     notes_rels_map: dict[str, str] = {}
     per_slide_stats: list[dict[str, Any]] = []
+    slide_backgrounds: list[dict[str, Any]] = []
+    bg_map_tokens: list[str] = []
     deck_acc_hex = resolve_color_hex("var(--accent)", tokens, "FFFFFF", "1D4ED8") or "1D4ED8"
 
     for idx, sl in enumerate(slides_ir):
@@ -314,6 +317,10 @@ def write_ooxml_pptx(
             return rid
 
         bg_rec = sl.pop("_bg_media_rec", None)
+        bg_src = str(sl.pop("_bg_source", "baked" if (bg_rec and ambient_bg_baked) else ("user_bg" if bg_rec else "solid")))
+        bg_sha = str(sl.pop("_bg_sha256", bg_rec["sha256"] if bg_rec else ""))
+        slide_backgrounds.append({"slide": s_num, "source": bg_src, "sha256": bg_sha})
+        bg_map_tokens.append(f"{s_num}:{bg_src}:{bg_sha or '-'}")
         bg_xml = (
             f'<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="{_add_img_rel(bg_rec)}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'
             if bg_rec is not None
@@ -428,6 +435,10 @@ def write_ooxml_pptx(
     company_tag = "otto-slide:steps-expanded" if step_expanded else "otto-slide"
     if dom_text_grouping in ("line", "block"):
         company_tag += f";otto-slide:text-grouping={dom_text_grouping}"
+    if ambient_bg_baked:
+        company_tag += ";otto-slide:ambient-bg-baked"
+    if bg_map_tokens:
+        company_tag += f";otto-slide:bg-map={','.join(bg_map_tokens)}"
     xml_parts: dict[str, str] = {
         "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' + "".join(ct_defaults + ct_overrides) + "</Types>",
         "_rels/.rels": ROOT_RELS_XML,
@@ -491,7 +502,7 @@ def write_ooxml_pptx(
         "slide_count": len(slides_ir),
         "font_scheme": font_scheme,
         "canvas": {"width": canvas_w, "height": canvas_h, "w_emu": slide_w_emu, "h_emu": slide_h_emu},
-        "compiled_slides": per_slide_stats, "media_embedded": len(media_reg.items),
+        "compiled_slides": per_slide_stats, "slide_backgrounds": slide_backgrounds, "media_embedded": len(media_reg.items),
         "dropped_images": media_reg.dropped, "diagnostics": morph_diagnostics,
     }
     if audit_res is not None:

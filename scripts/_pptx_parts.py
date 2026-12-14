@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import _color_oklch as okc
+from _visual_styles import is_otto_style_plate_url
 
 try:
     from PIL import Image
@@ -296,21 +297,44 @@ class _MediaRegistry:
         if ext not in ("png", "jpg", "gif"):
             self.dropped.append({"slide": slide_num, "src": raw_src})
             return None
+        return self.register_blob(blob, ext)
+
+    def register_blob(self, blob: bytes, ext: str = "png") -> dict[str, Any]:
+        clean_ext = "jpg" if ext.lower().lstrip(".") == "jpeg" else (ext.lower().lstrip(".") or "png")
         digest = hashlib.sha256(blob).hexdigest()
         if digest in self.by_hash:
             return self.by_hash[digest]
         idx = len(self.items) + 1
-        rec = {"index": idx, "name": f"image{idx}.{ext}", "ext": ext, "mime": "image/jpeg" if ext == "jpg" else f"image/{ext}", "blob": blob, "sha256": digest}
+        rec = {
+            "index": idx, "name": f"image{idx}.{clean_ext}", "ext": clean_ext,
+            "mime": "image/jpeg" if clean_ext == "jpg" else f"image/{clean_ext}",
+            "blob": blob, "sha256": digest,
+        }
         self.by_hash[digest] = rec
         self.items.append(rec)
         return rec
 
 
 def bind_slide_media(slides: list[dict[str, Any]], assets_root: Path) -> _MediaRegistry:
-    """Resolve the exact embeddable media for each source slide or build frame."""
+    """Resolve the exact embeddable media and per-slide background provenance."""
     registry = _MediaRegistry(assets_root)
     for number, slide in enumerate(slides, 1):
-        slide["_bg_media_rec"] = registry.register(slide["bg_image"], number) if slide.get("bg_image") else None
+        baked = slide.get("_baked_bg_bytes")
+        if isinstance(baked, (bytes, bytearray)) and baked:
+            baked_ext = str(slide.get("_baked_bg_ext") or "jpg")
+            rec = registry.register_blob(bytes(baked), baked_ext)
+            slide["_bg_media_rec"] = rec
+            slide["_bg_source"] = "baked"
+            slide["_bg_sha256"] = rec["sha256"]
+        elif slide.get("bg_image"):
+            rec = registry.register(slide["bg_image"], number)
+            slide["_bg_media_rec"] = rec
+            slide["_bg_source"] = ("static_plate" if is_otto_style_plate_url(slide["bg_image"]) else "user_bg") if rec else "solid"
+            slide["_bg_sha256"] = rec["sha256"] if rec else ""
+        else:
+            slide["_bg_media_rec"] = None
+            slide["_bg_source"] = "solid"
+            slide["_bg_sha256"] = ""
         for element in slide["elements"]:
             if element.get("kind") == "image":
                 element["_media_rec"] = registry.register(element.get("src", ""), number)

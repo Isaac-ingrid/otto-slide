@@ -31,8 +31,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 import _cdp_dom as cdp_dom
 import _layout_guards as lg
 import _pptx_copy_gate as copy_gate
-from _pptx_parity import TransitionParity, check_media, replay_parity_source
-from _pptx_parts import bind_slide_media
+from _pptx_parity import TransitionParity, replay_parity_source, verify_pptx_media
 from _pptx_steps import expand_html_click_steps, map_source_slide_filter_to_frames
 import _runtime_utils as ru
 import extract_pptx_lite as epl
@@ -285,21 +284,20 @@ def verify_deliverables(
                     }
 
                 strict_notes = bool(eff_expand or actual_pptx_mode != "manifest")
+                src_by_frame = (
+                    {int(fp["frame_number"]): int(fp["source_slide"]) for fp in frames_plan}
+                    if frames_plan else None
+                )
                 dom_measured, skip_reason, replay_warning = replay_parity_source(
                     html_abs, parity_slides, cw, ch, mode=actual_pptx_mode, grouping=app_meta.get("dom_text_grouping"),
                     expanded_html=parity_html if step_expansion_meta and step_expansion_meta.get("expanded_slides_added") else None,
                     lint_failed=bool(html_static_errors), skip_render=skip_render,
                     has_selection=bool(parity_slides) and (parity_filter is None or bool(parity_filter)),
+                    bake_ambient_bg=bool(app_meta.get("ambient_bg_baked")),
+                    source_slide_by_frame=src_by_frame,
                 )
                 if replay_warning:
                     warnings.append(replay_warning)
-                media_issues: list[str] = []
-                media_checked = False
-                if skip_reason is None:
-                    media = bind_slide_media(parity_slides, html_abs.parent)
-                    for item in media.dropped:
-                        if parity_filter is None or item['slide'] in parity_filter:
-                            media_issues.append(f"slide {item['slide']}: source-image-unavailable ({item['src']!r})")
                 transitions = TransitionParity(parity_slides, actual_pptx_mode, measured=dom_measured)
                 position_canvas = (cw, ch) if dom_measured or actual_pptx_mode in ('static-ooxml', 'static-ooxml-fallback') else None
                 for idx, h_sl in enumerate(parity_slides):
@@ -314,9 +312,6 @@ def verify_deliverables(
                         issues.append(
                             f"slide {s_num}: pptx-table-mismatch (HTML has {len(html_tbls)}, PPTX has {len(p_sl['tables'])})"
                         )
-                    if skip_reason is None:
-                        media_checked = True
-                        media_issues.extend(check_media(s_num, h_sl, p_sl, canvas=position_canvas))
                     fp_cur = frames_plan[idx] if (frames_plan and idx < len(frames_plan)) else None
                     _verify_slide_notes(
                         s_num=s_num, h_sl=h_sl, p_sl=p_sl, fp=fp_cur,
@@ -324,12 +319,13 @@ def verify_deliverables(
                     )
                     request = str(h_sl.get('transition') or 'auto').strip().lower()
                     issues.extend(transitions.check(idx, request, p_sl, followup=bool(fp_cur and fp_cur.get('is_followup_frame'))))
+                media_issues, media_tier = verify_pptx_media(
+                    p_abs, html_abs.parent, parity_slides, extracted["slides"],
+                    parity_filter=parity_filter, frames_plan=frames_plan, app_meta=app_meta,
+                    dom_measured=dom_measured, skip_reason=skip_reason, position_canvas=position_canvas,
+                )
                 issues.extend(media_issues)
-                media_status = ('failed' if media_issues else 'passed') if media_checked or media_issues else 'skipped'
-                tier_status['pptx_media_parity'] = {
-                    'status': media_status,
-                    'reason': 'media_mismatch' if media_issues else ((skip_reason or 'no_matching_slides') if not media_checked else None),
-                }
+                tier_status['pptx_media_parity'] = media_tier
                 tier_status['pptx_transition_parity'] = transitions.status()
                 if skip_reason and tier_status['pptx_transition_parity']['status'] == 'skipped':
                     tier_status['pptx_transition_parity']['reason'] = skip_reason

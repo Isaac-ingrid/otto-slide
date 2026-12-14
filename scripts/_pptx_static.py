@@ -100,6 +100,7 @@ class _StaticDeckParser(HTMLParser):
                 self.cur_slide = {
                     "slide_number": s_num, "bg_hex": bg_hex, "bg_image": m_url.group(1).strip() if m_url else "",
                     "polarity": amap.get("data-polarity") or "light", "variant": amap.get("data-variant") or "default",
+                    "ambient_slide": amap.get("data-ambient-slide", "").strip().lower(),
                     "notes": amap.get("data-notes", "").strip(), "transition": amap.get("data-transition", "auto"),
                     "tokens": s_toks, "elements": [], "_svg_invalid_morphs": [],
                     "_minimal_chrome": amap.get("data-chrome", "").strip().lower() == "minimal" or "vs-chrome-minimal" in classes,

@@ -76,8 +76,11 @@ def estimate_wrapped_lines(text: str, fs_px: float, box_w_px: float, *, bold: bo
 
 
 def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
-    """Read `docProps/app.xml` via `BoundedOpcReader`, returning compile_mode, step_expanded, and error."""
-    out: dict[str, Any] = {"compile_mode": "", "step_expanded": False, "dom_text_grouping": None, "error": None}
+    """Read `docProps/app.xml` via `BoundedOpcReader`, returning compile_mode, step_expanded, bg provenance, and error."""
+    out: dict[str, Any] = {
+        "compile_mode": "", "step_expanded": False, "dom_text_grouping": None,
+        "ambient_bg_baked": False, "has_bg_map": False, "slide_bg_map": {}, "error": None,
+    }
     try:
         with zipfile.ZipFile(pptx_path, "r") as zf:
             opc = BoundedOpcReader(zf)
@@ -86,9 +89,30 @@ def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
                 raw = raw_bytes.decode("utf-8", errors="replace")
                 tags = set(root.findtext("{*}Company", "").split(";"))
                 out["step_expanded"] = "otto-slide:steps-expanded" in tags
+                out["ambient_bg_baked"] = "otto-slide:ambient-bg-baked" in tags
                 groupings = {g for g in ("line", "block") if f"otto-slide:text-grouping={g}" in tags}
                 if len(groupings) == 1:
                     out["dom_text_grouping"] = groupings.pop()
+                for tag in tags:
+                    if tag.startswith("otto-slide:bg-map="):
+                        raw_map = tag[len("otto-slide:bg-map="):].strip()
+                        out["has_bg_map"] = True
+                        parsed_map: dict[int, dict[str, str]] = {}
+                        for entry in (raw_map.split(",") if raw_map else ()):
+                            parts = entry.split(":")
+                            if len(parts) != 3 or not parts[0].isdigit():
+                                raise ValueError(f"Malformed bg-map entry {entry!r} in docProps/app.xml")
+                            s_idx, src_kind, digest = int(parts[0]), parts[1].strip(), parts[2].strip().lower()
+                            if src_kind not in ("baked", "static_plate", "user_bg", "solid"):
+                                raise ValueError(f"Unknown bg-map source {src_kind!r} in docProps/app.xml")
+                            if src_kind == "solid":
+                                sha_val = ""
+                            elif re.fullmatch(r"[0-9a-f]{64}", digest):
+                                sha_val = digest
+                            else:
+                                raise ValueError(f"Invalid bg-map sha256 {digest!r} for {src_kind} on slide {s_idx}")
+                            parsed_map[s_idx] = {"source": src_kind, "sha256": sha_val}
+                        out["slide_bg_map"] = parsed_map
                 for mode in ("static-ooxml-fallback", "dom-playwright", "dom-cdp", "static-ooxml", "manifest"):
                     if f"<Manager>{mode}</Manager>" in raw or mode in raw:
                         out["compile_mode"] = mode

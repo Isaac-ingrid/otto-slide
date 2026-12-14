@@ -222,6 +222,7 @@ class CdpBrowserSession:
         *,
         executable_path: str | None = None,
         offline: bool = True,
+        enable_webgl: bool = False,
         command_timeout: float = 15.0,
         nav_timeout: float = 8.0,
     ) -> None:
@@ -229,6 +230,7 @@ class CdpBrowserSession:
         self.canvas_h = canvas_h
         self.executable_path = executable_path
         self.offline = offline
+        self.enable_webgl = bool(enable_webgl)
         self.command_timeout = max(0.5, float(command_timeout))
         self.nav_timeout = max(0.5, float(nav_timeout))
         self._profile_dir: str | None = None
@@ -257,10 +259,15 @@ class CdpBrowserSession:
 
     def _start_once(self, exe: str, headless_flag: str) -> None:
         self._profile_dir = tempfile.mkdtemp(prefix="otto-slide-cdp-")
+        gpu_flags = (
+            ["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
+            if self.enable_webgl
+            else ["--disable-gpu"]
+        )
         cmd = [
             exe,
             headless_flag,
-            "--disable-gpu",
+            *gpu_flags,
             "--no-first-run",
             "--no-default-browser-check",
             "--disable-extensions",
