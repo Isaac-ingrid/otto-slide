@@ -258,7 +258,7 @@ class VisualStyleTest(unittest.TestCase):
             self.assertEqual(bad_combo.returncode, 2)
             self.assertFalse(board_html.exists())
 
-            # 2. Generate 8x3 visual-styles preview board & pass offline strict-svg lint
+            # 2. Generate 9x3 visual-styles preview board & pass offline strict-svg lint
             res = preview_styles.generate_style_preview(
                 board_html, title='云端到本机工作区', visual_styles=True,
             )
@@ -266,10 +266,10 @@ class VisualStyleTest(unittest.TestCase):
             self.assertEqual(res['mode'], 'visual-styles')
             self.assertEqual(
                 [opt['id'] for opt in res['options']],
-                'ice-fog mint-glass deep-aurora titanium amber cobalt orchid rose'.split(),
+                'ice-fog mint-glass deep-aurora titanium amber cobalt orchid rose aurora-silk'.split(),
             )
             self.assertEqual(res['roles'], ['cover', 'diagram', 'reading'])
-            self.assertEqual(len(list((root / 'preview' / 'media' / 'otto-styles').rglob('*.png'))), 24)
+            self.assertEqual(len(list((root / 'preview' / 'media' / 'otto-styles').rglob('*.png'))), 27)
             self.assertTrue(board_html.with_suffix('.json').is_file())
 
             lint_board = lint_deck.lint_deck_file(board_html, offline=True, strict_svg=True, check_contrast=False)
@@ -296,19 +296,23 @@ class VisualStyleTest(unittest.TestCase):
                 deck_shell.parse_slide_fragment_html(f.read_text(encoding='utf-8'), default_slide_number=i, source_name=f.name)
                 for i, f in enumerate(slide_files, start=1)
             ]
+            # Full-slide default diagrams no longer ship data-lightbox; opt-in on slide 4 explicitly to test Z / Alt+Click contract
+            self.assertNotIn('data-lightbox', slides[3]['html'])
+            slides[3]['html'] = slides[3]['html'].replace('<svg class="vs-spatial"', '<svg class="vs-spatial" data-lightbox="true"', 1)
             deck_html = root / 'stage' / 'index.html'
             deck_shell.compose_deck_file(slides, deck_html, theme={'visual_style': 'cobalt'}, lang='zh-CN')
             deck_url = deck_html.resolve().as_uri()
 
             with _cdp_dom.CdpBrowserSession(1920, 1080, offline=True) as sess:
                 assert sess.ws is not None
-                # 3a. ?slide=4 capture-mode must ignore P, B, and [data-lightbox] clicks completely
+                # 3a. ?slide=4 capture-mode must ignore P, B, Z, and Alt+Click [data-lightbox] completely
                 sess.goto_slide(deck_url, 4)
                 cap_probe = sess.evaluate_json("""(() => {
                     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
                     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+                    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
                     const lb = document.querySelector('.slide.is-active [data-lightbox]');
-                    if (lb) lb.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                    if (lb) lb.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
                     return {
                         capture: document.body.classList.contains('capture-mode'),
                         slide: window.deckApi.current(),
@@ -323,7 +327,7 @@ class VisualStyleTest(unittest.TestCase):
                 self.assertFalse(cap_probe['blackout'])
                 self.assertEqual(cap_probe['presenterDisplay'], 'none')
 
-                # 3b. Interactive mode: Lightbox click does not advance slide, isolates SVG IDs, Esc closes; P opens ?presenter=1; B toggles blackout
+                # 3b. Interactive mode: plain click advances slide (never pops lightbox); Alt+Click & Z open lightbox with isolated IDs; Esc/Z close; P opens ?presenter=1; B toggles blackout
                 sess.ws.call('Page.navigate', {'url': deck_url})
                 deadline = time.monotonic() + 8.0
                 while time.monotonic() < deadline:
@@ -335,7 +339,13 @@ class VisualStyleTest(unittest.TestCase):
                     window.deckApi.goTo(4, { instant: true });
                     const lbTarget = document.querySelector('.slide.is-active [data-lightbox]');
                     lbTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 1200 }));
-                    const openAfterClick = window.deckApi.isLightboxOpen();
+                    const openAfterPlainClick = window.deckApi.isLightboxOpen();
+                    const slideAfterPlainClick = window.deckApi.current();
+
+                    window.deckApi.goTo(4, { instant: true });
+                    const lbTarget2 = document.querySelector('.slide.is-active [data-lightbox]');
+                    lbTarget2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 1200, altKey: true }));
+                    const openAfterAltClick = window.deckApi.isLightboxOpen();
                     const slideDuringLb = window.deckApi.current();
                     const allIds = Array.from(document.querySelectorAll('[id]')).map(n => n.id).filter(Boolean);
                     const dupCount = allIds.length - new Set(allIds).size;
@@ -343,6 +353,11 @@ class VisualStyleTest(unittest.TestCase):
                     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
                     const closedAfterEsc = !window.deckApi.isLightboxOpen();
                     const slideAfterEsc = window.deckApi.current();
+
+                    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, cancelable: true }));
+                    const openAfterZ = window.deckApi.isLightboxOpen();
+                    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, cancelable: true }));
+                    const closedAfterZ = !window.deckApi.isLightboxOpen();
 
                     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }));
                     const blackoutOn = window.deckApi.isBlackout();
@@ -364,11 +379,15 @@ class VisualStyleTest(unittest.TestCase):
                     const blackoutAfterSpoof = window.deckApi.isBlackout();
 
                     return {
-                        openAfterClick,
+                        openAfterPlainClick,
+                        slideAfterPlainClick,
+                        openAfterAltClick,
                         slideDuringLb,
                         dupCount,
                         closedAfterEsc,
                         slideAfterEsc,
+                        openAfterZ,
+                        closedAfterZ,
                         blackoutOn,
                         blackoutOff,
                         openedUrl,
@@ -376,11 +395,15 @@ class VisualStyleTest(unittest.TestCase):
                         blackoutAfterSpoof,
                     };
                 })()""")
-                self.assertTrue(live_probe['openAfterClick'])
+                self.assertFalse(live_probe['openAfterPlainClick'])
+                self.assertEqual(live_probe['slideAfterPlainClick'], 5)
+                self.assertTrue(live_probe['openAfterAltClick'])
                 self.assertEqual(live_probe['slideDuringLb'], 4)
                 self.assertEqual(live_probe['dupCount'], 0)
                 self.assertTrue(live_probe['closedAfterEsc'])
                 self.assertEqual(live_probe['slideAfterEsc'], 4)
+                self.assertTrue(live_probe['openAfterZ'])
+                self.assertTrue(live_probe['closedAfterZ'])
                 self.assertTrue(live_probe['blackoutOn'])
                 self.assertTrue(live_probe['blackoutOff'])
                 self.assertIn('presenter=1', live_probe['openedUrl'])

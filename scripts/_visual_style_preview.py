@@ -28,6 +28,7 @@ _STYLE_NOTES: dict[str, str] = {
     "cobalt": "钴蓝电场暗场 · 适合云原生拓扑、网关隧道与高并发系统架构",
     "orchid": "雾紫光谱浅场 · 适合模型研究、方法论教学与趋势洞察报告",
     "rose": "玫瑰铜箔浅场 · 适合设计复盘、案例拆解与合作提案简报",
+    "aurora-silk": "黑曜石 3D 丝绸暗场（可选 ambient: webgl-silk）· 适合高管战略汇报、旗舰发布会与客户 Keynote",
 }
 
 
@@ -77,8 +78,10 @@ def generate_visual_styles_preview(
             "visual_style": style_key,
             "title": clean_title,
             "lang": "zh-CN",
-            "motion": "none",
+            "motion": "refined" if motif == "silk" else "none",
         }
+        if motif == "silk":
+            theme_snippet_obj["ambient"] = "webgl-silk"
         theme_json_compact = json.dumps(theme_snippet_obj, ensure_ascii=False)
         options_summary.append({
             "id": style_key,
@@ -142,7 +145,7 @@ def generate_visual_styles_preview(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html_lib.escape(clean_title)} — 8 Visual Styles &times; 3 Roles</title>
+  <title>{html_lib.escape(clean_title)} — {len(catalog)} Visual Styles &times; 3 Roles</title>
   <link rel="icon" href="data:," />
   <style>
 {font_faces_css}

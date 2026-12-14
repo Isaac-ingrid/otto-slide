@@ -30,6 +30,7 @@
   "deep-aurora": {
     "title": "Deep Aurora",
     "motif": "aurora",
+    "silk_stops": ["#664CFA", "#2EE0D1", "#DB8AFF"],
     "theme": {
       "bg": "#101222",
       "ink": "#F4F3FF",
@@ -44,6 +45,7 @@
   "titanium": {
     "title": "Graphite Titanium",
     "motif": "spatial",
+    "silk_stops": ["#5473A8", "#8FC9FF", "#F5C77E"],
     "theme": {
       "bg": "#161C24",
       "ink": "#F4F8FD",
@@ -58,6 +60,7 @@
   "amber": {
     "title": "Amber Beacon",
     "motif": "pulse",
+    "silk_stops": ["#9E4352", "#F2855C", "#FFCB84"],
     "theme": {
       "bg": "#1D1714",
       "ink": "#FFF6EA",
@@ -72,6 +75,7 @@
   "cobalt": {
     "title": "Cobalt Field",
     "motif": "spatial",
+    "silk_stops": ["#3F63E8", "#72C8FF", "#7AF0D0"],
     "theme": {
       "bg": "#112245",
       "ink": "#F3F7FF",
@@ -109,6 +113,21 @@
       "surface": "#FCF7F2",
       "border": "#CDB1A9",
       "polarity": "light"
+    }
+  },
+  "aurora-silk": {
+    "title": "Aurora Silk",
+    "motif": "silk",
+    "silk_stops": ["#9445FA", "#F047A8", "#FF9933"],
+    "theme": {
+      "bg": "#05040A",
+      "ink": "#FFFFFF",
+      "ink_muted": "#C2BCD4",
+      "accent": "#FFA458",
+      "accent_2": "#EE78CC",
+      "surface": "#0C0A16",
+      "border": "#554574",
+      "polarity": "dark"
     }
   }
 }

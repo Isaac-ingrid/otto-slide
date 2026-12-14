@@ -38,10 +38,15 @@
       pointer-events: none !important;
     }}
 
-    .is-callout-active {{
+    .slide:not(.is-leaving) .is-callout-active {{
       opacity: 1 !important;
       visibility: visible !important;
       transition: opacity 240ms ease;
+    }}
+
+    .slide.is-leaving .is-callout-active {{
+      visibility: visible !important;
+      transition: none;
     }}
 
     body[data-motion="refined"]:not(.capture-mode) [data-signature="seam-sweep"]:not(.is-final),
@@ -92,12 +97,18 @@
       animation: otto-endpoint-halo 2.4s ease-in-out infinite;
     }}
 
-    [data-signature].is-final,
-    body.capture-mode [data-signature] {{
+    body.capture-mode [data-signature],
+    .slide:not(.is-leaving):not(.is-entering) [data-signature].is-final {{
       clip-path: none !important;
       transform: none !important;
       filter: none !important;
       opacity: 1 !important;
+    }}
+
+    .slide.is-leaving [data-signature].is-final,
+    .slide.is-entering [data-signature].is-final {{
+      clip-path: none !important;
+      filter: none !important;
     }}
 
     [data-signature].is-final [data-explode-layer],

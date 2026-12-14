@@ -142,8 +142,9 @@
         }});
       }}
 
-      function clearCalloutClasses() {{
+      function clearCalloutClasses(skipLeaving) {{
         slides.forEach((s) => {{
+          if (skipLeaving && s.classList.contains('is-leaving')) return;
           s.querySelectorAll('.is-callout-hidden, .is-callout-active').forEach((n) => {{
             n.classList.remove('is-callout-hidden', 'is-callout-active');
           }});
@@ -181,7 +182,7 @@
 
       function armSlideSignatures(slideEl, ensureOrder, revealAll) {{
         slides.forEach((s) => {{
-          if (s !== slideEl) markSignaturesFinal(s);
+          if (s !== slideEl && !s.classList.contains('is-leaving')) markSignaturesFinal(s);
         }});
         if (!slideEl || revealAll || isMotionDisabled()) {{
           markSignaturesFinal(slideEl);
@@ -302,4 +303,150 @@
             if (activeSlide) activeSlide.classList.add('has-seam-pending');
           }}
         }});
+      }}
+
+      function resetInactiveSlideState(s) {{
+        if (!s || s.classList.contains('is-active')) return;
+        s.classList.remove('has-focus-active');
+        s.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused, .is-callout-hidden, .is-callout-active').forEach((n) => {{
+          n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused', 'is-callout-hidden', 'is-callout-active');
+        }});
+        markSignaturesFinal(s);
+      }}
+
+      function resolveTransition(fromSlide, toSlide) {{
+        const cfg = MOTION_PRESETS[getMotionPreset()];
+        if (!fromSlide || !toSlide || fromSlide === toSlide || isMotionDisabled()) {{
+          return {{ type: 'none', dur: 0, pairs: [] }};
+        }}
+        const fromMap = collectMorphMap(fromSlide);
+        const toMap = collectMorphMap(toSlide);
+        const pairs = [];
+        toMap.forEach((toEl, id) => {{
+          if (fromMap.has(id)) pairs.push({{ id, fromEl: fromMap.get(id), toEl }});
+        }});
+        const rawType = (toSlide.getAttribute('data-transition') || 'auto').trim().toLowerCase();
+        const rawDur = parseInt(toSlide.getAttribute('data-transition-dur') || '', 10);
+        const customDur = Number.isFinite(rawDur) ? Math.max(150, Math.min(2000, rawDur)) : null;
+        if (rawType === 'none') return {{ type: 'none', dur: 0, pairs: [] }};
+        if (rawType === 'morph' || (rawType === 'auto' && pairs.length > 0)) {{
+          return pairs.length > 0 ? {{ type: 'morph', dur: customDur || cfg.morph, pairs }} : {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
+        }}
+        if (rawType === 'push') return {{ type: 'push', dur: customDur || cfg.push, pairs: [] }};
+        return {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
+      }}
+
+      function runNonMorphTransition(plan, fromSlide, toSlide, direction, cfg, morphMatchedSet) {{
+        const isAmbientSlide = (el) => Boolean(el && el.getAttribute('data-ambient-slide') === 'webgl-silk');
+        const hasAmbientBackdrop = document.body.classList.contains('has-webgl-silk')
+          && isAmbientSlide(fromSlide) && isAmbientSlide(toSlide);
+
+        const fadeOutSlideChildren = (slideEl, durationMs, shiftPx) => {{
+          const anims = [];
+          Array.from(slideEl.children).forEach((ch) => {{
+            const tag = ch.tagName.toUpperCase();
+            if (tag === 'ASIDE' || tag === 'SCRIPT' || tag === 'STYLE') return;
+            if (ch.classList.contains('is-step-hidden') || ch.classList.contains('is-callout-hidden')) return;
+            const cs = getComputedStyle(ch);
+            const startOp = parseFloat(cs.opacity || '1');
+            if (cs.display === 'none' || cs.visibility === 'hidden' || startOp <= 0.01) return;
+            let frames;
+            if (shiftPx) {{
+              const baseTf = cs.transform && cs.transform !== 'none' ? cs.transform : '';
+              frames = [
+                {{ opacity: startOp, transform: baseTf || 'translate3d(0, 0, 0)' }},
+                {{ opacity: 0, transform: `translate3d(${{shiftPx}}px, 0, 0)${{baseTf ? ' ' + baseTf : ''}}` }},
+              ];
+            }} else {{
+              frames = [{{ opacity: startOp }}, {{ opacity: 0 }}];
+            }}
+            const a = trackAnim(ch.animate(frames, {{ duration: durationMs, easing: shiftPx ? EASE_OUT_EXPO : 'ease-out', fill: 'forwards' }}));
+            if (a) anims.push(a);
+          }});
+          let done = false;
+          const finish = () => {{
+            if (done) return;
+            done = true;
+            slideEl.classList.remove('is-leaving');
+            anims.forEach((a) => {{ try {{ a.cancel(); }} catch (_e) {{}} }});
+            resetInactiveSlideState(slideEl);
+          }};
+          if (!anims.length) {{ finish(); return; }}
+          const leaveTimer = setTimeout(finish, durationMs + 24);
+          addCleanup(() => {{ clearTimeout(leaveTimer); finish(); }});
+          Promise.all(anims.map((a) => a.finished.catch(() => {{}}))).then(() => {{ clearTimeout(leaveTimer); finish(); }});
+        }};
+
+        const fadeInRemainingChildren = (slideEl, framesFactory, opts, skipSet) => {{
+          Array.from(slideEl.children).forEach((ch) => {{
+            const tag = ch.tagName.toUpperCase();
+            if (tag === 'ASIDE' || tag === 'SCRIPT' || tag === 'STYLE') return;
+            if (ch.classList.contains('is-step-hidden') || ch.classList.contains('is-callout-hidden')) return;
+            if (skipSet && (skipSet.has(ch) || Array.from(skipSet).some((m) => ch.contains(m)))) return;
+            const cs = getComputedStyle(ch);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return;
+            const a = trackAnim(ch.animate(framesFactory(cs), opts));
+            if (a) a.onfinish = () => {{ try {{ a.cancel(); }} catch (_e) {{}} }};
+          }});
+        }};
+
+        if (plan.type === 'push') {{
+          const shift = getMotionPreset() === 'cinematic' ? 96 : 64;
+          if (hasAmbientBackdrop) {{
+            const outDur = Math.min(200, Math.round(plan.dur * 0.48));
+            const enterDelay = Math.round(outDur * 0.35);
+            fadeOutSlideChildren(fromSlide, outDur, -direction * shift);
+            const enteredSet = new Set(morphMatchedSet);
+            const entEnd = runSlideEntrances(toSlide, morphMatchedSet, enterDelay, enteredSet);
+            fadeInRemainingChildren(
+              toSlide,
+              (cs) => {{
+                const baseTf = cs.transform && cs.transform !== 'none' ? cs.transform : '';
+                return [
+                  {{ opacity: 0, transform: `translate3d(${{direction * shift}}px, 0, 0)${{baseTf ? ' ' + baseTf : ''}}` }},
+                  {{ opacity: parseFloat(cs.opacity || '1'), transform: baseTf || 'translate3d(0, 0, 0)' }},
+                ];
+              }},
+              {{ duration: plan.dur, delay: enterDelay, easing: EASE_OUT_EXPO, fill: 'both' }},
+              enteredSet
+            );
+            return Math.max(plan.dur + enterDelay, entEnd);
+          }}
+          const aOut = trackAnim(fromSlide.animate([{{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}, {{ opacity: 0, transform: `translate3d(${{-direction * shift}}px, 0, 0)` }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const aIn = trackAnim(toSlide.animate([{{ opacity: 0, transform: `translate3d(${{direction * shift}}px, 0, 0)` }}, {{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const finishStdLeave = () => {{ fromSlide.classList.remove('is-leaving'); resetInactiveSlideState(fromSlide); }};
+          addCleanup(finishStdLeave);
+          if (aIn) aIn.onfinish = () => {{ try {{ aIn.cancel(); }} catch (_e) {{}} }};
+          if (aOut) aOut.onfinish = () => {{ finishStdLeave(); try {{ aOut.cancel(); }} catch (_e) {{}} }};
+          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.25)));
+        }}
+
+        if (plan.type === 'fade') {{
+          if (hasAmbientBackdrop) {{
+            const outDur = Math.min(130, Math.round(plan.dur * 0.36));
+            const enterDelay = Math.round(outDur * 0.45);
+            fadeOutSlideChildren(fromSlide, outDur, 0);
+            const enteredSet = new Set(morphMatchedSet);
+            const entEnd = runSlideEntrances(toSlide, morphMatchedSet, enterDelay, enteredSet);
+            fadeInRemainingChildren(
+              toSlide,
+              (cs) => [{{ opacity: 0 }}, {{ opacity: parseFloat(cs.opacity || '1') }}],
+              {{ duration: Math.round(plan.dur * 0.85), delay: enterDelay, easing: EASE_OUT_EXPO, fill: 'both' }},
+              enteredSet
+            );
+            return Math.max(plan.dur + enterDelay, entEnd);
+          }}
+          const aOut = trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{ duration: Math.round(plan.dur * 0.85), easing: 'ease-out', fill: 'both' }}));
+          const aIn = trackAnim(toSlide.animate([{{ opacity: 0, transform: `scale(${{cfg.slideScale}})` }}, {{ opacity: 1, transform: 'scale(1)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const finishStdLeave = () => {{ fromSlide.classList.remove('is-leaving'); resetInactiveSlideState(fromSlide); }};
+          addCleanup(finishStdLeave);
+          if (aIn) aIn.onfinish = () => {{ try {{ aIn.cancel(); }} catch (_e) {{}} }};
+          if (aOut) aOut.onfinish = () => {{ finishStdLeave(); try {{ aOut.cancel(); }} catch (_e) {{}} }};
+          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.22)));
+        }}
+
+        fromSlide.classList.remove('is-leaving');
+        resetInactiveSlideState(fromSlide);
+        toSlide.classList.remove('is-entering');
+        return runSlideEntrances(toSlide, morphMatchedSet, 0);
       }}

@@ -5,7 +5,7 @@
 
 <div class="vs-chart-col vs-panel" style="left:5.8%">
   <p class="vs-chart-kicker">01 / 并发编辑冲突率拐点直标</p>
-  <svg class="vs-chart-svg" data-lightbox="true" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-curve-t vs07-curve-d">
+  <svg class="vs-chart-svg" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-curve-t vs07-curve-d">
     <title id="vs07-curve-t">编辑冲突率拐点直标曲线</title>
     <desc id="vs07-curve-d">启用 SHA-256 乐观锁后，多轮并发补丁冲突回滚率从 38% 断崖下降至 0.2%，线上直接折线标注拐点与终点数值。</desc>
     <line x1="48" y1="338" x2="696" y2="338" stroke="var(--border)" stroke-width="1.8"/>
@@ -33,7 +33,7 @@
 
 <div class="vs-chart-col vs-panel" style="left:52.0%">
   <p class="vs-chart-kicker">02 / 单次检索往返延迟瀑布拆解 (P95)</p>
-  <svg class="vs-chart-svg" data-lightbox="true" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-wf-t vs07-wf-d">
+  <svg class="vs-chart-svg" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-wf-t vs07-wf-d">
     <title id="vs07-wf-t">检索往返延迟瀑布图</title>
     <desc id="vs07-wf-d">从全仓拉取 420ms 出发，经增量树剪枝减少 190ms、本机批量切片减少 145ms，终态稳定在 85ms。</desc>
     <line x1="48" y1="338" x2="696" y2="338" stroke="var(--border)" stroke-width="1.8"/>

@@ -19,6 +19,8 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+from _generate_silk_plates import draw_silk_motif
+
 _ROOT = Path(__file__).resolve().parents[1] / "assets" / "visual-styles"
 CANVAS_W, CANVAS_H = 1920, 1080
 MAX_PNG_BYTES = 120 * 1024
@@ -237,23 +239,33 @@ def _encode_compact_png(img_rgb: Image.Image) -> bytes:
     raw = buf.getvalue()
     if len(raw) <= MAX_PNG_BYTES:
         return raw
-    # Adaptive 256-color quantized palette PNG keeps smooth gradients well under 65 KB
-    quant = img_rgb.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
-    qbuf = io.BytesIO()
-    quant.save(qbuf, format="PNG", optimize=True, compress_level=9)
-    qraw = qbuf.getvalue()
-    if len(qraw) > MAX_PNG_BYTES:
-        raise ValueError(f"Generated plate exceeds {MAX_PNG_BYTES} bytes ({len(qraw)} B)")
-    return qraw
+    # Adaptive palette PNG keeps smooth gradients & fine silk hairlines under 120 KiB
+    for colors, method, dither in (
+        (256, Image.Quantize.MEDIANCUT, Image.Dither.FLOYDSTEINBERG),
+        (160, Image.Quantize.MEDIANCUT, Image.Dither.NONE),
+        (112, Image.Quantize.MEDIANCUT, Image.Dither.NONE),
+        (80, Image.Quantize.MEDIANCUT, Image.Dither.NONE),
+        (56, Image.Quantize.MEDIANCUT, Image.Dither.NONE),
+        (44, Image.Quantize.MEDIANCUT, Image.Dither.NONE),
+    ):
+        quant = img_rgb.quantize(colors=colors, method=method, dither=dither)
+        qbuf = io.BytesIO()
+        quant.save(qbuf, format="PNG", optimize=True, compress_level=9)
+        qraw = qbuf.getvalue()
+        if len(qraw) <= MAX_PNG_BYTES:
+            return qraw
+    raise ValueError(f"Generated plate exceeds {MAX_PNG_BYTES} bytes ({len(qraw)} B)")
 
 
-def generate_all_plates(vs_root: Path = _ROOT) -> list[dict[str, Any]]:
+def generate_all_plates(vs_root: Path = _ROOT, only_styles: set[str] | None = None) -> list[dict[str, Any]]:
     catalog: dict[str, dict[str, Any]] = json.loads((vs_root / "catalog.json").read_text(encoding="utf-8"))
     summary: list[dict[str, Any]] = []
     # Supersample at 1.25x and downsample with LANCZOS for crisp anti-aliased grids/arcs
     ss_w, ss_h = 2400, 1350
 
     for s_idx, (style_name, spec) in enumerate(catalog.items()):
+        if only_styles and style_name not in only_styles:
+            continue
         motif = str(spec.get("motif") or "aurora").strip().lower()
         t_cfg = spec["theme"]
         bg_rgb = _hex_rgb(t_cfg["bg"])
@@ -261,6 +273,12 @@ def generate_all_plates(vs_root: Path = _ROOT) -> list[dict[str, Any]]:
         c2 = _hex_rgb(t_cfg.get("accent_2") or t_cfg["accent"])
         brd = _hex_rgb(t_cfg["border"])
         is_dark = str(t_cfg.get("polarity") or "light").lower() == "dark"
+        raw_stops = spec.get("silk_stops")
+        silk_stops = (
+            tuple(_hex_rgb(s) for s in raw_stops[:3])
+            if isinstance(raw_stops, list) and len(raw_stops) >= 3
+            else (c2, _mix_rgb(c1, c2, 0.5), c1)
+        )
 
         style_dir = vs_root / style_name
         style_dir.mkdir(parents=True, exist_ok=True)
@@ -273,6 +291,8 @@ def generate_all_plates(vs_root: Path = _ROOT) -> list[dict[str, Any]]:
                 composed = _draw_spatial_motif(base, c1, c2, brd, is_dark, role, s_idx)
             elif motif == "pulse":
                 composed = _draw_pulse_motif(base, c1, c2, brd, is_dark, role)
+            elif motif == "silk":
+                composed = draw_silk_motif(base, silk_stops, is_dark, role)
             else:
                 raise ValueError(f"Unknown motif {motif!r} for {style_name}")
 
@@ -293,15 +313,17 @@ def generate_all_plates(vs_root: Path = _ROOT) -> list[dict[str, Any]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Regenerate 8x3 offline 1920x1080 visual_style PNG background plates.")
+    parser = argparse.ArgumentParser(description="Regenerate 9x3 offline 1920x1080 visual_style PNG background plates.")
+    parser.add_argument("--only", action="append", default=[], help="Restrict regeneration to specific visual_style id(s)")
     parser.add_argument("--json", action="store_true", help="Emit JSON summary")
     args = parser.parse_args(argv)
-    res = generate_all_plates(_ROOT)
+    only = {s.strip() for s in args.only if s.strip()} or None
+    res = generate_all_plates(_ROOT, only_styles=only)
     if args.json:
         print(json.dumps({"ok": True, "count": len(res), "plates": res}, indent=2))
     else:
-        max_kb = max(it["bytes"] for it in res) / 1024.0
-        print(f"Generated {len(res)} plates across 8 visual styles (max={max_kb:.1f} KiB <= 120 KiB).")
+        max_kb = max((it["bytes"] for it in res), default=0) / 1024.0
+        print(f"Generated {len(res)} plates (max={max_kb:.1f} KiB <= 120 KiB).")
     return 0
 
 

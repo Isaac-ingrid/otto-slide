@@ -12,7 +12,17 @@ STAGE_CHROME_IDS = frozenset({
     "deck-overview", "deck-controls", "deck-notes-hud",
     "deck-lightbox", "deck-blackout", "deck-presenter",
     "deck-proofbar", "deck-progress",
+    "deck-ambient-webgl", "deck-cursor-spot",
 })
+
+
+def load_ambient_sections(stage_dir: Path, ambient: str) -> tuple[str, str]:
+    """Return `(css_section, js_section)` for opt-in ambient stages; empty when `ambient == 'none'`."""
+    if ambient != "webgl-silk":
+        return "", ""
+    css = (stage_dir / "stage-ambient-silk.css").read_text(encoding="utf-8")
+    js = (stage_dir / "stage-ambient-silk.js").read_text(encoding="utf-8")
+    return f"\n{css}\n", f"{js}\n"
 
 
 def load_stage_template(stage_dir: Path) -> str:

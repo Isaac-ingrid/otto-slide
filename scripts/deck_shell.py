@@ -35,6 +35,7 @@ from _deck_css import (
     find_baked_reference_embeds,
     infer_polarity as _infer_polarity,
     lint_deck_html,
+    load_ambient_sections,
     load_stage_template,
     scope_slide_css,
     synthesize_spring_linear,
@@ -43,7 +44,12 @@ from _deck_css import (
 from _icon_catalog import expand_data_icons
 from _qr_svg import expand_data_qrs
 import _runtime_utils as ru
-from _visual_styles import resolve_style, publish_style_assets
+from _visual_styles import (
+    publish_style_assets,
+    resolve_ambient_config,
+    resolve_style,
+    should_enable_slide_ambient,
+)
 import verify_contrast as vc
 
 _STAGE_TMPL_PATH = _SCRIPTS_DIR.parent / "assets" / "stage" / "stage.html.tmpl"
@@ -211,7 +217,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
                     meta["slide_number"] = ds_num
             if "id" not in meta and attrs.get("id", "").strip():
                 meta["id"] = html_lib.unescape(attrs["id"].strip())
-            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-chrome", "chrome"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
+            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-chrome", "chrome"), ("data-ambient-slide", "ambient"), ("data-ambient", "ambient"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
                 if mk not in meta and attrs.get(ak):
                     meta[mk] = html_lib.unescape(attrs[ak])
             if "bg_image" not in meta and "data-bg-image" in attrs:
@@ -233,7 +239,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
 
 
 def serialize_slide_fragment_html(slide: dict[str, Any]) -> str:
-    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "chrome", "notes", "include_header", "transition", "transition_dur", "visual_role")
+    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "chrome", "ambient", "notes", "include_header", "transition", "transition_dur", "visual_role")
     meta = {k: slide[k] for k in meta_keys if k in slide and slide[k] is not None}
     parts = [f"<!-- slide: {json.dumps(meta, ensure_ascii=False)} -->"] if meta else []
     if css := str(slide.get("css") or "").strip():
@@ -342,6 +348,11 @@ def assemble_deck_html(
     hdr_page_color = str(header_cfg.get("page_num_color") or "var(--ink-muted)") if header_cfg else "var(--ink-muted)"
     global_css = (theme_cfg.get("global_css") or "").strip()
 
+    eff_ambient, ambient_body_attrs, _ = resolve_ambient_config(
+        theme_cfg, default_bg_hex, default_polarity, default_accent, root_tokens
+    )
+    ambient_css_section, ambient_js_section = load_ambient_sections(_STAGE_TMPL_PATH.parent, eff_ambient)
+
     per_slide_css_blocks: list[str] = []
     slide_sections: list[str] = []
     any_notes = False
@@ -356,6 +367,7 @@ def assemble_deck_html(
         slide_polarity = str(slide.get("polarity") or (_infer_polarity(slide_bg_hex, base_s_pol) if slide.get("bg") else base_s_pol)).strip().lower()
         slide_tier, slide_density = str(slide.get("tier") or "").strip(), str(slide.get("density") or "").strip()
         slide_chrome = str(slide.get("chrome") or "").strip().lower()
+        slide_vrole = str(slide.get("visual_role") or "").strip().lower()
         slide_notes = str(slide.get("notes") or "").strip()
         any_notes = any_notes or bool(slide_notes)
         slide_transition = str(slide.get("transition") or "auto").strip().lower()
@@ -387,12 +399,17 @@ def assemble_deck_html(
         header_snippet = (_build_header_html(header_cfg, pos, total_slides) + "\n") if (header_cfg and slide.get("include_header", True) and "<header" not in slide_html.lower()) else ""
         bg_style = f"{slide_bg_hex} url('{_escape_css_url(slide_bg_image)}') center / cover no-repeat" if slide_bg_image else slide_bg
         slide_id_attr = str(slide.get("id") or "").strip()
+        use_slide_ambient = should_enable_slide_ambient(
+            eff_ambient, slide=slide, slide_polarity=slide_polarity, slide_bg_image=slide_bg_image, is_inv=is_inv
+        )
         attrs_extra = "".join([
             f' id="{html_lib.escape(slide_id_attr, quote=True)}"' if slide_id_attr else "",
             ' data-variant="inverse"' if is_inv else "",
+            ' data-ambient-slide="webgl-silk"' if use_slide_ambient else "",
             f' data-tier="{html_lib.escape(slide_tier, quote=True)}"' if slide_tier else "",
             f' data-density="{html_lib.escape(slide_density, quote=True)}"' if slide_density else "",
             f' data-chrome="{html_lib.escape(slide_chrome, quote=True)}"' if slide_chrome else "",
+            f' data-visual-role="{html_lib.escape(slide_vrole, quote=True)}"' if slide_vrole else "",
             f' data-notes="{html_lib.escape(slide_notes, quote=True)}"' if slide_notes else "",
             f' data-transition="{html_lib.escape(slide_transition, quote=True)}"' if slide_transition != "auto" else "",
             f' data-transition-dur="{slide_transition_dur}"' if slide_transition_dur is not None else "",
@@ -416,6 +433,7 @@ def assemble_deck_html(
         hdr_top=hdr_top, hdr_left=hdr_left, hdr_right=hdr_right, hdr_color=hdr_color, hdr_page_color=hdr_page_color,
         global_css_section=f"\n    /* === Theme Global CSS === */\n{global_css}\n" if global_css else "",
         slides_css_section=("\n    /* === Per-Slide CSS === */\n" + "\n\n".join(per_slide_css_blocks) + "\n") if per_slide_css_blocks else "",
+        ambient_css_section=ambient_css_section, ambient_body_attrs=ambient_body_attrs, ambient_js_section=ambient_js_section,
         default_polarity=default_polarity, escaped_bg=html_lib.escape(default_bg_hex, quote=True),
         font_style=html_lib.escape(font_style, quote=True), motion_preset=motion_preset, ratio_str=ratio_str,
         progress_attr="off" if theme_cfg.get("progress_bar") is False else "on",
@@ -431,6 +449,12 @@ def compose_deck_file(
 ) -> dict[str, Any]:
     canvas_w, canvas_h, ratio_str = resolve_canvas_dimensions(ratio=ratio, width=width, height=height, theme=theme)
     theme, slides, style_assets = resolve_style(theme or {}, slides, (canvas_w, canvas_h))
+    hydrated = _hydrate_theme_with_wcag_skin(dict(theme))
+    bg_hex = _extract_solid_hex(str(hydrated.get("bg") or (slides[0].get("bg") if slides else None) or "#FFFFFF"), "#FFFFFF")
+    pol = str(hydrated.get("polarity") or _infer_polarity(bg_hex)).strip().lower()
+    if pol not in ("light", "dark"):
+        pol = _infer_polarity(bg_hex)
+    _, _, ambient_warnings = resolve_ambient_config(hydrated, bg_hex, pol, str(hydrated.get("accent") or ""), dict(hydrated.get("tokens") or {}))
     resolved_lang = resolve_deck_lang(slides, title=title, theme=theme, lang=lang)
     html_text = assemble_deck_html(slides=slides, theme=theme, title=title, ratio=ratio, width=width, height=height, lang=resolved_lang)
     out_abs = out_path.resolve()
@@ -440,7 +464,8 @@ def compose_deck_file(
     return {
         "ok": True, "out": str(out_abs), "slide_count": len(slides), "lang": resolved_lang,
         "canvas": {"width": canvas_w, "height": canvas_h, "ratio": ratio_str},
-        "bytes": out_abs.stat().st_size, "lines": len(html_text.splitlines()), "warnings": lint_deck_html(html_text),
+        "bytes": out_abs.stat().st_size, "lines": len(html_text.splitlines()),
+        "warnings": ambient_warnings + lint_deck_html(html_text),
     }
 
 

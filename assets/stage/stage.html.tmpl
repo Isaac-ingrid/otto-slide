@@ -163,14 +163,23 @@
       pointer-events: none !important;
     }}
 
-    .is-focus-dimmed {{
+    body:not(.capture-mode) .slide:not(.is-leaving) .is-focus-dimmed {{
       opacity: 0.24 !important;
       transition: opacity 260ms ease;
     }}
 
-    .is-focused {{
+    .slide.is-leaving .is-focus-dimmed {{
+      opacity: 0.24;
+      transition: none;
+    }}
+
+    body:not(.capture-mode) .slide:not(.is-leaving) .is-focused {{
       opacity: 1 !important;
       transition: opacity 260ms ease;
+    }}
+
+    .slide.is-leaving .is-focused {{
+      transition: none;
     }}
 
     body.capture-mode .is-step-hidden,
@@ -598,9 +607,9 @@
         display: none !important;
       }}
     }}
-{global_css_section}{slides_css_section}  </style>
+{global_css_section}{slides_css_section}{ambient_css_section}  </style>
 </head>
-<body data-polarity="{default_polarity}" data-bg="{escaped_bg}" data-font-style="{font_style}" data-motion="{motion_preset}" data-progress="{progress_attr}" data-ratio="{ratio_str}" data-canvas="{canvas_w}x{canvas_h}">
+<body data-polarity="{default_polarity}" data-bg="{escaped_bg}" data-font-style="{font_style}" data-motion="{motion_preset}" data-progress="{progress_attr}" data-ratio="{ratio_str}" data-canvas="{canvas_w}x{canvas_h}"{ambient_body_attrs}>
   <main class="deck-viewport">
     <div class="deck-stage" id="deck-stage">
 {sections_html}
@@ -717,6 +726,9 @@
           clearTimeout(settleTimer);
           settleTimer = null;
         }}
+        slides.forEach((el) => {{
+          el.classList.remove('is-leaving', 'is-entering');
+        }});
         const anims = activeAnimations.splice(0);
         for (let i = 0; i < anims.length; i++) {{
           try {{ anims[i].cancel(); }} catch (_e) {{}}
@@ -725,9 +737,6 @@
         for (let i = fns.length - 1; i >= 0; i--) {{
           try {{ fns[i](); }} catch (_e) {{}}
         }}
-        slides.forEach((el) => {{
-          el.classList.remove('is-leaving', 'is-entering');
-        }});
         stage.querySelectorAll('.deck-morph-underlay').forEach((n) => n.remove());
       }}
 
@@ -912,8 +921,9 @@
         return String(raw || '').split(/[,\\s]+/).map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n) && n > 0);
       }}
 
-      function clearFocusClasses() {{
+      function clearFocusClasses(skipLeaving) {{
         slides.forEach((s) => {{
+          if (skipLeaving && s.classList.contains('is-leaving')) return;
           s.classList.remove('has-focus-active');
           s.querySelectorAll('.is-focus-dimmed, .is-focused').forEach((n) => {{
             n.classList.remove('is-focus-dimmed', 'is-focused');
@@ -1030,10 +1040,11 @@
         calloutAllEls = [];
         clickStepIndex = 0;
         slides.forEach((s) => {{
+          if (s.classList.contains('is-leaving')) return;
           s.querySelectorAll('.is-step-hidden').forEach((n) => n.classList.remove('is-step-hidden'));
         }});
-        clearFocusClasses();
-        clearCalloutClasses();
+        clearFocusClasses(true);
+        clearCalloutClasses(true);
         const byOrder = new Map();
         const ensureOrder = (k) => {{
           if (!byOrder.has(k)) byOrder.set(k, {{ order: k, reveal: [], focus: [], callouts: [], signatures: [] }});
@@ -1084,7 +1095,7 @@
         }});
       }}
 
-      function runSlideEntrances(slideEl, morphMatchedSet, baseDelayMs) {{
+      function runSlideEntrances(slideEl, morphMatchedSet, baseDelayMs, enteredSet) {{
         if (!slideEl || isMotionDisabled() || typeof slideEl.animate !== 'function') return 0;
         const cfg = MOTION_PRESETS[getMotionPreset()];
         const explicitAll = Array.from(slideEl.querySelectorAll('[data-anim]'));
@@ -1119,6 +1130,7 @@
           runSignatureEntrances(slideEl, baseDelayMs + 20)
         );
         items.forEach((item) => {{
+          if (enteredSet) enteredSet.add(item.el);
           const delay = item.delay !== null ? baseDelayMs + item.delay : baseDelayMs + (item.order - 1) * cfg.stagger;
           const dur = item.dur !== null ? item.dur : cfg.enter;
           const easing = item.kind.startsWith('spring') ? EASE_SPRING_GLIDE : EASE_OUT_EXPO;
@@ -1127,30 +1139,6 @@
           if (anim) anim.onfinish = () => {{ try {{ anim.cancel(); }} catch (_e) {{}} }};
         }});
         return maxEnd;
-      }}
-
-      function resolveTransition(fromSlide, toSlide) {{
-        const cfg = MOTION_PRESETS[getMotionPreset()];
-        if (!fromSlide || !toSlide || fromSlide === toSlide || isMotionDisabled()) {{
-          return {{ type: 'none', dur: 0, pairs: [] }};
-        }}
-        const fromMap = collectMorphMap(fromSlide);
-        const toMap = collectMorphMap(toSlide);
-        const pairs = [];
-        toMap.forEach((toEl, id) => {{
-          if (fromMap.has(id)) pairs.push({{ id, fromEl: fromMap.get(id), toEl }});
-        }});
-        const rawType = (toSlide.getAttribute('data-transition') || 'auto').trim().toLowerCase();
-        const rawDur = parseInt(toSlide.getAttribute('data-transition-dur') || '', 10);
-        const customDur = Number.isFinite(rawDur) ? Math.max(150, Math.min(2000, rawDur)) : null;
-
-        if (rawType === 'none') return {{ type: 'none', dur: 0, pairs: [] }};
-        if (rawType === 'morph' || (rawType === 'auto' && pairs.length > 0)) {{
-          if (pairs.length > 0) return {{ type: 'morph', dur: customDur || cfg.morph, pairs }};
-          return {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
-        }}
-        if (rawType === 'push') return {{ type: 'push', dur: customDur || cfg.push, pairs: [] }};
-        return {{ type: 'fade', dur: customDur || cfg.fade, pairs: [] }};
       }}
 
       function applySlideChrome(active, clamped) {{
@@ -1162,6 +1150,9 @@
         }}
         document.body.setAttribute('data-polarity', pol);
         if (counterEl) counterEl.textContent = formatCounter(clamped);
+        if (window.__ottoAmbientSilk && typeof window.__ottoAmbientSilk.sync === 'function') {{
+          window.__ottoAmbientSilk.sync(false);
+        }}
         updateProgressBar();
         if (editMode) syncActiveSlideEditables();
         syncNotesHud();
@@ -1226,6 +1217,8 @@
           addCleanup(() => {{
             toSlide.style.background = prevToBg;
             underlay.remove();
+            fromSlide.classList.remove('is-leaving');
+            resetInactiveSlideState(fromSlide);
           }});
 
           plan.pairs.forEach((pair) => {{
@@ -1310,21 +1303,8 @@
 
           const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.38));
           totalMs = Math.max(plan.dur, entEnd);
-        }} else if (plan.type === 'push') {{
-          const shift = getMotionPreset() === 'cinematic' ? 96 : 64;
-          trackAnim(fromSlide.animate([{{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}, {{ opacity: 0, transform: `translate3d(${{-direction * shift}}px, 0, 0)` }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
-          trackAnim(toSlide.animate([{{ opacity: 0, transform: `translate3d(${{direction * shift}}px, 0, 0)` }}, {{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
-          const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.25));
-          totalMs = Math.max(plan.dur, entEnd);
-        }} else if (plan.type === 'fade') {{
-          trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{ duration: Math.round(plan.dur * 0.85), easing: 'ease-out', fill: 'both' }}));
-          trackAnim(toSlide.animate([{{ opacity: 0, transform: `scale(${{cfg.slideScale}})` }}, {{ opacity: 1, transform: 'scale(1)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
-          const entEnd = runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.22));
-          totalMs = Math.max(plan.dur, entEnd);
         }} else {{
-          fromSlide.classList.remove('is-leaving');
-          toSlide.classList.remove('is-entering');
-          totalMs = runSlideEntrances(toSlide, morphMatchedSet, 0);
+          totalMs = runNonMorphTransition(plan, fromSlide, toSlide, direction, cfg, morphMatchedSet);
         }}
 
         settleTimer = setTimeout(() => settleAll(), Math.max(60, totalMs + 32));
@@ -1466,7 +1446,7 @@
 
       document.addEventListener('touchstart', (e) => {{
         if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
@@ -1507,7 +1487,18 @@
           if (e.key === 'e' || e.key === 'E') {{ e.preventDefault(); toggleEditMode(false); }}
           return;
         }}
-        if (lightboxOpen) return;
+        if (lightboxOpen) {{
+          if (e.key === 'z' || e.key === 'Z') {{ e.preventDefault(); closeLightbox(); }}
+          return;
+        }}
+        if ((e.key === 'z' || e.key === 'Z') && !presenterMode && !overviewOpen && !blackoutOpen) {{
+          const lbTarget = slides[currentIndex] && slides[currentIndex].querySelector('[data-lightbox]');
+          if (lbTarget) {{
+            e.preventDefault();
+            openLightbox(lbTarget);
+          }}
+          return;
+        }}
         if ((e.key === 'e' || e.key === 'E') && !presenterMode && !overviewOpen && !blackoutOpen) {{
           e.preventDefault();
           toggleEditMode();
@@ -1551,14 +1542,16 @@
       document.addEventListener('click', (e) => {{
         if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
         if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
-        const lbTarget = e.target && e.target.closest ? e.target.closest('.slide.is-active [data-lightbox]') : null;
+        const lbTarget = (e.altKey || e.ctrlKey || e.metaKey) && e.target && e.target.closest
+          ? e.target.closest('.slide.is-active [data-lightbox]')
+          : null;
         if (lbTarget) {{
           e.preventDefault();
           e.stopPropagation();
           openLightbox(lbTarget);
           return;
         }}
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], [data-lightbox], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-proofbar, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-proofbar, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         const ratio = e.clientX / Math.max(1, window.innerWidth);
         if (ratio < 0.25) prev();
         else next();
@@ -1625,5 +1618,5 @@
       }};
     }})();
   </script>
-</body>
+{ambient_js_section}</body>
 </html>

@@ -43,7 +43,7 @@ class V040UpgradeTest(unittest.TestCase):
             ET.fromstring(f'<root xmlns:p="{NS["p"]}" xmlns:a="{NS["a"]}">{sx}</root>')
 
         catalog = json.loads((VS_ROOT / "catalog.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(catalog), 8)
+        self.assertEqual(len(catalog), 9)
         seen_motifs: set[str] = set()
         for style_name, entry in catalog.items():
             seen_motifs.add(entry.get("motif"))
@@ -54,7 +54,7 @@ class V040UpgradeTest(unittest.TestCase):
             for role in ("cover", "diagram", "reading"):
                 plate = VS_ROOT / style_name / f"{role}.png"
                 self.assertTrue(plate.is_file() and plate.stat().st_size <= 120 * 1024, str(plate))
-        self.assertEqual(seen_motifs, {"aurora", "spatial", "pulse"})
+        self.assertEqual(seen_motifs, {"aurora", "spatial", "pulse", "silk"})
 
     def test_all_eight_styles_across_eight_layouts_and_pptx_surface_z_order(self):
         slide_files = sorted((VS_ROOT / "layouts").glob("s0[1-8]-*.html"))
