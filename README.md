@@ -80,16 +80,16 @@ python scripts/lint_deck.py web/index.html --offline --strict-svg
 python scripts/html_to_pptx.py --html web/index.html --out dist/starter.pptx --audit
 ```
 
-To judge interior pages alongside the cover, try the **3 × 3 story preview** or the **8 × 3 `visual_style` triptych board** (16:9 only):
+To judge interior pages alongside the cover, try the **3 × 3 story preview** or the **9 × 3 `visual_style` triptych board** (16:9 only):
 
 ```bash
 python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.json --out preview/story-options.html
 python scripts/preview_styles.py --visual-styles --title "From Cloud Prompt to Local Workspace" --out preview/visual-styles.html
 ```
 
-Open `preview/story-options.html` or `preview/visual-styles.html` offline. Each `--story` direction uses the same cover, evidence, and conclusion content; `--visual-styles` renders all 8 `16:9` gradient presets (`ice-fog`, `mint-glass`, `deep-aurora`, `titanium`, `amber`, `cobalt`, `orchid`, `rose`) across `cover / diagram / reading` roles with one-click `theme.json` copy. To use your own story content, copy the [sample JSON](assets/previews/global-ev-sales.zh-CN.json) and replace the copy and 2–4 nonnegative observations (`highlight` is a zero-based index). Keep slide copy short. The sample uses [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) figures. Copy `options[].theme` from the sibling JSON after choosing a direction; preview boards are not deck or PPTX export inputs.
+Open `preview/story-options.html` or `preview/visual-styles.html` offline. Each `--story` direction uses the same cover, evidence, and conclusion content; `--visual-styles` renders all 9 `16:9` gradient presets (`ice-fog`, `mint-glass`, `deep-aurora`, `titanium`, `amber`, `cobalt`, `orchid`, `rose`, and dark 3D silk `aurora-silk`) across `cover / diagram / reading` roles with one-click `theme.json` copy (hand-written offline 3D WebGL silk ribbons and calm frosted glass are strictly opt-in per eligible dark slide via `"ambient": "webgl-silk"`, injecting 0 bytes by default and preserving light/custom slide backgrounds across screen and print). To use your own story content, copy the [sample JSON](assets/previews/global-ev-sales.zh-CN.json) and replace the copy and 2–4 nonnegative observations (`highlight` is a zero-based index). Keep slide copy short. The sample uses [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) figures. Copy `options[].theme` from the sibling JSON after choosing a direction; preview boards are not deck or PPTX export inputs.
 
-Open `web/index.html` in any browser (`Arrow` keys or touch swipe to navigate, `E` for inline proofreading with clean HTML export, `P` for the `BroadcastChannel` dual-window presenter console with live timer and next-slide preview, `B` for audience blackout, click `[data-lightbox]` diagrams to zoom full-screen, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
+Open `web/index.html` in any browser (`Arrow` keys, single-click, or touch swipe to navigate, `E` for inline proofreading with clean HTML export, `P` for the `BroadcastChannel` dual-window presenter console with live timer and next-slide preview, `B` for audience blackout, `Z` or `Alt/Ctrl+Click` to zoom opt-in `[data-lightbox]` figures without hijacking page clicks, `O` for the ID-safe thumbnail overview grid, `S` for the speaker notes HUD, `Ctrl/Cmd+P` for zero-letterbox `16:9` PDF export). Or prompt your agent in plain language:
 
 ```text
 Build a 6-slide 16:9 architecture review deck for our DAG dependency gate using otto-slide Track A (no image API) with an inverse chapter divider and inline data-icon badges, verify offline contrast and SVG geometry, and export an editable .pptx.
@@ -111,7 +111,7 @@ AI-generated slide decks often fail in two opposite ways: code-only generators t
   <tr>
     <td width="50%" valign="top">
       <strong>1. Topic-driven visual routing &amp; optical craft</strong><br>
-      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code> + 8 opt-in dual-spectrum <code>visual_style</code> layouts <code>s01..s08</code> across Aurora/Spatial/Pulse plates, 2.5D spatial stacks, radial gauges, direct-callout curves &amp; offline SVG QR closing slides, 52 SVG diagram types, and 96 monochrome/duotone <code>data-icon</code> symbols), brand keynotes to Track B, or combine both in Hybrid Track C.
+      Route engineering and data decks to Track A (11 anti-slop layouts <code>s01..s11</code> + 9 opt-in dual-spectrum <code>visual_style</code> presets with layouts <code>s01..s08</code> across Aurora/Spatial/Pulse/Silk plates, optional dark-stage <code>ambient: "webgl-silk"</code> 3D silk ribbons, 2.5D spatial stacks, radial gauges, direct-callout curves &amp; offline SVG QR closing slides, 52 SVG diagram types, and 96 monochrome/duotone <code>data-icon</code> symbols), brand keynotes to Track B, or combine both in Hybrid Track C.
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG matrix &amp; OKLCH hue lock</strong><br>
@@ -203,8 +203,9 @@ python scripts/_icon_catalog.py --render oauth-key --variant duotone --frame hal
 python scripts/html_to_pptx.py --html web/index.html --out dist/deck.pptx --audit
 python scripts/verify_deck.py --html web/index.html --pptx dist/deck.pptx --out-dir verify
 
-# Optional: expand click-reveal and data-focus-step spotlight steps into progressive PPTX build frames
+# Optional: expand click-reveal and data-focus-step spotlight steps into progressive PPTX frames, or bake per-slide frozen WebGL silk backgrounds
 python scripts/html_to_pptx.py --html web/index.html --expand-click-steps --out dist/deck-progressive.pptx --audit
+python scripts/html_to_pptx.py --html web/index.html --bake-ambient-bg --text-grouping block --out dist/deck-silk.pptx --audit
 
 # Optional Tier 1 packages for raster draft measurement, cropping, and overview contact sheets
 pip install pillow playwright
@@ -230,7 +231,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **Host agents** | Host-neutral `SKILL.md`; works with any coding or chat agent supporting standard skill folders |
 | **Tier 0 runtime** | Python 3.10+ standard library only; zero `pip` or `npm` packages required (includes `dom-cdp` live DOM measurement when local Chrome/Edge/Chromium is present) |
 | **Tier 1 runtime** | `Pillow` unlocks raster measurement, cropping, contact-sheet stitching, and image-pack export; `playwright` optionally provides managed Chromium |
-| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 74 unit tests |
+| **Windows** | Verified on Windows (Python 3.14 + Pillow 13 + local Chrome CDP + `uv` offline Playwright/Chromium) across all 77 unit tests |
 | **macOS / Linux** | Built on cross-platform `pathlib`, UTF-8 stdio, and standard browser/LibreOffice discovery paths (native machine verification pending) |
 
 ### Data Privacy & Write Boundaries
@@ -248,7 +249,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 
 ## Verification
 
-Run the full 74-test suite (Tier 0 stdlib + OKLCH/11+8 layouts + 96-icon mono/duotone curved SVG OOXML + PPTX surface vector fidelity + offline QR + SVG Morph/Signature Moments/spotlight/proofreading/presenter/step expansion):
+Run the full 77-test suite (Tier 0 stdlib + OKLCH/11+8 layouts + 9 visual presets & opt-in WebGL silk/per-slide baked backgrounds + 96-icon mono/duotone curved SVG OOXML + PPTX surface vector fidelity + offline QR + SVG Morph/Signature Moments/spotlight/proofreading/presenter/step expansion):
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

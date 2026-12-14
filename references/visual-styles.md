@@ -1,6 +1,6 @@
 # 双光谱渐变风格与发布会级技术版式（16:9）
 
-`visual_style` 是 `deck_shell.py` 写文件时可选的主题字段，不会改变既有默认主题。8 套预设均配备双色相光谱（`--accent` + `--accent-2`，双底面 WCAG `≥ 4.5:1`）与三类差异化构图母题（`aurora` 流光丝带、`spatial` 透视工程底网、`pulse` 遥测脉冲弧），可先用八页技术叙事样稿（`s01..s08`）检视明暗与角色路由，再确定整稿画风。
+`visual_style` 是 `deck_shell.py` 写文件时可选的主题字段，不会改变既有默认主题。9 套预设均配备双色相光谱（`--accent` + `--accent-2`，双底面 WCAG `≥ 4.5:1`）与四类差异化构图母题（`aurora` 流光丝带、`spatial` 透视工程底网、`pulse` 遥测脉冲弧、`silk` 3D 织丝光缎），可先用八页技术叙事样稿（`s01..s08`）检视明暗与角色路由，再确定整稿画风。
 
 | `visual_style` | 风格 | 极性 | 母题 (`motif`) | 推荐场合 |
 | --- | --- | --- | --- | --- |
@@ -12,10 +12,11 @@
 | `cobalt` | 钴蓝电场 | `dark` | `spatial` | 基础设施、工程架构 |
 | `orchid` | 雾紫光谱 | `light` | `aurora` | AI 研究、教学、趋势报告 |
 | `rose` | 玫瑰铜箔 | `light` | `aurora` | 案例拆解、合作提案 |
+| `aurora-silk` | 黑曜石 3D 丝绸 | `dark` | `silk` | 高管战略、客户 Keynote、旗舰发布（按需搭配 `ambient: "webgl-silk"`） |
 
 ## 从三联选样看板与八页样稿试起
 
-先生成 8 套渐变预设在 `cover / diagram / reading` 三角色下的同屏三联选样板（含明暗极性筛选、灰度检视、全屏放大与一键复制 `theme.json`）：
+先生成 9 套渐变预设在 `cover / diagram / reading` 三角色下的同屏三联选样板（含明暗极性筛选、灰度检视、全屏放大与一键复制 `theme.json`）：
 
 ```text
 <python> "<SKILL_DIR>/scripts/preview_styles.py" --visual-styles --title "从云端到本机" --out preview/visual-styles.html --json
@@ -53,6 +54,9 @@
 - **双层 Duotone 图标与光学线宽**：`<svg data-icon="..." data-icon-variant="duotone" data-icon-frame="halo|tile|reticle" class="vs-symbol"></svg>` 在构建期展开为闭合浅色块层 + 轮廓描边层（`vs-symbol` 自动匹配 `1.42` 光学线宽），导出 `.pptx` 时零位图化。
 - **受控信号脉冲（`[data-signal-pulse]`）**：仅在 `motion: "refined"` 的交互放映态激活 `stroke-dashoffset` 柔和流光；在 `motion: "none"`、`?slide=N` 截图捕获模式（`capture-mode`）、`prefers-reduced-motion: reduce`、`@media print` 以及导出的 `.pptx` 中恒为静态实线。
 - **背景路由与零覆盖发布**：`visual_role` 默认首页 `cover`、其余 `reading`，图示页显式设 `diagram`；单页设 `bg`、`bg_image` 或 `variant` 时优先尊重单页设置（`"bg_image": ""` 可关闭该页底板）。组装时仅复制用到的无字底板至 `web/media/otto-styles/`，遇异内容同名文件立即报错拒写。
-- **双窗演讲者副屏与架构大图灯箱**：组装后的 `web/index.html` 支持按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者控制台（当前页、下一页预览、备注、计时器、`B` 键观众端黑屏），并为带 `data-lightbox` 的复杂架构 SVG/插图（如 `s04-spatial-stack.html`）提供点击全屏放大检视（`Esc` 关闭，且与 `?slide=N` 捕获模式互不干扰）。
+- **正交可选的按页 3D WebGL 丝绸光场（`"ambient": "webgl-silk"`，默认 `"none"`）**：
+  - 仅在用户明确需要暗场发布会流光体验时在 `theme.json` 中显式设置 `"ambient": "webgl-silk"`（未开启时零代码注入，浅场主题误设会自动安全降级为 `"none"` 并告警）。**光场严格按页生效**：浅色页（如显式白底黑字章节页）、`variant: "inverse"` 页、显式自定义 `bg` / `bg_image` 页以及单页 `ambient: "none"` 均默认保留原背景；`@media print` 直接恢复每页原背景或静态底板，绝不把全稿刷成主题暗底。
+  - **三角色克制分级与诚实双端边界**：`cover` 保留 3D 丝绸主光束作为记忆点，`diagram` 压低丝绸并用柔光提示连接路径，`reading` / `dense` 密集文字页默认静止且仅留边缘微光（不叠加常驻旋转光边或光标追光）。导出 `.pptx` 默认复用 3 张离线 3D 丝绸静态底板，或用 `html_to_pptx.py --bake-ambient-bg` 逐页烘焙专属丝绸底图并写入逐页来源摘要（`baked / static_plate / user_bg / solid`）；`verify_deck.py` 逐页对账导出记录并在有 WebGL 时从源稿实时复测，若使用 `--skip-render` 未从源稿复测则如实报 `skipped (baked_bg_export_record_only)` 而非谎报 `passed`。
+- **双窗演讲者副屏与显式灯箱（不抢占单击翻页）**：组装后的 `web/index.html` 支持按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者控制台（当前页、下一页预览、备注、计时器、`B` 键观众端黑屏）；整页原生矢量架构图默认不绑定灯箱，单击页面一律用于步进与翻页；仅当作者为高密小图/截图显式标注 `data-lightbox="true"` 时，可通过 `Z` 键或 `Alt/Ctrl+点击` 呼出全屏灯箱检视（`Esc` / `Z` 关闭，且与 `?slide=N` 捕获模式互不干扰）。
 
-参考 [AWS re:Invent 风格社区复刻的设计规范](https://github.com/lanceli93/aws-html-slides/blob/main/aws-html-slides/design-system.md) 的单页焦点、2.5D 空间分层与光缝母题，以及 [Frontend Slides](https://github.com/zarazhangrui/frontend-slides) 的看样选风格方法；本套背景与矢量版式独立制作，不引入外部字体/图标 CDN 或 WebGL 着色器。
+参考 [AWS re:Invent 风格社区复刻的设计规范](https://github.com/lanceli93/aws-html-slides/blob/main/aws-html-slides/design-system.md) 的单页焦点、2.5D 空间分层、光缝与丝绸光场母题，以及 [Frontend Slides](https://github.com/zarazhangrui/frontend-slides) 的看样选风格方法；本套静态底板、矢量版式与可选手写 WebGL1 丝绸模块均 100% 离线独立实现，不引入任何外部字体、图标 CDN 或 Three.js 依赖。

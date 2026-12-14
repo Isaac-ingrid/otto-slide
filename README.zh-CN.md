@@ -80,16 +80,16 @@ python scripts/lint_deck.py web/index.html --offline --strict-svg
 python scripts/html_to_pptx.py --html web/index.html --out dist/starter.pptx --audit
 ```
 
-想连内页一起比对风格，可运行 **3 × 3 叙事预览** 或 **8 × 3 `visual_style` 渐变三联看板**（均仅支持 16:9）：
+想连内页一起比对风格，可运行 **3 × 3 叙事预览** 或 **9 × 3 `visual_style` 渐变三联看板**（均仅支持 16:9）：
 
 ```bash
 python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.json --out preview/story-options.html
 python scripts/preview_styles.py --visual-styles --title "从云端提问到本机闭环" --out preview/visual-styles.html
 ```
 
-浏览器离线打开 `preview/story-options.html` 或 `preview/visual-styles.html`：`--story` 用三个方向展示同一套「封面 → 证据 → 结论」；`--visual-styles` 同屏呈现 8 套 `16:9` 渐变风格（`ice-fog`、`mint-glass`、`deep-aurora`、`titanium`、`amber`、`cobalt`、`orchid`、`rose`）在 `cover / diagram / reading` 三角色下的真实微缩预览并支持一键复制 `theme.json`。换成自己的叙事题材时，复制[示例 JSON](assets/previews/global-ev-sales.zh-CN.json)，替换短文案与 2–4 项非负观测值（`highlight` 为从 `0` 开始的高亮索引，示例采用 [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) 数据）。选定方向后从同名 JSON 的 `options[].theme` 提取主题配置；预览板本身不直接作为导出输入。
+浏览器离线打开 `preview/story-options.html` 或 `preview/visual-styles.html`：`--story` 用三个方向展示同一套「封面 → 证据 → 结论」；`--visual-styles` 同屏呈现 9 套 `16:9` 渐变风格（`ice-fog`、`mint-glass`、`deep-aurora`、`titanium`、`amber`、`cobalt`、`orchid`、`rose` 与暗场 3D 丝绸 `aurora-silk`）在 `cover / diagram / reading` 三角色下的真实微缩预览并支持一键复制 `theme.json`（仅在显式配置 `"ambient": "webgl-silk"` 时按符合条件的暗场页启用离线手写 3D WebGL 丝绸与克制雾面玻璃，默认零注入，且浅色页与自定义背景页在屏幕和打印下均完整保留原背景）。换成自己的叙事题材时，复制[示例 JSON](assets/previews/global-ev-sales.zh-CN.json)，替换短文案与 2–4 项非负观测值（`highlight` 为从 `0` 开始的高亮索引，示例采用 [IEA Global EV Outlook 2025](https://www.iea.org/reports/global-ev-outlook-2025/executive-summary/) 数据）。选定方向后从同名 JSON 的 `options[].theme` 提取主题配置；预览板本身不直接作为导出输入。
 
-用浏览器打开 `web/index.html`（方向键或触屏滑动翻页，按 `E` 开启页内改字校对并一键导出干净 HTML，按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者副屏查看当前页、下一页、备注与计时器，按 `B` 切换观众屏黑屏，点击带 `data-lightbox` 的架构图全屏放大检视，按 `O` 展开无 ID 冲突的缩略图总览网格，按 `S` 呼出演讲者备注浮层，按 `Ctrl/Cmd+P` 导出零黑边 `16:9` 矢量 PDF）；也可以直接用自然语言指示智能体：
+用浏览器打开 `web/index.html`（方向键、单击页面或触屏滑动翻页，按 `E` 开启页内改字校对并一键导出干净 HTML，按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者副屏查看当前页、下一页、备注与计时器，按 `B` 切换观众屏黑屏，按 `Z` 或 `Alt/Ctrl+点击` 显式放大带 `data-lightbox` 的高密小图而不干扰单击翻页，按 `O` 展开无 ID 冲突的缩略图总览网格，按 `S` 呼出演讲者备注浮层，按 `Ctrl/Cmd+P` 导出零黑边 `16:9` 矢量 PDF）；也可以直接用自然语言指示智能体：
 
 ```text
 用 otto-slide Track A（不调生图接口）为我们的 DAG 依赖闸门做一套 6 页 16:9 架构评审幻灯片，穿插反极性章节页与 data-icon 内联图标，跑通离线对比度与 SVG 几何门禁，并导出可编辑 .pptx。
@@ -111,7 +111,7 @@ python scripts/preview_styles.py --visual-styles --title "从云端提问到本�
   <tr>
     <td width="50%" valign="top">
       <strong>1. 双轨三模与前景光学/空间骨架</strong><br>
-      架构评审与数据汇报走 Track A（<code>s01..s11</code> 十一套通用骨架 + 8 套双光谱渐变预设下的 <code>s01..s08</code> 光学、2.5D 空间分层、环形遥测、拐点/瀑布直标与离线 SVG 二维码收尾骨架、52 类放大字阶 SVG 图谱与 96 个单色/Duotone <code>data-icon</code> 矢量图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
+      架构评审与数据汇报走 Track A（<code>s01..s11</code> 十一套通用骨架 + 9 套双光谱渐变预设下的 <code>s01..s08</code> 光学、2.5D 空间分层、环形遥测、拐点/瀑布直标与离线 SVG 二维码收尾骨架、可选暗场 3D WebGL 丝绸光场 <code>ambient: "webgl-silk"</code>、52 类放大字阶 SVG 图谱与 96 个单色/Duotone <code>data-icon</code> 矢量图标）；发布会与小红书竖卡走 Track B；技术路演可走混合 Track C。
     </td>
     <td width="50%" valign="top">
       <strong>2. 16×8 WCAG 矩阵与 OKLCH 保色相校准</strong><br>
@@ -203,8 +203,9 @@ python scripts/_icon_catalog.py --render oauth-key --variant duotone --frame hal
 python scripts/html_to_pptx.py --html web/index.html --out dist/deck.pptx --audit
 python scripts/verify_deck.py --html web/index.html --pptx dist/deck.pptx --out-dir verify
 
-# 可选：将点击揭示与 data-focus-step 聚光灯步骤展开为渐进式多帧 PPTX 页面
+# 可选：将点击揭示与 data-focus-step 聚光灯步骤展开为渐进式多帧 PPTX 页面；开启 ambient="webgl-silk" 时可加 --bake-ambient-bg 逐页烘焙专属 WebGL 静态丝绸底图
 python scripts/html_to_pptx.py --html web/index.html --expand-click-steps --out dist/deck-progressive.pptx --audit
+python scripts/html_to_pptx.py --html web/index.html --bake-ambient-bg --text-grouping block --out dist/deck-silk.pptx --audit
 
 # 可选安装 Tier 1 图像处理与托管浏览器依赖（用于设计稿吸色测量、裁切与总览拼接）
 pip install pillow playwright
@@ -230,7 +231,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 | **宿主兼容** | 宿主中立 `SKILL.md`，兼容任意支持标准技能目录的编码与对话智能体 |
 | **Tier 0 运行时** | Python 3.10+ 纯标准库，零 `pip` / 零 `npm` 依赖（本机装有 Chrome/Edge/Chromium 时可直接启用 `dom-cdp` 实时 DOM 量测） |
 | **Tier 1 运行时** | 安装 `Pillow` 解锁设计稿吸色测量、羽化裁切、缩略总览拼接与图片包导出；安装 `playwright` 可选提供托管 Chromium |
-| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + 本机 Chrome CDP + `uv` 离线 Playwright/Chromium）实机通过全部 74 项单元测试 |
+| **Windows** | 已在 Windows（Python 3.14 + Pillow 13 + 本机 Chrome CDP + `uv` 离线 Playwright/Chromium）实机通过全部 77 项单元测试 |
 | **macOS / Linux** | 基于跨平台 `pathlib`、UTF-8 标准流与通用浏览器 / LibreOffice 路径探测实现（待原生机器实测验证） |
 
 ### 数据隐私与写盘边界
@@ -248,7 +249,7 @@ python scripts/media_tools.py export-images --deck . --ratio 3:4
 
 ## 测试与校验
 
-在仓库根目录运行全部 74 项回归测试（含 Tier 0 标准库、OKLCH 配色与 11+8 套版式、96 图标单色/Duotone 曲线 SVG 编译、PPTX 容器表面矢量保真、离线矢量二维码，以及 SVG Morph/Signature 动效/聚光灯/页内校对/双窗副屏/分步展开测试）：
+在仓库根目录运行全部 77 项回归测试（含 Tier 0 标准库、OKLCH 配色与 11+8 套版式、9 套视觉预设与按需 WebGL 丝绸/逐页烘底、96 图标单色/Duotone 曲线 SVG 编译、PPTX 容器表面矢量保真、离线矢量二维码，以及 SVG Morph/Signature 动效/聚光灯/页内校对/双窗副屏/分步展开测试）：
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
