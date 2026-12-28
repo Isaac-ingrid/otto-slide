@@ -67,10 +67,10 @@ class TransitionParity:
             names, transitions, _ = self.plan
             expected = transitions[index]
             expected_names = Counter(f'!!{name}' for name in names[index])
-        elif followup or request in ('none', 'push'):
+        elif followup or request == 'none':
             expected = 'none'
-        elif request == 'fade':
-            expected = 'fade'
+        elif request in ('fade', 'push'):
+            expected = request
         elif index == 0:
             expected = 'fade' if request == 'morph' else 'none'
         else:
@@ -244,15 +244,61 @@ def verify_pptx_media(
     slide_bg_map: dict[int, dict[str, str]] = dict(app_meta.get('slide_bg_map') or {})
     has_bg_map = bool(app_meta.get('has_bg_map'))
     pkg_claims_baked = bool(app_meta.get('ambient_bg_baked'))
+    compile_mode = str(app_meta.get('compile_mode') or '').strip()
+    has_any_baked = any(v.get('source') == 'baked' for v in slide_bg_map.values())
     if pkg_claims_baked and not has_bg_map:
         issues.append('PPTX metadata claims ambient_bg_baked without per-slide otto-slide:bg-map provenance')
+    elif pkg_claims_baked and not has_any_baked:
+        issues.append('PPTX metadata claims ambient_bg_baked but otto-slide:bg-map records zero baked frames')
+    elif has_any_baked and not pkg_claims_baked:
+        issues.append('PPTX otto-slide:bg-map records baked frames without otto-slide:ambient-bg-baked flag')
+    if (pkg_claims_baked or has_any_baked) and compile_mode not in _DOM_MODES:
+        issues.append(f'PPTX claims baked WebGL backgrounds with non-DOM compile_mode {compile_mode!r}')
+
+    n_frames = min(len(parity_slides), len(extracted_slides))
+    if has_bg_map:
+        expected_keys = set(range(1, len(parity_slides) + 1))
+        actual_keys = set(slide_bg_map.keys())
+        if extra_keys := sorted(actual_keys - expected_keys):
+            issues.append(f'PPTX otto-slide:bg-map has out-of-range frame key(s) {extra_keys} (expected 1..{len(parity_slides)})')
+        for miss_k in sorted(expected_keys - actual_keys):
+            issues.append(f'slide {miss_k}: pptx-missing-bg-provenance-record')
+
+    # Package-wide cross-source-slide baked digest ownership check (deterministic & never weakened by --slides filter)
+    rec_baked_owner: dict[str, int] = {}
+    obs_baked_owner: dict[str, int] = {}
+    dup_frames_reported: set[int] = set()
+    for g_idx in range(n_frames):
+        f_num = g_idx + 1
+        rec_g = slide_bg_map.get(f_num)
+        if not rec_g or rec_g['source'] != 'baked':
+            continue
+        fp_g = frames_plan[g_idx] if (frames_plan and g_idx < len(frames_plan)) else None
+        src_g = int(fp_g['source_slide']) if fp_g else f_num
+        rec_sha_g = rec_g['sha256']
+        obs_g = ((extracted_slides[g_idx].get('bg_image') or {}).get('content_sha256')) or ''
+        if rec_sha_g:
+            prev_rec = rec_baked_owner.get(rec_sha_g)
+            if prev_rec is None:
+                rec_baked_owner[rec_sha_g] = src_g
+            elif prev_rec != src_g and f_num not in dup_frames_reported:
+                issues.append(f'slide {f_num}: pptx-baked-bg-swapped-or-duplicated (matches source slide {prev_rec})')
+                dup_frames_reported.add(f_num)
+        if obs_g and obs_g == rec_sha_g:
+            prev_obs = obs_baked_owner.get(obs_g)
+            if prev_obs is None:
+                obs_baked_owner[obs_g] = src_g
+            elif prev_obs != src_g and f_num not in dup_frames_reported:
+                issues.append(f'slide {f_num}: pptx-baked-bg-swapped-or-duplicated (matches source slide {prev_obs})')
+                dup_frames_reported.add(f_num)
 
     fg_checked = False
     baked_checked = 0
     baked_record_matched = 0
     baked_source_reverified = 0
     baked_source_unreplayed = 0
-    baked_owner_by_digest: dict[str, int] = {}
+    ambient_fallback_frames: list[int] = []
+    unverified_bg_slides: list[str] = []
 
     for idx, h_sl in enumerate(parity_slides):
         s_num = idx + 1
@@ -261,8 +307,6 @@ def verify_pptx_media(
         if idx >= len(extracted_slides):
             break
         p_sl = extracted_slides[idx]
-        fp_cur = frames_plan[idx] if (frames_plan and idx < len(frames_plan)) else None
-        src_slide_num = int(fp_cur['source_slide']) if fp_cur else s_num
 
         if skip_reason is None:
             fg_checked = True
@@ -271,11 +315,10 @@ def verify_pptx_media(
         rec_entry = slide_bg_map.get(s_num)
         rec_source = rec_entry['source'] if rec_entry else None
         rec_sha = rec_entry['sha256'] if rec_entry else ''
-        if has_bg_map and rec_entry is None:
-            issues.append(f'slide {s_num}: pptx-missing-bg-provenance-record')
 
         bg_actual = p_sl.get('bg_image')
         bg_observed = (bg_actual or {}).get('content_sha256')
+        bg_fill = p_sl.get('bg_fill') or {'kind': 'inherited', 'srgb_hex': None}
         bg_static_expected = (h_sl.get('_bg_media_rec') or {}).get('sha256')
         source_allows_bake = (h_sl.get('ambient_slide') == 'webgl-silk')
 
@@ -289,11 +332,7 @@ def verify_pptx_media(
                 issues.append(
                     f'slide {s_num}: pptx-baked-bg-record-mismatch (recorded {rec_sha[:12]}, got {bg_observed[:12]})'
                 )
-            elif bg_observed in baked_owner_by_digest and baked_owner_by_digest[bg_observed] != src_slide_num:
-                owner = baked_owner_by_digest[bg_observed]
-                issues.append(f'slide {s_num}: pptx-baked-bg-swapped-or-duplicated (matches source slide {owner})')
-            else:
-                baked_owner_by_digest[bg_observed] = src_slide_num
+            elif s_num not in dup_frames_reported:
                 baked_record_matched += 1
                 replayed_sha = h_sl.get('_replayed_baked_sha256')
                 replayed_bytes = h_sl.get('_replayed_baked_bytes') or b''
@@ -311,6 +350,8 @@ def verify_pptx_media(
                 else:
                     baked_source_unreplayed += 1
         else:
+            if pkg_claims_baked and source_allows_bake:
+                ambient_fallback_frames.append(s_num)
             exp_kind = 'solid' if not h_sl.get('bg_image') else (
                 'static_plate' if is_otto_style_plate_url(h_sl['bg_image']) else 'user_bg'
             )
@@ -324,14 +365,56 @@ def verify_pptx_media(
                 issues.append(f'slide {s_num}: pptx-bg-image-identity-mismatch')
             elif rec_source in ('static_plate', 'user_bg') and rec_sha and bg_observed and rec_sha != bg_observed:
                 issues.append(f'slide {s_num}: pptx-bg-record-mismatch (recorded {rec_sha[:12]}, got {bg_observed[:12]})')
+            elif exp_kind == 'solid':
+                exp_bg_hex = str(h_sl.get('bg_hex') or 'FFFFFF').strip().lstrip('#').upper()
+                fill_kind = str(bg_fill.get('kind') or 'inherited')
+                fill_hex = str(bg_fill.get('srgb_hex') or '').strip().upper()
+                if fill_kind == 'solid' and fill_hex:
+                    if fill_hex != exp_bg_hex:
+                        issues.append(
+                            f'slide {s_num}: pptx-bg-solid-color-mismatch (HTML expects #{exp_bg_hex}, PPTX has #{fill_hex})'
+                        )
+                else:
+                    unverified_bg_slides.append(f'slide {s_num}:{fill_kind}')
+
+    has_selected_ambient = baked_checked > 0 or bool(ambient_fallback_frames)
+    all_records_matched = baked_checked > 0 and baked_record_matched == baked_checked
+    all_replayed = bool(fg_checked and baked_checked > 0 and baked_source_unreplayed == 0 and baked_source_reverified == baked_checked)
+    bake_counts = (
+        {
+            'baked_count': baked_checked,
+            'baked_replayed_count': baked_source_reverified,
+            'ambient_fallback_count': len(ambient_fallback_frames),
+            'ambient_fallback_frames': ambient_fallback_frames,
+        }
+        if has_selected_ambient
+        else {}
+    )
 
     if issues:
         status_obj: dict[str, Any] = {'status': 'failed', 'reason': 'media_mismatch'}
-        if baked_checked > 0 or pkg_claims_baked:
+        if has_selected_ambient or pkg_claims_baked:
             status_obj.update({
                 'ambient_bg_baked': True,
-                'export_record_matched': baked_checked > 0 and baked_record_matched == baked_checked,
-                'source_reverified': False,
+                'export_record_matched': all_records_matched,
+                'source_reverified': all_replayed,
+                **bake_counts,
+            })
+        return issues, status_obj
+
+    if unverified_bg_slides:
+        status_obj = {
+            'status': 'skipped',
+            'reason': f"unverified_pptx_bg_fill ({', '.join(unverified_bg_slides)})",
+            'unverified_bg_slides': unverified_bg_slides,
+        }
+        if has_selected_ambient:
+            status_obj.update({
+                'ambient_bg_baked': True,
+                'verification_level': ('source_replayed' if all_replayed else 'export_record_only') if baked_checked > 0 else 'static_fallback_only',
+                'export_record_matched': all_records_matched,
+                'source_reverified': all_replayed,
+                **bake_counts,
             })
         return issues, status_obj
 
@@ -342,8 +425,9 @@ def verify_pptx_media(
                 'reason': f"baked_bg_export_record_only ({skip_reason or 'no_matching_slides'})",
                 'ambient_bg_baked': True,
                 'verification_level': 'export_record_only',
-                'export_record_matched': True,
+                'export_record_matched': all_records_matched,
                 'source_reverified': False,
+                **bake_counts,
             }
         return issues, {'status': 'skipped', 'reason': skip_reason or 'no_matching_slides'}
 
@@ -353,16 +437,18 @@ def verify_pptx_media(
             'reason': 'baked_bg_export_record_only (source_webgl_unavailable)',
             'ambient_bg_baked': True,
             'verification_level': 'export_record_only',
-            'export_record_matched': True,
+            'export_record_matched': all_records_matched,
             'source_reverified': False,
+            **bake_counts,
         }
 
     status_obj = {'status': 'passed', 'reason': None}
-    if baked_checked > 0:
+    if has_selected_ambient:
         status_obj.update({
             'ambient_bg_baked': True,
-            'verification_level': 'source_replayed',
-            'export_record_matched': True,
-            'source_reverified': True,
+            'verification_level': 'source_replayed' if baked_checked > 0 else 'static_fallback_only',
+            'export_record_matched': all_records_matched,
+            'source_reverified': all_replayed,
+            **bake_counts,
         })
     return issues, status_obj

@@ -1,0 +1,16 @@
+{
+  "title": "一格　·　桌面音量旋钮",
+  "lang": "zh-CN",
+  "bg": "#f3f4f2",
+  "ink": "#171d21",
+  "ink_muted": "#485157",
+  "accent": "#aa4019",
+  "border": "#a9afac",
+  "surface": "#f3f4f2",
+  "motion": "cinematic",
+  "tokens": {
+    "--font-display": "Arial, 'Microsoft YaHei', sans-serif",
+    "--font-num": "Arial, 'Microsoft YaHei', sans-serif"
+  },
+  "edition_motion": "dial"
+}

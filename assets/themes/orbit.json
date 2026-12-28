@@ -1,0 +1,7 @@
+{
+  "title": "Orbit / Systems Brief",
+  "visual_style": "deep-aurora",
+  "motion": "cinematic",
+  "ambient": "webgl-silk",
+  "pointer_glow": {"radius": 155}
+}

@@ -1,21 +1,22 @@
-<!-- slide: {"slide_number": 6, "visual_role": "diagram"} -->
+<!-- slide: {"slide_number": 6, "ambient": "none", "pointer_glow": false, "visual_role": "diagram"} -->
 <p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; PULSE TELEMETRY</p>
-<h2 class="vs-title">每一跳检索，都受<em class="vs-text-shine" style="font-style:normal">策略遥测约束。</em></h2>
-<p class="vs-note">环形可用率仪表盘联动三跳本机检索管线，按焦点步进展开因果短批注。</p>
+<h2 class="vs-title">一次检索，<em class="vs-text-shine" style="font-style:normal">三次检查。</em></h2>
+<p class="vs-note">先剥离凭证，再检索许可目录，写回前核对文件版本。图中数据为示例。</p>
 <svg class="vs-telemetry" data-signature="pulse-packet" viewBox="0 0 1696 576" role="img" aria-labelledby="vs06-tel-t vs06-tel-d">
   <title id="vs06-tel-t">环形遥测仪表与三跳检索管线</title>
-  <desc id="vs06-tel-d">左侧环形仪表盘展示 99.4% 策略拦截准确率，右侧三跳服务节点由光弹路径串联并附带每步因果批注。</desc>
+  <desc id="vs06-tel-d">环形仪表盘展示 99.4% 检查通过率，三跳服务节点由光弹路径串联并附带每步因果批注。</desc>
 
   <!-- Left Radial Gauge -->
-  <g>
+  <g data-gauge-part="dial">
     <circle cx="218" cy="246" r="154" fill="currentColor" fill-opacity="0.05" stroke="var(--border)" stroke-width="14"/>
-    <path d="M218 92 A154 154 0 1 1 82 174" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>
-    <path d="M218 118 A128 128 0 1 1 112 318" fill="none" stroke="var(--accent-2, currentColor)" stroke-width="4" stroke-dasharray="10 8"/>
+    <path d="M218 92 A154 154 0 1 1 212.196 92.109" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="butt"/>
+    <!-- gauge-graduations -->
     <text x="218" y="236" text-anchor="middle" fill="var(--ink)" font-size="54" font-weight="800">99.4%</text>
     <text x="218" y="278" text-anchor="middle" fill="currentColor" font-size="20" font-weight="700">GUARD PASS</text>
     <text x="218" y="452" text-anchor="middle" fill="var(--ink-muted)" font-size="21">P95 本机往返 85ms</text>
   </g>
 
+  <g data-gauge-part="pipeline">
   <!-- Hop 1 Node -->
   <g data-focus-step="1">
     <rect x="466" y="132" width="320" height="162" rx="18" fill="var(--bg)" stroke="currentColor" stroke-width="2.6"/>
@@ -74,6 +75,7 @@
     <rect x="1310" y="358" width="330" height="106" rx="14" fill="var(--accent-2, currentColor)" fill-opacity="0.11" stroke="var(--accent-2, currentColor)" stroke-width="1.8"/>
     <text x="1334" y="398" fill="var(--accent-2, currentColor)" font-size="19" font-weight="700">因果批注 03</text>
     <text x="1334" y="434" fill="var(--ink)" font-size="19">失配即刻中止，零静默覆盖代码</text>
+  </g>
   </g>
 </svg>
 <p class="vs-rail">06 &nbsp;/&nbsp; RADIAL TELEMETRY &amp; CAUSAL STEP CALLOUTS</p>

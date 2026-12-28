@@ -7,6 +7,7 @@ collision auditing for `html_to_pptx.py` and `verify_deck.py`.
 """
 from __future__ import annotations
 
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 from typing import Any
@@ -34,6 +35,69 @@ find_svg_text_overlaps = find_svg_geometry_issues
 
 def class_tokens(classes: list[str]) -> set[str]:
     return {tok for cls in classes for tok in _CLS_SPLIT_RE.split(cls.lower()) if tok}
+
+
+class _OuterSectionScanner(HTMLParser):
+    """HTML-semantic detector for a single outer `<section class="slide" ...>...</section>` wrapper."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.depth = 0
+        self.top_elements = 0
+        self.non_ws_outside = False
+        self.outer_attrs: dict[str, str] | None = None
+        self.open_end: int | None = None
+        self.close_start: int | None = None
+        self._line_offsets: list[int] = [0]
+
+    def prime_source(self, src: str) -> None:
+        self._line_offsets = [0]
+        for idx, ch in enumerate(src):
+            if ch == "\n":
+                self._line_offsets.append(idx + 1)
+
+    def _abs_offset(self) -> int:
+        line_no, col = self.getpos()
+        return self._line_offsets[line_no - 1] + col
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        if self.depth == 0:
+            self.top_elements += 1
+            if self.top_elements == 1 and tag_l == "section":
+                self.outer_attrs = {k.lower(): (v if v is not None else "") for k, v in attrs}
+                raw_open = self.get_starttag_text() or ""
+                self.open_end = self._abs_offset() + len(raw_open)
+                self.depth = 1
+                return
+            self.outer_attrs = None
+            return
+        if tag_l == "section":
+            self.depth += 1
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.depth == 0:
+            self.top_elements += 1
+            self.outer_attrs = None
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() != "section" or self.depth == 0:
+            return
+        if self.depth == 1 and self.top_elements == 1 and self.outer_attrs is not None:
+            self.close_start = self._abs_offset()
+        self.depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self.depth == 0 and data.strip():
+            self.non_ws_outside = True
+
+    def handle_entityref(self, name: str) -> None:
+        if self.depth == 0:
+            self.non_ws_outside = True
+
+    def handle_charref(self, name: str) -> None:
+        if self.depth == 0:
+            self.non_ws_outside = True
 
 
 def estimate_wrapped_lines(text: str, fs_px: float, box_w_px: float, *, bold: bool = False) -> list[str]:
@@ -87,32 +151,41 @@ def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
             if "docProps/app.xml" in opc.names:
                 raw_bytes, root = opc.read_xml_bytes_and_tree("docProps/app.xml")
                 raw = raw_bytes.decode("utf-8", errors="replace")
-                tags = set(root.findtext("{*}Company", "").split(";"))
+                raw_tags = [t.strip() for t in root.findtext("{*}Company", "").split(";") if t.strip()]
+                tags = set(raw_tags)
                 out["step_expanded"] = "otto-slide:steps-expanded" in tags
                 out["ambient_bg_baked"] = "otto-slide:ambient-bg-baked" in tags
                 groupings = {g for g in ("line", "block") if f"otto-slide:text-grouping={g}" in tags}
                 if len(groupings) == 1:
                     out["dom_text_grouping"] = groupings.pop()
-                for tag in tags:
-                    if tag.startswith("otto-slide:bg-map="):
-                        raw_map = tag[len("otto-slide:bg-map="):].strip()
-                        out["has_bg_map"] = True
-                        parsed_map: dict[int, dict[str, str]] = {}
-                        for entry in (raw_map.split(",") if raw_map else ()):
-                            parts = entry.split(":")
-                            if len(parts) != 3 or not parts[0].isdigit():
-                                raise ValueError(f"Malformed bg-map entry {entry!r} in docProps/app.xml")
-                            s_idx, src_kind, digest = int(parts[0]), parts[1].strip(), parts[2].strip().lower()
-                            if src_kind not in ("baked", "static_plate", "user_bg", "solid"):
-                                raise ValueError(f"Unknown bg-map source {src_kind!r} in docProps/app.xml")
-                            if src_kind == "solid":
-                                sha_val = ""
-                            elif re.fullmatch(r"[0-9a-f]{64}", digest):
-                                sha_val = digest
-                            else:
-                                raise ValueError(f"Invalid bg-map sha256 {digest!r} for {src_kind} on slide {s_idx}")
-                            parsed_map[s_idx] = {"source": src_kind, "sha256": sha_val}
-                        out["slide_bg_map"] = parsed_map
+                bg_map_tags = [t for t in raw_tags if t.startswith("otto-slide:bg-map=")]
+                if len(bg_map_tags) > 1:
+                    raise ValueError("Duplicate otto-slide:bg-map tag in docProps/app.xml")
+                if len(bg_map_tags) == 1:
+                    raw_map = bg_map_tags[0][len("otto-slide:bg-map="):].strip()
+                    if not raw_map:
+                        raise ValueError("Empty otto-slide:bg-map in docProps/app.xml")
+                    parsed_map: dict[int, dict[str, str]] = {}
+                    for entry in raw_map.split(","):
+                        parts = entry.split(":")
+                        if len(parts) != 3 or not re.fullmatch(r"[1-9][0-9]*", parts[0].strip()):
+                            raise ValueError(f"Malformed bg-map entry {entry!r} in docProps/app.xml")
+                        s_idx, src_kind, digest = int(parts[0].strip()), parts[1].strip(), parts[2].strip().lower()
+                        if s_idx in parsed_map:
+                            raise ValueError(f"Duplicate bg-map slide key {s_idx} in docProps/app.xml")
+                        if src_kind not in ("baked", "static_plate", "user_bg", "solid"):
+                            raise ValueError(f"Unknown bg-map source {src_kind!r} in docProps/app.xml")
+                        if src_kind == "solid":
+                            if digest not in ("-", ""):
+                                raise ValueError(f"Invalid bg-map digest {digest!r} for solid on slide {s_idx}")
+                            sha_val = ""
+                        elif re.fullmatch(r"[0-9a-f]{64}", digest):
+                            sha_val = digest
+                        else:
+                            raise ValueError(f"Invalid bg-map sha256 {digest!r} for {src_kind} on slide {s_idx}")
+                        parsed_map[s_idx] = {"source": src_kind, "sha256": sha_val}
+                    out["has_bg_map"] = True
+                    out["slide_bg_map"] = parsed_map
                 for mode in ("static-ooxml-fallback", "dom-playwright", "dom-cdp", "static-ooxml", "manifest"):
                     if f"<Manager>{mode}</Manager>" in raw or mode in raw:
                         out["compile_mode"] = mode

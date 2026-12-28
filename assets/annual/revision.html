@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>年度汇报 · 两版对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:2000px;padding:26px 3.2vw 48px;background:#f5f5f2;color:#1c2b29;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header,nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,section,footer{justify-content:space-between}header{border-bottom:1px solid #a3aea9;padding-bottom:14px}
+h1{margin:0;font-size:clamp(20px,2.2vw,37px);letter-spacing:-.025em}
+a,button,select{font:inherit;color:inherit;cursor:pointer;text-underline-offset:4px}
+button,select{padding:7px 14px;background:none;border:1px solid #abb9b4;border-radius:4px}
+[aria-pressed=true],#again{background:#124c40;color:white;border-color:#124c40}
+button:hover,a:hover{opacity:.73}nav{margin:18px 0}
+main{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+article{min-width:0}section{padding:10px 0}
+strong{margin-right:auto;font-size:18px}section a{font-size:14px;margin-left:8px}
+iframe{display:block;border:none;width:100%;aspect-ratio:16/9;background:white;box-shadow:0 4px 21px #25332612;pointer-events:none}
+footer{border-top:1px solid #c9ceca;margin-top:28px;padding-top:13px;color:#52635f;font-size:14px}
+#summary{font-size:18px;border-left:3px solid #124c40;padding-left:16px;margin:25px 0}
+#theme{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:920px){main{grid-template-columns:1fr}button,select{padding:5px 9px}body{font-size:14px}#summary{font-size:15px}section a{margin:0}}
+</style>
+<header><h1>年度经营汇报　/　两版对照</h1><a href="index.html">六套新版同屏 ↗</a></header>
+<nav id="theme"></nav>
+<nav><select id="pages" aria-label="对照页"></select><button data-step="-1">← 上页</button><button data-step="1">下页 →</button><button id="again">同步重播</button><button id="tour" aria-pressed="false">看重点页</button></nav>
+<main></main><p id="summary"></p>
+<footer><span>禾间零售 · 虚构案例　　← → 翻页　↑ ↓ 换主题　R 重播</span><a href="Annual-PPTX.zip" download>下载六份新版 PPTX</a></footer>
+<script>
+const books=__BOOKS__,labels=__PAGES__;
+const highlights=[7,10,11,13,14,4,5,6];
+const notes=['沿用原有封面和视觉标识。','两版沿用同一份目录和页序。','保留年度总数和同比口径。','把唯一未达标的指标单独标出来，便于直接转入开店进度。','各季度下方增加同比增量，便于看出第四季度贡献。','标明每个渠道的同比增量，门店和小程序各增加 600 万元。','补货从 5 天缩短到 3 天，先看 40% 的变化，再看三个动作。','保留 15 个门店标记，实心代表按期完成，空心代表延期。','风险阈值和应对措施继续成组出现。','用独立的目标页分隔年度复盘和下一年计划。','新增原生增量桥图。三个渠道的目标依次相加，得到 1,512 万元。','突出一季度起点，保留可直接编辑的季度排期。','把首期 40% 和余款 216 万元从表格中提出来，便于会议决策。','以两个日期收尾，明确复审和试点的交付时间。'];
+const pick=document.querySelector('#pages'),tour=document.querySelector('#tour'),main=document.querySelector('main');
+let idx=0,page=7,timer=null;
+function send(f){f.contentWindow.postMessage({type:'edition:play',slide:page},'*')}
+function go(step=0){
+ page=(page-1+step+labels.length)%labels.length+1;pick.value=page;
+ document.querySelector('#summary').textContent=notes[page-1];document.querySelectorAll('iframe').forEach(send)
+}
+function theme(i){
+ idx=(i+books.length)%books.length;
+ document.querySelectorAll('#theme button').forEach((b,n)=>b.setAttribute('aria-pressed',String(n===idx)));
+ main.replaceChildren();
+ ['before/',''].forEach((prefix,j)=>{
+  const id=books[idx][0],folder=prefix+id+'/';
+  const card=document.createElement('article');
+  card.innerHTML='<section><strong>'+(j?'新版':'上一版')+'　·　'+books[idx][1]+'</strong><a href="'+folder+'index.html" target="_blank">整套播放</a><a href="'+folder+'report.pptx" download="'+books[idx][1]+(j?'新版':'上一版')+'.pptx">PPTX</a></section>';
+  const f=document.createElement('iframe');f.title=j?'新版':'上一版';f.tabIndex=-1;f.onload=()=>send(f);f.src=folder+'index.html?compare';card.append(f);main.append(card)
+ });go()
+}
+function cycle(on){
+ clearInterval(timer);timer=null;
+ if(on){page=highlights[0];go();timer=setInterval(()=>{page=highlights[(highlights.indexOf(page)+1)%highlights.length];go()},5000)}
+ tour.setAttribute('aria-pressed',String(on));tour.textContent=on?'停止播放':'看重点页'
+}
+labels.forEach((name,i)=>pick.add(new Option(String(i+1).padStart(2,'0')+'　'+name,i+1)));
+books.forEach(([id,name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>theme(i);document.querySelector('#theme').append(b)});
+pick.onchange=()=>{cycle(false);page=+pick.value;go()};tour.onclick=()=>cycle(!timer);
+document.querySelector('#again').onclick=()=>go();
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cycle(false);go(+b.dataset.step)});
+document.addEventListener('keydown',e=>{
+ if(e.target===pick||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','r','R'].includes(e.key)){
+  e.preventDefault();cycle(false);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp')theme(idx+(e.key==='ArrowDown'?1:-1));
+  else go(({ArrowLeft:-1,ArrowRight:1})[e.key]||0)
+ }
+});
+theme(0);
+</script></html>

@@ -1,10 +1,10 @@
-<!-- slide: {"slide_number": 7, "visual_role": "reading"} -->
+<!-- slide: {"slide_number": 7, "ambient": "none", "pointer_glow": false, "visual_role": "reading"} -->
 <p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; DIRECT DATA EVIDENCE</p>
-<h2 class="vs-title">拐点直标与延迟拆解，<em class="vs-text-shine" style="font-style:normal">一眼锁定收益。</em></h2>
-<p class="vs-note">摒弃孤立图例盒：左栏在曲线拐点直标锁机制收益，右栏用瀑布图拆解检索延迟削减路径。</p>
+<h2 class="vs-title">检索耗时从 420 ms <em class="vs-text-shine" style="font-style:normal">降到 85 ms</em></h2>
+<p class="vs-note">示例中，增量剪枝节省 190 ms，本机批处理再节省 145 ms。</p>
 
-<div class="vs-chart-col vs-panel" style="left:5.8%">
-  <p class="vs-chart-kicker">01 / 并发编辑冲突率拐点直标</p>
+<div class="vs-chart-col vs-panel" data-chart="conflict" style="left:5.8%">
+  <p class="vs-chart-kicker">并发编辑冲突率</p>
   <svg class="vs-chart-svg" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-curve-t vs07-curve-d">
     <title id="vs07-curve-t">编辑冲突率拐点直标曲线</title>
     <desc id="vs07-curve-d">启用 SHA-256 乐观锁后，多轮并发补丁冲突回滚率从 38% 断崖下降至 0.2%，线上直接折线标注拐点与终点数值。</desc>
@@ -31,8 +31,8 @@
   </svg>
 </div>
 
-<div class="vs-chart-col vs-panel" style="left:52.0%">
-  <p class="vs-chart-kicker">02 / 单次检索往返延迟瀑布拆解 (P95)</p>
+<div class="vs-chart-col vs-panel" data-chart="latency" style="left:52.0%">
+  <p class="vs-chart-kicker">单次检索耗时分解 (P95)</p>
   <svg class="vs-chart-svg" viewBox="0 0 740 410" role="img" aria-labelledby="vs07-wf-t vs07-wf-d">
     <title id="vs07-wf-t">检索往返延迟瀑布图</title>
     <desc id="vs07-wf-d">从全仓拉取 420ms 出发，经增量树剪枝减少 190ms、本机批量切片减少 145ms，终态稳定在 85ms。</desc>

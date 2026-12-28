@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同稿对照 · otto-slide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#212420;font:15px/1.55 "Microsoft YaHei",sans-serif}
+main{max-width:2100px;margin:auto;padding:32px 3vw 60px}header,nav,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font-size:clamp(23px,2vw,38px);letter-spacing:-.04em;margin:6px 0 14px}
+small{font-weight:700;letter-spacing:.09em;color:#7f4d31}button,a,select{font:inherit;color:inherit;cursor:pointer;border:none;background:transparent;padding:8px 12px;text-decoration:none;border-radius:6px}
+button:hover,a:hover{background:#e8e5db}button:disabled{opacity:.35;cursor:default}.active,button.active:hover{background:#213d35;color:white}
+nav{position:sticky;top:0;z-index:3;background:#f5f4effa;border-block:1px solid #d3d3c8;padding:11px 0}
+select{border:1px solid #d3d3c8;max-width:min(85vw,470px);background:#fff}#prev{margin-left:auto}
+#groups{margin:19px 0;gap:4px}#groups button{font-size:14px}
+section{display:grid;gap:20px;grid-template-columns:repeat(3,minmax(0,1fr))}article{min-width:0}
+iframe,img{width:100%;display:block;aspect-ratio:16/9;border:0;background:#fff;box-shadow:0 2px 8px #3331}
+iframe{pointer-events:none}article select{font-size:18px;font-weight:bold;margin:0 0 14px;padding:4px 7px;background:none;border:0}
+footer{font-size:13px;padding:10px 0 16px;gap:4px}footer a,footer button{padding:6px}footer a:last-child{font-weight:bold;color:#1f5f4d}
+.single{grid-template-columns:1fr;max-width:min(100%,125vh);margin:auto}.single article:not(.chosen){display:none}
+[hidden]{display:none!important}#grid{grid-template-columns:repeat(5,minmax(0,1fr))}@media(min-width:1151px){#grid:has(button:nth-child(9):last-child),#grid:has(button:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}#grid button{text-align:left;padding:0;font-weight:600}#grid img{margin-bottom:9px}
+@media(max-width:1150px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}section{gap:12px}}
+@media(max-width:870px){section{grid-template-columns:1fr}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}nav{gap:4px}#prev{margin-left:0}main{padding-top:18px}button,select{padding:6px}}
+</style><main>
+<header><div><small>OTTO SLIDE　 /　 06 商务　 +　 09 视觉</small><h1></h1></div><div class="row"><button id="all">全部缩略图</button><button id="live" class="active">同步演示</button><button id="still">WPS 静态对照</button></div></header>
+<nav><select id="pages" aria-label="跳转页面"></select><button id="prev">← 上一页</button><button id="next">下一页 →</button><button id="again">重播动效</button><button id="auto">自动连播</button></nav>
+<div id="groups" class="row"></div>
+<section id="stage"></section><section id="grid" hidden></section>
+</main><script>
+const {themes,pages,preview}=/*data*/{}, by=id=>document.getElementById(id);
+const page=by('pages'),stage=by('stage'),grid=by('grid');
+document.querySelector('h1').textContent=pages[0];
+pages.forEach((t,i)=>page.add(new Option(String(i+1).padStart(2,'0')+'　'+t,i+1)));
+let selected=[0,1,2], mode='live', interval;
+const slots=()=>[...stage.children], shot=n=>preview[n][page.selectedIndex];
+function tell(f,replay){f.contentWindow.postMessage({type:replay?'otto-deck:replay':'otto-deck:go',slide:+page.value},'*')}
+function show(replay=false){
+ by('prev').disabled=page.selectedIndex===0;by('next').disabled=page.selectedIndex===pages.length-1;
+ if(mode==='all')grid.querySelectorAll('img').forEach((im,i)=>im.src=shot(i));
+ else slots().forEach((a,i)=>mode==='live'?tell(a.querySelector('iframe'),replay):a.querySelector('img').src=shot(selected[i]));
+}
+function stop(){clearInterval(interval);interval=null;by('auto').textContent='自动连播'}
+function jump(n){stop();page.selectedIndex=Math.max(0,Math.min(pages.length-1,n));show()}
+function zoom(i){
+ const on=stage.classList.contains('single')&&slots()[i]?.classList.contains('chosen');
+ stage.classList.toggle('single',!on&&i>=0);
+ slots().forEach((a,j)=>{a.classList.toggle('chosen',!on&&i===j);a.querySelector('button').textContent=(!on&&i===j)?'返回对比':'放大'});
+}
+function paint(){
+ stop();stage.innerHTML='';stage.classList.remove('single');grid.hidden=mode!=='all';stage.hidden=!grid.hidden;
+ ['all','still','live'].forEach(k=>by(k).classList.toggle('active',k===mode));
+ by('again').hidden=mode!=='live';
+ [...by('groups').children].forEach((btn,i)=>btn.classList.toggle('active',mode!=='all'&&selected.every((n,j)=>n===i*3+j)));
+ if(mode!=='all')selected.forEach((n,i)=>{
+  const [key,name]=themes[n],a=document.createElement('article'),s=document.createElement('select');
+  s.setAttribute('aria-label','更换第 '+(i+1)+' 套主题');
+  themes.forEach(([k,t],j)=>s.add(new Option(t,j)));s.selectedIndex=n;
+  s.onchange=()=>{const other=selected.indexOf(s.selectedIndex);if(other>=0)selected[other]=n;selected[i]=s.selectedIndex;paint()};
+  a.append(s);
+  if(mode==='live'){
+   const f=document.createElement('iframe');f.title=name;f.tabIndex=-1;f.onload=()=>tell(f,true);f.src=key+'/index.html?embed';a.append(f);
+  }else{const im=new Image();im.alt=name;im.src=shot(n);a.append(im)}
+  const footer=document.createElement('footer');
+  footer.innerHTML='<button>放大</button><a target="_blank" href="'+key+'/index.html">单独演示 ↗</a><a href="'+key+'/slides.pptx" download="'+name+'.pptx">可编辑 PPTX ↓</a>';
+  footer.querySelector('button').onclick=()=>zoom(i);a.append(footer);stage.append(a)
+ });show();
+}
+if(!preview)by('all').hidden=by('still').hidden=true;
+themes.forEach(([key,name],i)=>{
+ const b=document.createElement('button'),im=new Image();im.alt=name;b.append(im,document.createTextNode(String(i+1).padStart(2,'0')+'　'+name));grid.append(b);
+ b.onclick=()=>{selected=[i,...selected.filter(n=>n!==i)].slice(0,3);mode='live';paint();zoom(0);window.scrollTo(0,0)}
+});
+['商务 01　瑞士 / 咨询 / 苹果','商务 02　政企 / 无印 / 金融','视觉 01　冰雾 / 薄荷 / 极光','视觉 02　钛金 / 琥珀 / 钴蓝','视觉 03　兰紫 / 玫瑰 / 丝绸'].slice(themes.length===9?2:0,themes.length===6?2:5).forEach((t,i)=>{
+ const b=document.createElement('button');b.textContent=t;b.onclick=()=>{if(mode==='all')mode='live';selected=[0,1,2].map(j=>3*i+j);paint()};by('groups').append(b)
+});
+['live','still','all'].forEach(k=>by(k).onclick=()=>{mode=k;paint()});
+by('prev').onclick=()=>jump(page.selectedIndex-1);by('next').onclick=()=>jump(page.selectedIndex+1);
+page.onchange=()=>jump(page.selectedIndex);by('again').onclick=()=>{stop();show(true)};
+by('auto').onclick=()=>{if(interval)return stop();if(by('next').disabled)jump(0);show(true);by('auto').textContent='暂停连播';interval=setInterval(()=>{if(by('next').disabled)return stop();page.selectedIndex++;show()},4900)};
+document.onkeydown=e=>{if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowRight')by('next').click();if(e.key==='ArrowLeft')by('prev').click();if(e.key==='Escape')zoom(-1)};
+document.onvisibilitychange=()=>{if(document.hidden)stop()};paint();
+</script></html>

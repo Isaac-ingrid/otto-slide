@@ -8,11 +8,13 @@ from pathlib import Path
 import re
 from typing import Any
 
+import _color_oklch as okc
+
 STAGE_CHROME_IDS = frozenset({
     "deck-overview", "deck-controls", "deck-notes-hud",
     "deck-lightbox", "deck-blackout", "deck-presenter",
     "deck-proofbar", "deck-progress",
-    "deck-ambient-webgl", "deck-cursor-spot",
+    "deck-ambient-webgl", "deck-cursor-spot", "deck-pointer-glow",
 })
 
 
@@ -22,6 +24,15 @@ def load_ambient_sections(stage_dir: Path, ambient: str) -> tuple[str, str]:
         return "", ""
     css = (stage_dir / "stage-ambient-silk.css").read_text(encoding="utf-8")
     js = (stage_dir / "stage-ambient-silk.js").read_text(encoding="utf-8")
+    return f"\n{css}\n", f"{js}\n"
+
+
+def load_pointer_glow_sections(stage_dir: Path, enabled: bool) -> tuple[str, str]:
+    """Return `(css_section, js_section)` for opt-in compact pointer glow; empty when disabled."""
+    if not enabled:
+        return "", ""
+    css = (stage_dir / "stage-pointer-glow.css").read_text(encoding="utf-8")
+    js = (stage_dir / "stage-pointer-glow.js").read_text(encoding="utf-8")
     return f"\n{css}\n", f"{js}\n"
 
 
@@ -38,33 +49,129 @@ def load_stage_template(stage_dir: Path) -> str:
         raw = raw.replace(marker, (stage_dir / fname).read_text(encoding="utf-8"))
     return raw
 
-HEX_RE = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
-RGB_RE = re.compile(r"rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})", re.IGNORECASE)
+HEX_RE = re.compile(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-fA-F])")
+RGB_RE = re.compile(r"rgba?\([^)]+\)", re.IGNORECASE)
+_HSL_RE = re.compile(r"hsla?\([^)]+\)", re.IGNORECASE)
+_CSS_URL_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)""", re.IGNORECASE)
+_WORD_TOK_RE = re.compile(r"(?<![-\w])([a-zA-Z]{3,20})(?![-\w])")
 _NOTES_ASIDE_RE = re.compile(r"<aside\b[^>]*\bclass\s*=\s*[\"'][^\"']*\bnotes\b[^\"']*[\"'][^>]*>(.*?)</aside>", re.I | re.S)
 _BAKED_REF_RE = re.compile(r"assets/reference/(?:s\d+|deck-2x2|overview[^\s\"'()]*)\.(?:png|jpe?g|webp)", re.IGNORECASE)
 _ALREADY_SCOPED_RE = re.compile(r"^(?:section)?\.slide\s*\[\s*data-slide\s*=|^:root\b|^html\b|^body\b", re.IGNORECASE)
 _LEADING_SLIDE_SELF_RE = re.compile(r"^(?:section)?\.slide(?=$|[\s:.\[>+~])", re.IGNORECASE)
+_SLIDE_ROOT_ONLY_SEL_RE = re.compile(r"^(?:section)?\.slide(?:\[[^\]]*\]|\.(?:is-active|is-entering|is-leaving))*$", re.IGNORECASE)
+_SCOPED_SLIDE_ROOT_SEL_RE = re.compile(r'^(?:section)?\.slide\[data-slide="(\d+)"\](?:\.(?:is-active|is-entering|is-leaving))*$', re.IGNORECASE)
 _NESTABLE_AT_RULE_RE = re.compile(r"^@(?:media|supports|container|layer)\b", re.IGNORECASE)
 
 
+def resolve_css_vars(expr: str, tokens: dict[str, str] | None) -> str:
+    """Resolve nested CSS `var(--name, fallback)` expressions with balanced parentheses."""
+    s = expr or ""
+    if not s or "var(" not in s.lower():
+        return s
+    tok_map = {k.lower(): v for k, v in (tokens or {}).items()}
+    for _ in range(8):
+        low = s.lower()
+        idx = low.find("var(")
+        if idx < 0:
+            break
+        depth, i, n, comma_pos, quote = 1, idx + 4, len(s), -1, None
+        while i < n and depth > 0:
+            ch = s[i]
+            if quote:
+                i += 2 if (ch == "\\" and i + 1 < n) else 1
+                if ch == quote:
+                    quote = None
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif ch == "," and depth == 1 and comma_pos < 0:
+                comma_pos = i
+            i += 1
+        if depth != 0:
+            break
+        inner = s[idx + 4 : i]
+        if comma_pos >= 0:
+            var_name = s[idx + 4 : comma_pos].strip().lower()
+            fb_expr = s[comma_pos + 1 : i].strip()
+        else:
+            var_name = inner.strip().lower()
+            fb_expr = ""
+        rep = tok_map.get(var_name, "").strip() or fb_expr
+        nxt = s[:idx] + rep + s[i + 1 :]
+        if nxt == s:
+            break
+        s = nxt
+    return s
+
+
+def _strip_css_vars(raw: str) -> str:
+    """Remove `var(...)` calls so custom property identifiers cannot match CSS named colors."""
+    s = raw
+    for _ in range(8):
+        idx = s.lower().find("var(")
+        if idx < 0:
+            break
+        depth, i, n, quote = 1, idx + 4, len(s), None
+        while i < n and depth > 0:
+            ch = s[i]
+            if quote:
+                i += 2 if (ch == "\\" and i + 1 < n) else 1
+                if ch == quote:
+                    quote = None
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        if depth != 0:
+            break
+        s = s[:idx] + " " + s[i + 1 :]
+    return s
+
+
+def try_extract_css_hex(raw: str | None, *, bg_hex: str = "#FFFFFF") -> str | None:
+    if not raw or not raw.strip():
+        return None
+    stripped = _strip_css_vars(_CSS_URL_RE.sub(" ", raw)).strip()
+    if not stripped:
+        return None
+    kind, _ = okc.parse_css_color_rgba(stripped, allow_embedded_hex=False)
+    if kind == "color":
+        return okc.normalize_css_color_hex(stripped, bg_hex=bg_hex, allow_embedded_hex=False).upper()
+    for pat in (HEX_RE, RGB_RE, _HSL_RE):
+        for m in pat.finditer(stripped):
+            tok = m.group(0)
+            if okc.parse_css_color_rgba(tok, allow_embedded_hex=False)[0] == "color":
+                return okc.normalize_css_color_hex(tok, bg_hex=bg_hex, allow_embedded_hex=False).upper()
+    for m_w in _WORD_TOK_RE.finditer(stripped):
+        named = okc._NAMED_CSS_HEX.get(m_w.group(1).lower())
+        if named:
+            return named.upper()
+    return None
+
+
 def extract_solid_hex(bg: str | None, fallback: str = "#FFFFFF") -> str:
-    for candidate in (bg, fallback):
-        if not candidate:
-            continue
-        if m := HEX_RE.search(candidate):
-            h = m.group(1)
-            return f"#{(''.join(c * 2 for c in h) if len(h) == 3 else h).upper()}"
-        if mr := RGB_RE.search(candidate):
-            r, g, b = (max(0, min(255, int(mr.group(i)))) for i in (1, 2, 3))
-            return f"#{r:02X}{g:02X}{b:02X}"
-    return "#FFFFFF"
+    fb = try_extract_css_hex(fallback, bg_hex="#FFFFFF") or "#FFFFFF"
+    return try_extract_css_hex(bg, bg_hex=fb) or fb
 
 
 def infer_polarity(bg: str | None, fallback: str = "light") -> str:
-    if not bg or not (m := HEX_RE.search(bg)):
+    base = "#000000" if str(fallback).lower() == "dark" else "#FFFFFF"
+    hx = try_extract_css_hex(bg, bg_hex=base)
+    if not hx:
         return fallback
-    h = "".join(c * 2 for c in m.group(1)) if len(m.group(1)) == 3 else m.group(1)
-    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    r, g, b = okc.hex_to_rgb(hx)
     return "light" if (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0 >= 0.5 else "dark"
 
 
@@ -195,49 +302,14 @@ def _build_font_faces(font_style: str) -> tuple[str, str, str, str, str]:
     mono_jet = "'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
     mono_ibm = "'IBM Plex Mono', 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
     stacks: dict[str, tuple[str, str, str, str]] = {
-        "tech": (
-            "'Space Grotesk', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
-            "'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
-            "'Space Grotesk', 'MiSans', 'AlibabaPuHuiTi3', 'BrandNumeric', 'Microsoft YaHei', sans-serif",
-            "'JetBrains Mono', 'IBM Plex Mono', 'Geist Mono', 'SFMono-Regular', Menlo, Consolas, monospace",
-        ),
-        "serif": (
-            "'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', 'Noto Serif CJK SC', 'BrandSerif', 'STSongti-SC-Bold', 'Songti SC', 'SimSun', Georgia, serif",
-            body_default,
-            "'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', 'BrandNumeric', Georgia, serif",
-            mono_ibm,
-        ),
-        "editorial": (
-            "'Instrument Serif', 'Zhuque Fangsong (technical preview)', 'ZhuqueFangsong', 'Source Han Serif CN VF', 'Noto Serif SC', 'Noto Serif CJK SC', 'BrandSerif', 'STSongti-SC-Regular', 'FangSong', Georgia, serif",
-            body_default,
-            "'Instrument Serif', 'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', Georgia, serif",
-            mono_ibm,
-        ),
-        "poster": (
-            "'Syne', 'Space Grotesk', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
-            body_default,
-            "'Space Grotesk', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'AlibabaPuHuiTi3', 'Microsoft YaHei', sans-serif",
-            mono_jet,
-        ),
-        "kinetic": (
-            "'Space Grotesk', 'Smiley Sans', 'SmileySans', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif",
-            body_default,
-            "'Space Grotesk', 'Smiley Sans', 'SmileySans', 'MiSans', sans-serif",
-            mono_jet,
-        ),
-        "wenkai": (
-            "'Fraunces', 'LXGW WenKai Lite', 'LXGWWenKai', 'LXGW WenKai', 'Source Han Serif CN VF', 'Noto Serif SC', Georgia, serif",
-            "'Plus Jakarta Sans', 'LXGW WenKai Lite', 'LXGWWenKai', 'MiSans', 'PingFang SC', 'Noto Sans CJK SC', sans-serif",
-            "'Plus Jakarta Sans', 'LXGW WenKai Lite', 'LXGWWenKai', sans-serif",
-            mono_ibm,
-        ),
+        "tech": ("'Space Grotesk', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif", body_default.replace("'PingFang SC', ", "'PingFang SC', 'Hiragino Sans GB', "), "'Space Grotesk', 'MiSans', 'AlibabaPuHuiTi3', 'BrandNumeric', 'Microsoft YaHei', sans-serif", "'JetBrains Mono', 'IBM Plex Mono', 'Geist Mono', 'SFMono-Regular', Menlo, Consolas, monospace"),
+        "serif": ("'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', 'Noto Serif CJK SC', 'BrandSerif', 'STSongti-SC-Bold', 'Songti SC', 'SimSun', Georgia, serif", body_default, "'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', 'BrandNumeric', Georgia, serif", mono_ibm),
+        "editorial": ("'Instrument Serif', 'Zhuque Fangsong (technical preview)', 'ZhuqueFangsong', 'Source Han Serif CN VF', 'Noto Serif SC', 'Noto Serif CJK SC', 'BrandSerif', 'STSongti-SC-Regular', 'FangSong', Georgia, serif", body_default, "'Instrument Serif', 'Fraunces', 'Source Han Serif CN VF', 'Noto Serif SC', Georgia, serif", mono_ibm),
+        "poster": ("'Syne', 'Space Grotesk', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif", body_default, "'Space Grotesk', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'AlibabaPuHuiTi3', 'Microsoft YaHei', sans-serif", mono_jet),
+        "kinetic": ("'Space Grotesk', 'Smiley Sans', 'SmileySans', 'Alimama ShuHeiTi', 'AlimamaShuHei', 'MiSans', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif", body_default, "'Space Grotesk', 'Smiley Sans', 'SmileySans', 'MiSans', sans-serif", mono_jet),
+        "wenkai": ("'Fraunces', 'LXGW WenKai Lite', 'LXGWWenKai', 'LXGW WenKai', 'Source Han Serif CN VF', 'Noto Serif SC', Georgia, serif", "'Plus Jakarta Sans', 'LXGW WenKai Lite', 'LXGWWenKai', 'MiSans', 'PingFang SC', 'Noto Sans CJK SC', sans-serif", "'Plus Jakarta Sans', 'LXGW WenKai Lite', 'LXGWWenKai', sans-serif", mono_ibm),
     }
-    disp, body, num, mono = stacks.get(style, (
-        "'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
-        "'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif",
-        "'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandNumeric', 'Microsoft YaHei', sans-serif",
-        mono_jet,
-    ))
+    disp, body, num, mono = stacks.get(style, ("'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandDisplay', 'Hiragino Sans GB', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif", body_default.replace("'PingFang SC', ", "'PingFang SC', 'Hiragino Sans GB', "), "'Plus Jakarta Sans', 'MiSans', 'AlibabaPuHuiTi3', 'BrandNumeric', 'Microsoft YaHei', sans-serif", mono_jet))
     return shared_faces, disp, body, num, mono
 
 
@@ -268,7 +340,193 @@ def lint_deck_html(html_text: str) -> list[str]:
             if idx_pf != -1 and idx_hi != -1 and idx_pf < idx_hi:
                 warnings.append("local('PingFangSC-Semibold') appears before local('HiraginoSansGB-W6') in heavy @font-face.")
                 break
+    raw_styles = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html_text, re.I | re.S))
+    for s_id in find_scoped_slide_bg_css_slides(raw_styles):
+        warnings.append(
+            f"slide {s_id}: per-slide CSS sets .slide background directly; prefer slide metadata 'bg' or 'bg_image' so screen, print, ambient stage, and PPTX stay aligned."
+        )
     return warnings
+
+
+def _is_print_only_at_rule(prelude: str) -> bool:
+    low = prelude.strip().lower()
+    return low.startswith("@media") and bool(re.search(r"\bprint\b", low)) and not bool(re.search(r"\bnot\s+print\b|\b(?:screen|all)\b", low))
+
+
+def _scan_css_blocks(text: str):
+    n, i = len(text), 0
+    while i < n:
+        ws = i
+        while i < n and text[i].isspace():
+            i += 1
+        if i > ws:
+            yield ("raw", text[ws:i])
+        if i >= n:
+            break
+        if text[i : i + 2] == "/*":
+            end = text.find("*/", i + 2)
+            if end == -1:
+                yield ("raw", text[i:])
+                break
+            yield ("raw", text[i : end + 2])
+            i = end + 2
+            continue
+        p_start, quote, brace_pos, semi_pos = i, None, -1, -1
+        while i < n:
+            ch = text[i]
+            if quote:
+                i += 2 if (ch == "\\" and i + 1 < n) else 1
+                if ch == quote:
+                    quote = None
+                continue
+            if ch == "/" and text[i : i + 2] == "/*":
+                end = text.find("*/", i + 2)
+                i = n if end == -1 else end + 2
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "{":
+                brace_pos = i
+                i += 1
+                break
+            elif ch == ";":
+                semi_pos = i
+                i += 1
+                break
+            i += 1
+        if semi_pos != -1:
+            yield ("raw", text[p_start : semi_pos + 1])
+            continue
+        if brace_pos == -1:
+            yield ("raw", text[p_start:])
+            break
+        prelude = text[p_start:brace_pos].strip()
+        depth, b_start, quote = 1, brace_pos + 1, None
+        while i < n and depth > 0:
+            ch = text[i]
+            if quote:
+                i += 2 if (ch == "\\" and i + 1 < n) else 1
+                if ch == quote:
+                    quote = None
+                continue
+            if ch == "/" and text[i : i + 2] == "/*":
+                end = text.find("*/", i + 2)
+                i = n if end == -1 else end + 2
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        body = text[b_start:i]
+        if i < n and text[i] == "}":
+            i += 1
+        yield ("rule", prelude, body)
+
+
+def strip_css_comments(text: str) -> str:
+    """Strip CSS `/* ... */` comments while respecting single/double quoted strings."""
+    if not text or "/*" not in text:
+        return text or ""
+    out: list[str] = []
+    n, i, quote = len(text), 0, None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            end = text.find("*/", i + 2)
+            if end == -1:
+                break
+            i = end + 2
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def iter_screen_css_rules(css_text: str):
+    cleaned = strip_css_comments(css_text or "")
+    for item in _scan_css_blocks(cleaned):
+        if item[0] != "rule":
+            continue
+        _, prelude, body = item
+        if prelude.startswith("@"):
+            if _NESTABLE_AT_RULE_RE.match(prelude) and not _is_print_only_at_rule(prelude):
+                yield from iter_screen_css_rules(body)
+        else:
+            yield prelude, body
+
+
+def find_scoped_slide_bg_css_slides(css_text: str | None) -> list[int]:
+    if not css_text:
+        return []
+    hits: set[int] = set()
+    for prelude, body in iter_screen_css_rules(css_text):
+        slide_ids = [
+            int(m.group(1))
+            for s in _split_css_top_level(prelude, ",")
+            if (m := _SCOPED_SLIDE_ROOT_SEL_RE.fullmatch(s.strip()))
+        ]
+        if not slide_ids:
+            continue
+        has_bg_decl = any(
+            ":" in decl and decl.split(":", 1)[0].strip().lower() in ("background", "background-color", "background-image")
+            for decl in _split_css_top_level(body, ";")
+        )
+        if has_bg_decl:
+            hits.update(slide_ids)
+    return sorted(hits)
+
+
+def inspect_slide_root_css(css_text: str | None) -> dict[str, str]:
+    """Extract screen-applicable declarations targeting the `.slide` root element in per-slide CSS."""
+    if not css_text or not css_text.strip():
+        return {}
+    props: dict[str, str] = {}
+    for prelude, body in iter_screen_css_rules(css_text):
+        sels = [s.strip() for s in _split_css_top_level(prelude, ",") if s.strip()]
+        if not any(_SLIDE_ROOT_ONLY_SEL_RE.match(s) for s in sels):
+            continue
+        for decl in _split_css_top_level(body, ";"):
+            if ":" not in decl:
+                continue
+            k, v = decl.split(":", 1)
+            kl = k.strip().lower()
+            vc_str = re.sub(r"\s*!important\s*$", "", v.strip(), flags=re.I).strip()
+            if not kl or not vc_str:
+                continue
+            if kl == "background":
+                props.pop("background-color", None)
+                props.pop("background-image", None)
+            props[kl] = vc_str
+    return props
+
+
+def extract_css_bg_image_url(root_css: dict[str, str]) -> tuple[str | None, bool]:
+    """Return `(url_or_none, explicitly_cleared)` from `.slide` root CSS declarations."""
+    raw_bi = root_css.get("background-image", "").strip()
+    raw_bg = root_css.get("background", "").strip()
+    for val in (raw_bi, raw_bg):
+        if val and (m := _CSS_URL_RE.search(val)):
+            if u := (m.group(1) or m.group(2) or m.group(3) or "").strip():
+                return u, False
+    if raw_bi or raw_bg:
+        return None, True
+    return None, False
 
 
 def _split_css_top_level(text: str, sep: str = ",") -> list[str]:
@@ -337,92 +595,15 @@ def scope_slide_css(css_text: str, slide_pos: int) -> str:
 
     def _transform(text: str) -> str:
         out: list[str] = []
-        n, i = len(text), 0
-        while i < n:
-            ws_start = i
-            while i < n and text[i].isspace():
-                i += 1
-            if i > ws_start:
-                out.append(text[ws_start:i])
-            if i >= n:
-                break
-            if text[i] == "/" and i + 1 < n and text[i + 1] == "*":
-                end = text.find("*/", i + 2)
-                if end == -1:
-                    out.append(text[i:])
-                    break
-                out.append(text[i : end + 2])
-                i = end + 2
-                continue
-            prelude_start, quote, brace_pos, semi_pos = i, None, -1, -1
-            while i < n:
-                ch = text[i]
-                if quote:
-                    if ch == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if ch == quote:
-                        quote = None
-                    i += 1
-                    continue
-                if ch == "/" and i + 1 < n and text[i + 1] == "*":
-                    end = text.find("*/", i + 2)
-                    i = n if end == -1 else end + 2
-                    continue
-                if ch in ("'", '"'):
-                    quote = ch
-                    i += 1
-                    continue
-                if ch == "{":
-                    brace_pos = i
-                    i += 1
-                    break
-                if ch == ";":
-                    semi_pos = i
-                    i += 1
-                    break
-                i += 1
-            if semi_pos != -1:
-                out.append(text[prelude_start : semi_pos + 1])
-                continue
-            if brace_pos == -1:
-                out.append(text[prelude_start:])
-                break
-            prelude = text[prelude_start:brace_pos].strip()
-            depth, body_start, quote = 1, brace_pos + 1, None
-            while i < n and depth > 0:
-                ch = text[i]
-                if quote:
-                    if ch == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if ch == quote:
-                        quote = None
-                    i += 1
-                    continue
-                if ch == "/" and i + 1 < n and text[i + 1] == "*":
-                    end = text.find("*/", i + 2)
-                    i = n if end == -1 else end + 2
-                    continue
-                if ch in ("'", '"'):
-                    quote = ch
-                    i += 1
-                    continue
-                if ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                i += 1
-            body_end = i
-            if i < n and text[i] == "}":
-                i += 1
-            body = text[body_start:body_end]
-            if prelude.startswith("@"):
-                out.append(f"{prelude} {{{_transform(body)}}}" if _NESTABLE_AT_RULE_RE.match(prelude) else f"{prelude} {{{body}}}")
+        for item in _scan_css_blocks(text):
+            if item[0] == "raw":
+                out.append(item[1])
             else:
-                out.append(f"{_scope_selector_list(prelude, scope)} {{{body}}}")
+                _, prelude, body = item
+                if prelude.startswith("@"):
+                    out.append(f"{prelude} {{{_transform(body)}}}" if _NESTABLE_AT_RULE_RE.match(prelude) else f"{prelude} {{{body}}}")
+                else:
+                    out.append(f"{_scope_selector_list(prelude, scope)} {{{body}}}")
         return "".join(out)
 
     return _transform(src)

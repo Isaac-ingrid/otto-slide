@@ -15,7 +15,7 @@
 | **P1** | `diagram-micro-text` | 照搬文档级小字（`< 18px`）上投影屏，或单页塞入 20+ 节点、手写畸形小图标 | `lint_deck.py`（`micro-text` 告警） | 节点控制在 `≤ 9` 个，主标放大至 `28–36px`、说明 `20–24px`；图标统一用 `<svg data-icon="..." class="icon-md"></svg>` 构建期内联展开 |
 | **P1** | `svg-geometry-collision` | 手写 `<svg>` 文本互相叠压、横穿 `<line>` 基准线、压穿 `<rect>` 描边框、越出 `viewBox` 或标签未闭合 | `lint_deck.py` / `verify_deck.py` | 修复 `svg-text-overlap`、`svg-text-line-overlap`、`svg-text-border-overlap` 与 `svg-text-out-of-viewbox`：拉大 `viewBox` 留白并将标签移至线条上下净空区 |
 | **P1** | `pptx-shape-overlap` | 无浏览器静态估算或手工绝对定位导致导出 `.pptx` 中多行标题向下压住副标题，或同栏文本框/表格相交 | `html_to_pptx.py --audit` / `verify_deck.py` | 优先使用本机 Chrome/Edge（`dom-cdp`）或 `playwright`（`dom-playwright`）按浏览器真实断行导出；纯静态环境下缩减字号或拉开纵向间距 |
-| **P1** | `card-wall-slop` | 连续多页都是“顶部居中标题 + 三列等宽圆角灰卡片 + 顶部彩条”，整套文稿毫无视觉节奏 | 结构走查 | 在 `s01..s11` 十一套骨架间主动切换：穿插 `"variant": "inverse"` 反极性章节页（`s05`）、非对称前后对照（`s06`）、横轨里程碑（`s07`）、瑞士细线表（`s03`）、大片留白论断页（`s10`）或 `2×2` 矢量象限页（`s11`） |
+| **P1** | `card-wall-slop` | 连续多页都是“顶部居中标题 + 三列等宽圆角灰卡片 + 顶部彩条”，整套文稿毫无视觉节奏 | 结构走查 | 在 `s01..s15` 十五套骨架间主动切换：穿插 `"variant": "inverse"` 反极性章节页（`s05`）、前后对照（`s06`）、瑞士细线表（`s03`）、杂志双栏（`s12`）、产品特写（`s13`）、全幅摄影（`s14`）或极简观点停顿页（`s15`） |
 | **P2** | `expensive-svg-filter` | 使用 `<feTurbulence>`、`<feDisplacementMap>` 制造全屏噪点，导致翻页掉帧且导出 PDF/PPTX 异常 | `lint_deck.py` / `verify_deck.py` | 改用轻量 CSS 径向微渐变或静态无字肌理底板 `bg-plate.png` |
 | **P2** | `headline-pipe-or-tracking` | 标题使用全角竖线 `｜` 分隔主副标；或对粗体英文/KPI 数字设过大负字距导致导出粘连 | `lint_deck.py` | 拆分为眉题 + 单行主标题（禁用 `｜`）；大号 KPI 数字搭配 `.nowrap-metric` / `tabular-nums` |
 

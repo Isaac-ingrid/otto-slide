@@ -1,0 +1,65 @@
+{
+  "kind": "narrative",
+  "lang": "zh-CN",
+  "kicker": "海岸笔记  /  蓝调时刻",
+  "title": "暮色里的灯塔",
+  "subtitle": "潮水退到礁石下方，最后一点暖光留在岬角。",
+  "evidence_title": "沿着浪线，目光抵达灯塔",
+  "scenes": [
+    {
+      "id": "detail",
+      "heading": "远处的水平线",
+      "body": "天色将暗，海面和天空之间只剩一线深蓝。",
+      "image": "blue_hour_lighthouse_coastal.jpg",
+      "alt": "蓝调时刻，海岬右侧亮起灯塔",
+      "caption": "图 03  /  岬角入夜",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.34, 0.5],
+        "label": [0.18, 0.32]
+      }
+    },
+    {
+      "id": "context",
+      "heading": "岸边的微光",
+      "body": "白色浪花勾出岩岸的轮廓，沿着这条斜线向上，塔顶亮着一盏暖黄色的灯。",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.798, 0.315],
+        "label": [0.9, 0.18]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "cover-01",
+      "role": "cover",
+      "image_ref": "detail",
+      "photo": {
+        "mode": "full-bleed",
+        "allow_full_bleed": true,
+        "allow_crop": false,
+        "text_zone": "bottom-left",
+        "subject_safe_zone": "right-horizon"
+      }
+    },
+    {
+      "id": "evidence-01",
+      "role": "evidence",
+      "scene_refs": ["detail", "context"],
+      "image_ref": "detail",
+      "photo": {
+        "mode": "contain",
+        "subject_safe_zone": "right-horizon"
+      }
+    },
+    {
+      "id": "conclusion-01",
+      "role": "conclusion",
+      "image_ref": null
+    }
+  ],
+  "source": "视觉练习  /  AI 生成示意图",
+  "conclusion": "灯亮了，海岸还在暗下去",
+  "takeaway": "等浪花隐进夜色，岬角上便只剩一个发亮的点。"
+}

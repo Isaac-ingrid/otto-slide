@@ -36,13 +36,14 @@ body > .chap-slide {
 }
 .chap-main {
   display: grid;
-  grid-template-columns: 0.34fr 1fr;
+  grid-template-columns: 0.46fr 1fr;
   gap: 56px;
-  align-items: end;
+  align-items: center;
 }
 .chap-num {
   font-family: var(--font-num, system-ui, -apple-system, 'Segoe UI', sans-serif);
-  font-size: 188px;
+  font-size: 284px;
+  letter-spacing: -0.065em;
   font-weight: 900;
   line-height: 0.9;
   color: var(--accent, #fbbf24);
@@ -51,7 +52,7 @@ body > .chap-slide {
 }
 .chap-title {
   font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
-  font-size: 76px;
+  font-size: 88px;
   font-weight: 800;
   line-height: var(--lh-display, 1.08);
   letter-spacing: var(--ls-display, -0.02em);
@@ -82,14 +83,14 @@ body > .chap-slide {
 </style>
 <div class="chap-slide">
   <div class="chap-top">
-    <span class="chap-kicker">PART II &middot; EXECUTION GUARANTEES</span>
+    <span class="chap-kicker">EXECUTION GUARANTEES</span>
     <span class="chap-tag">CHAPTER 02 / 03</span>
   </div>
   <div class="chap-main">
     <div class="chap-num">02</div>
     <div>
-      <h2 class="chap-title">Eliminate Silent Fallback Drift Across Dual Runtimes</h2>
-      <p class="chap-lead">Paired chapter polarity shifts visual rhythm while preserving calibrated brand contrast.</p>
+      <h2 class="chap-title">When two runtimes disagree</h2>
+      <p class="chap-lead">A mismatch stops delivery and identifies the page that needs another look.</p>
     </div>
   </div>
   <div class="chap-rail">

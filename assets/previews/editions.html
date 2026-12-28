@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>器物与风景 · 中文版式选集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1870px;padding:3vw 4vw 6vw;color:#232925;background:#f4f2ec;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+.mast,nav,.tools{display:flex;align-items:center;gap:22px}
+.mast{justify-content:space-between;border-block:1px solid #858781;padding:12px 0}
+.mast strong,small{font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.1em}
+h1,h2{font-family:Georgia,"Songti SC",SimSun,serif;font-weight:500;line-height:1.2}
+h1{font-size:clamp(34px,4vw,66px);margin:30px 0 10px}
+.intro{color:#525952;margin:0 0 32px}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw}
+header{border-top:3px solid currentColor;padding:18px 0 20px}
+article:first-child{color:#8f3e21}article:last-child{color:#1d5262}
+h2{font-size:clamp(35px,3vw,52px);margin:10px 0}
+p{margin:0 0 18px;color:#525850}
+a{color:inherit;text-underline-offset:5px;font-size:14px}
+button{cursor:pointer;border:none;color:inherit;font:inherit;background:none;padding:0}
+article button{display:block;width:100%;margin-bottom:1.5vw;box-shadow:0 2px 9px #24262215;cursor:zoom-in}
+article button:hover,button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+img{width:100%;display:block;aspect-ratio:16/9}
+dialog{border:none;padding:0;color:#fff;background:#14191d;width:min(96vw,calc((100dvh - 74px)*16/9),1500px);max-width:none}
+dialog::backdrop{background:#101417eb}
+.tools{padding:12px 16px;gap:16px}.tools span{margin-right:auto}.tools button{padding:4px 7px}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:960px){main{grid-template-columns:1fr}article button{margin-bottom:20px}.tools{font-size:12px;gap:5px;padding:8px}.mast{font-size:12px}}
+iframe{display:block;width:100%;aspect-ratio:16/9;border:0;pointer-events:none;background:#151818;margin-bottom:48px}
+.sync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 24px}
+.sync button{padding:7px 15px;border:1px solid #acaea6;border-radius:3px}
+.sync button:hover,.sync button[aria-pressed=true],#again{background:#232925;color:white}
+.sync output{margin-right:12px;font:16px monospace}
+.sync button:disabled{opacity:.45;cursor:wait}
+.intro{margin-bottom:18px}h1{margin-top:18px}
+@media(max-width:960px){main{display:flex;flex-direction:column}article{display:contents}header,iframe{order:-1}iframe{margin-bottom:12px}.sync{position:sticky;top:0;z-index:2;background:#f4f2ec;padding:8px 0;gap:6px}.sync button{font-size:13px;padding:6px}.sync output{margin:0}}
+body:not(.static) article button,.static iframe,.static .sync>:not(#mode){display:none}
+#mode{margin-left:auto}
+.static #mode{margin:0}
+body:not(.ready) iframe{visibility:hidden}
+@media(min-width:961px){header{min-height:202px}article{display:grid;grid-template-rows:subgrid;grid-row:span 2}main{row-gap:0}.static article{grid-row:span 9}}
+@media(max-width:960px){.static main,.static article{display:block}.sync #mode{margin-left:0}.sync{gap:5px}.sync button{font-size:12px;padding:6px 4px}}
+@media(min-width:961px) and (max-height:850px){body{padding-top:16px}.mast{padding:6px 0}h1{font-size:40px;margin:14px 0 6px}.sync{margin-bottom:16px}header{padding:12px 0 14px;min-height:160px}h2{font-size:36px;margin:6px 0}header p{margin-bottom:10px}}
+</style>
+<div class="mast"><strong>OTTO SLIDE　 /　 15</strong><span>中文样稿　 ·　 16:9</span></div>
+<h1>器物与风景</h1>
+<p class="intro">三套样稿同步演示。用 ← → 翻页，按 R 重播本页。整套播放时也可以按 R。图片为 AI 生成示意。</p>
+<div class="sync"><output aria-live="polite">01 / 08</output>
+<button id="back" disabled>← 上页</button><button id="forward" disabled>下页 →</button>
+<button id="again" disabled>同步重播</button><button id="auto" aria-pressed="false" disabled>自动翻页</button><button id="mode" disabled>静态总览</button></div>
+<main><!-- editions --></main>
+<dialog aria-label="单页对照"><div class="tools"><span aria-live="polite"></span>
+<button data-step="-1">← 上页</button><button data-step="1">下页 →</button><button data-book="1">换稿</button><button id="close">关闭</button></div><img alt=""></dialog>
+<script>
+const modal=document.querySelector('dialog'), books=[...document.querySelectorAll('article')];
+const frames=[...document.querySelectorAll('iframe')], count=books[0].querySelectorAll('button').length;
+const counter=document.querySelector('output'), autoBtn=document.querySelector('#auto');
+let row=0,col=0,current=1,timer=null,ready=false;
+function play(step=0){
+ if(!ready)return;
+ current=(current-1+step+count)%count+1;
+ counter.textContent=String(current).padStart(2,'0')+' / '+String(count).padStart(2,'0');
+ for(const f of frames)f.contentWindow.postMessage({type:'edition:play',slide:current},'*');
+ if(timer){clearTimeout(timer);timer=setTimeout(()=>play(1),6500)}
+}
+function autoplay(on){
+ clearTimeout(timer);
+ timer=on ? setTimeout(()=>play(1),6500) : null;
+ autoBtn.textContent=on?'停止翻页':'自动翻页';
+ autoBtn.setAttribute('aria-pressed',String(on));
+}
+window.addEventListener('load',()=>{
+ ready=true;
+ document.querySelectorAll('.sync button').forEach(b=>b.disabled=false);
+ play();
+ requestAnimationFrame(()=>document.body.classList.add('ready'));
+});
+const mode=document.querySelector('#mode'),intro=document.querySelector('.intro'),motionTip=intro.textContent;
+mode.onclick=()=>{
+ autoplay(false);
+ const still=document.body.classList.toggle('static');
+ mode.textContent=still?'返回动效对比':'静态总览';
+ intro.textContent=still?'点击画面放大，左右翻页，上下换稿，按 Esc 退出。图片为 AI 生成示意。':motionTip;
+ if(!still)play();
+};
+document.querySelector('#back').onclick=()=>play(-1);
+document.querySelector('#forward').onclick=()=>play(1);
+document.querySelector('#again').onclick=()=>play();
+autoBtn.onclick=()=>autoplay(!timer);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoplay(false)});
+document.addEventListener('keydown',e=>{
+ if(modal.open||document.body.classList.contains("static")||e.ctrlKey||e.metaKey||e.altKey)return;
+ const step={ArrowRight:1,ArrowLeft:-1,r:0,R:0}[e.key];
+ if(typeof step==='number'){e.preventDefault();play(step)}
+});
+function show(book,page){
+ autoplay(false);
+ col=(book+books.length)%books.length;
+ const slides=books[col].querySelectorAll('img');
+ row=(page+slides.length)%slides.length;
+ const img=modal.querySelector('img');
+ img.src=slides[row].src;img.alt=slides[row].alt;
+ modal.querySelector('span').textContent=img.alt+' / '+slides.length;
+ if(!modal.open)modal.showModal();
+}
+books.forEach((book,i)=>book.querySelectorAll('button').forEach((btn,j)=>btn.onclick=()=>show(i,j)));
+modal.onclick=e=>{
+ const {step,book}=e.target.dataset;
+ if(step||book)show(col+Number(book||0),row+Number(step||0));
+ else if(e.target===modal||e.target.id==='close')modal.close();
+};
+modal.onkeydown=e=>{
+ const d={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+ if(d){e.preventDefault();show(col+d[0],row+d[1])}
+};
+</script></html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""8-preset x 3-role (cover / diagram / reading) 16:9 visual_style preview board generator."""
+"""9-preset x 8-page 16:9 visual_style preview board generator."""
 from __future__ import annotations
 
 import html as html_lib
@@ -10,25 +10,32 @@ from typing import Any
 import _icon_catalog as icat
 from _pptx_steps import _collect_declared_ids, _rewrite_html_id_refs
 from _qr_svg import expand_data_qrs
-from _visual_styles import publish_style_assets
+from _visual_styles import publish_style_assets, style_components
+from _style_composition import compose_fragment
 import deck_shell as ds
 
 _VS_ROOT = Path(__file__).resolve().parents[1] / "assets" / "visual-styles"
-_ROLE_SPECIMENS: tuple[tuple[str, str, str], ...] = (
-    ("cover", "01 · Cover", "s01-signal-cover.html"),
-    ("diagram", "02 · Diagram", "s02-icon-flow.html"),
-    ("reading", "03 · Reading", "s03-evidence-thesis.html"),
+_PAGES: tuple[tuple[str, str, str, str], ...] = (
+    ("cover", "cover", "01 · 封面", "s01-signal-cover.html"),
+    ("diagram", "diagram", "02 · 流程", "s02-icon-flow.html"),
+    ("reading", "reading", "03 · 阅读", "s03-evidence-thesis.html"),
+    ("stack", "diagram", "04 · 分层架构", "s04-spatial-stack.html"),
+    ("compare", "reading", "05 · 前后对比", "s05-light-seam-compare.html"),
+    ("checks", "diagram", "06 · 检索检查", "s06-pulse-telemetry.html"),
+    ("data", "reading", "07 · 数据拆解", "s07-data-direct-callout.html"),
+    ("closing", "reading", "08 · 核验交付", "s08-terminal-qr-closing.html"),
 )
+_ROLES = list(dict.fromkeys(role for _, role, _, _ in _PAGES))
 _STYLE_NOTES: dict[str, str] = {
-    "ice-fog": "冰蓝雾面浅场 · 适合技术讲义、研究汇报与常规架构评审",
-    "mint-glass": "薄荷玻璃浅场 · 适合安全边界、本机工作区与开发者工具链",
-    "deep-aurora": "深空极光暗场 · 适合主题演讲开场、AI 产品发布与章节高潮",
-    "titanium": "石墨钛金暗场 · 适合正式工程简报、硬件/基础设施亮相",
-    "amber": "琥珀信标暗场 · 适合路线图里程碑、复盘诊断与关键告警演进",
-    "cobalt": "钴蓝电场暗场 · 适合云原生拓扑、网关隧道与高并发系统架构",
-    "orchid": "雾紫光谱浅场 · 适合模型研究、方法论教学与趋势洞察报告",
-    "rose": "玫瑰铜箔浅场 · 适合设计复盘、案例拆解与合作提案简报",
-    "aurora-silk": "黑曜石 3D 丝绸暗场（可选 ambient: webgl-silk）· 适合高管战略汇报、旗舰发布会与客户 Keynote",
+    "ice-fog": "冰雾 · 图层展开，流程靠左，右侧概括",
+    "mint-glass": "薄荷玻璃 · 图形轻浮，居中标题，圆角分组",
+    "deep-aurora": "深空极光 · 轨道旋转，左文右图，三栏证据",
+    "titanium": "石墨钛金 · 分段扫描，纵向流程，工程清单",
+    "amber": "琥珀信标 · 表盘回转，流程与数据逐级升高",
+    "cobalt": "钴蓝电场 · 方框纵深，粗体标题，大图标流程",
+    "orchid": "雾紫光谱 · 花瓣旋转，标题分列，中间步骤抬高",
+    "rose": "玫瑰铜 · 拱形描线，宋体标题，左侧条目与右侧提问",
+    "aurora-silk": "极光丝绸 · 波纹起伏，宽幅标题，分行阅读",
 }
 
 
@@ -45,23 +52,24 @@ def generate_visual_styles_preview(
     *,
     title: str = "otto-slide Visual Style Presets",
     ratio: str = "16:9",
+    deck_links: bool = False,
 ) -> dict[str, Any]:
-    """Render all 8 opt-in `visual_style` presets across cover/diagram/reading roles."""
+    """Render all 9 opt-in `visual_style` presets across cover/diagram/reading roles."""
     canvas_w, canvas_h, ratio_str = ds.resolve_canvas_dimensions(ratio=ratio)
     if canvas_w * 9 != canvas_h * 16:
         raise ValueError("--visual-styles requires a 16:9 canvas")
 
     catalog: dict[str, dict[str, Any]] = json.loads((_VS_ROOT / "catalog.json").read_text(encoding="utf-8"))
-    components_css = (_VS_ROOT / "components.css").read_text(encoding="utf-8")
+    components_css = style_components()
     font_faces_css, disp_stack, body_stack, num_stack, mono_stack = ds._build_font_faces("sans")
 
     role_fragments: dict[str, str] = {}
-    for idx, (role, _, fname) in enumerate(_ROLE_SPECIMENS, start=1):
+    for idx, (page, _, _, fname) in enumerate(_PAGES, start=1):
         frag_path = _VS_ROOT / "layouts" / fname
         parsed = ds.parse_slide_fragment_html(
             frag_path.read_text(encoding="utf-8"), default_slide_number=idx, source_name=fname
         )
-        role_fragments[role] = str(parsed["html"])
+        role_fragments[page] = str(parsed["html"])
 
     assets: dict[str, bytes] = {}
     options_summary: list[dict[str, Any]] = []
@@ -78,7 +86,7 @@ def generate_visual_styles_preview(
             "visual_style": style_key,
             "title": clean_title,
             "lang": "zh-CN",
-            "motion": "refined" if motif == "silk" else "none",
+            "motion": "cinematic" if style_key in ("deep-aurora", "aurora-silk", "cobalt") else "refined",
         }
         if motif == "silk":
             theme_snippet_obj["ambient"] = "webgl-silk"
@@ -89,7 +97,7 @@ def generate_visual_styles_preview(
             "title": st_title,
             "motif": motif,
             "polarity": pol,
-            "roles": [r for r, _, _ in _ROLE_SPECIMENS],
+            "roles": _ROLES,
             "theme": theme_snippet_obj,
             "tokens": t_cfg,
         })
@@ -99,15 +107,15 @@ def generate_visual_styles_preview(
             f"--accent:{t_cfg['accent']};--accent-2:{acc2_val};--surface:{t_cfg['surface']};--border:{t_cfg['border']};"
         )
         triptych_cols: list[str] = []
-        for role, role_badge, _ in _ROLE_SPECIMENS:
+        for page, role, role_badge, _ in _PAGES:
             rel_plate = f"media/otto-styles/{style_key}/{role}.png"
             assets[rel_plate] = (_VS_ROOT / style_key / f"{role}.png").read_bytes()
-            ns_inner = _namespace_fragment_ids(role_fragments[role], f"vsp-{style_key}-{role}")
-            zoom_label = f"{st_title} ({style_key}) · {role_badge}"
+            ns_inner = _namespace_fragment_ids(compose_fragment(role_fragments[page], style_key), f"vsp-{style_key}-{page}")
+            zoom_label = f"{st_title} · {role_badge}"
             triptych_cols.append(f"""          <div class="role-cell">
             <div class="role-cap"><span>{html_lib.escape(role_badge)}</span><code>visual_role: "{role}"</code></div>
             <div class="vs-vp js-vs-zoom" data-label="{html_lib.escape(zoom_label, quote=True)}" role="button" tabindex="0" aria-label="放大检视 {html_lib.escape(zoom_label, quote=True)}">
-              <div class="vs-scale vs-stage-canvas" data-polarity="{html_lib.escape(pol, quote=True)}" data-role="{role}" style="{html_lib.escape(token_vars, quote=True)}background-color:{html_lib.escape(t_cfg['bg'], quote=True)};background-image:url('{rel_plate}');background-size:cover;background-position:center;">
+              <div class="vs-scale vs-stage-canvas" data-design="{style_key}" data-polarity="{html_lib.escape(pol, quote=True)}" data-role="{page}" style="{html_lib.escape(token_vars, quote=True)}background-color:{html_lib.escape(t_cfg['bg'], quote=True)};background-image:url('{rel_plate}');background-size:cover;background-position:center;">
 {ns_inner}
               </div>
             </div>
@@ -119,6 +127,11 @@ def generate_visual_styles_preview(
             if k in t_cfg
         )
         note_txt = _STYLE_NOTES.get(style_key, "")
+        links = ""
+        if deck_links:
+            links = (f'<a class="t-btn" target="_blank" rel="noopener" href="{style_key}/index.html">播放 HTML</a>'
+                     f'<a class="t-btn" href="{style_key}/slides.pptx" download>分步 PPTX</a>'
+                     f'<a class="t-btn" href="{style_key}/sync.pptx" download>同步 PPTX</a>')
         cards_html.append(f"""      <section class="preset-card" data-visual-style="{html_lib.escape(style_key, quote=True)}" data-polarity="{html_lib.escape(pol, quote=True)}">
         <header class="preset-head">
           <div>
@@ -130,7 +143,7 @@ def generate_visual_styles_preview(
             </div>
             <p class="preset-note">{html_lib.escape(note_txt)}</p>
           </div>
-          <div class="copy-box">
+          <div class="copy-box">{links}
             <code class="theme-code">{html_lib.escape(theme_json_compact)}</code>
             <button type="button" class="copy-btn js-copy-theme" data-theme-json="{html_lib.escape(theme_json_compact, quote=True)}">复制 theme.json</button>
           </div>
@@ -140,12 +153,13 @@ def generate_visual_styles_preview(
         </div>
       </section>""")
 
+    page_options = "".join(f'<option value="{key}">{label}</option>' for key, _, label, _ in _PAGES)
     page_html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{html_lib.escape(clean_title)} — {len(catalog)} Visual Styles &times; 3 Roles</title>
+  <title>{html_lib.escape(clean_title)} — {len(catalog)} Visual Styles &times; 8 Slides</title>
   <link rel="icon" href="data:," />
   <style>
 {font_faces_css}
@@ -214,30 +228,64 @@ def generate_visual_styles_preview(
     .sw-group {{ display: inline-flex; gap: 5px; margin-left: 4px; }}
     .sw {{ width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); }}
     .preset-note {{ margin: 6px 0 0; font-size: 13px; color: var(--ink-muted); }}
+    a.t-btn {{ text-decoration:none }}
     .copy-box {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
     .theme-code {{ font: 500 12px/1.3 var(--font-mono); color: var(--ink-muted); background: rgba(0,0,0,0.28); padding: 7px 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); user-select: all; }}
-    .triptych-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }}
-    @media (max-width: 1180px) {{ .triptych-grid {{ grid-template-columns: 1fr; }} }}
+    .triptych-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }}
+    @media (max-width: 1200px) {{ .triptych-grid {{ grid-template-columns:repeat(2,minmax(0,1fr)); }} }}
+    @media (max-width: 760px) {{
+      .triptych-grid {{ grid-template-columns: 1fr; }}
+      .topbar {{ position:static; padding:16px; }}
+      .board {{ padding:12px; }}
+      .preset-card {{ padding:12px; }}
+      .role-cell,.copy-box {{ min-width:0; overflow-wrap:anywhere; }}
+    }}
     .role-cap {{ display: flex; justify-content: space-between; align-items: center; font: 600 12px/1.2 var(--font-mono); color: var(--ink-muted); margin-bottom: 7px; }}
     .vs-vp {{ position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); cursor: zoom-in; }}
     .vs-stage-canvas {{ position: absolute; left: 0; top: 0; width: {canvas_w}px; height: {canvas_h}px; transform-origin: 0 0; overflow: hidden; }}
     .zoom-modal {{ position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(7, 10, 16, 0.93); cursor: zoom-out; }}
     .zoom-modal.is-open {{ display: flex; }}
-    .zoom-bar {{ position: fixed; top: 18px; left: 28px; right: 28px; display: flex; justify-content: space-between; align-items: center; font: 600 13px/1 var(--font-mono); color: var(--ink-muted); pointer-events: none; }}
-    .zoom-stage-wrap {{ position: relative; width: {canvas_w}px; height: {canvas_h}px; transform-origin: center center; }}
+    .zoom-bar {{ position: fixed; z-index:1; top: 8px; left: 2vw; right: 2vw; display: flex; gap:6px; align-items:center; cursor:default; }}
+    .zoom-bar button {{ font:inherit; font-size:13px; padding:8px; border-radius:5px; }}
+    #vs-zoom-label {{ margin-right:auto; font-size:14px; }}
+    .zoom-stage-wrap {{ position:absolute; left:50%; top:calc(50% + 24px); width:{canvas_w}px; height:{canvas_h}px; transform-origin:0 0; }}
+    .theme-code {{ display:none; }}
+    .board.single {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }}
+    @media(max-width:1100px) {{ .board.single {{ grid-template-columns:repeat(2,minmax(0,1fr)); }} }}
+    @media(max-width:760px) {{ .board.single {{ grid-template-columns:1fr; }} }}
+    .board.single .triptych-grid {{ grid-template-columns:1fr; }}
+    .board.single :is(.role-cap,.slug-pill,.pol-pill,.sw-group) {{ display:none; }}
+    .board.single .preset-head {{ align-items:flex-start; min-height:70px; }}
+    .board.single .preset-title-row h2 {{ font-size:17px; }}
+    .board.single .preset-note {{ font-size:12px; }}
+    .board.single .copy-btn {{ padding:7px; font-size:11px; }}
+    .board.single .preset-card {{ padding:14px; min-width:0; }}
+    select.t-btn option {{ background:#161c26; color:white; }}
+    .zoom-modal {{ background:#090d14; }}
+    .theme-code.manual {{ display:block; max-width:420px; overflow-wrap:anywhere; }}
+    body:has(.zoom-modal.is-open) {{ overflow:hidden; }}
+    @media(max-width:650px) {{
+      .zoom-bar {{ flex-wrap:wrap; justify-content:center; gap:4px; }}
+      #vs-zoom-label {{ width:100%; text-align:center; }}
+      .zoom-bar button {{ padding:7px 5px; }}
+      .zoom-stage-wrap {{ top:calc(50% + 36px); }}
+    }}
 {components_css}
   </style>
 </head>
 <body>
   <header class="topbar">
     <div>
-      <h1>8 套渐变风格三联同屏选样看板 &middot; {html_lib.escape(clean_title)}</h1>
-      <p>同屏比对 8 套 16:9 风格在 Cover / Diagram / Reading 三种角色下的前景与底板表现；点击任一微缩页全屏放大，选定后一键复制 theme.json。</p>
+      <h1>{html_lib.escape(clean_title)}</h1>
+      <p>同一份中文稿 · {len(catalog)} 种设计 × {len(_PAGES)} 页。点击放大播放，← → 切换主题，↑ ↓ 切换页面。</p>
     </div>
     <div class="toolbar">
-      <button type="button" class="t-btn js-pol-btn is-active" data-pol="all">全部风格 (8)</button>
-      <button type="button" class="t-btn js-pol-btn" data-pol="dark">暗场极光/金属 (4)</button>
-      <button type="button" class="t-btn js-pol-btn" data-pol="light">浅场冰雾/纸感 (4)</button>
+      <select class="t-btn" id="role-picker" aria-label="对照页型">
+        <option value="">整套 · 8 页</option>{page_options}
+      </select>
+      <button type="button" class="t-btn js-pol-btn is-active" data-pol="all">全部 ({len(catalog)})</button>
+      <button type="button" class="t-btn js-pol-btn" data-pol="dark">暗场 ({sum(e['theme']['polarity'] == 'dark' for e in catalog.values())})</button>
+      <button type="button" class="t-btn js-pol-btn" data-pol="light">浅场 ({sum(e['theme']['polarity'] == 'light' for e in catalog.values())})</button>
       <button type="button" class="t-btn" id="vs-gray-btn" aria-pressed="false">Grayscale 灰度: OFF</button>
     </div>
   </header>
@@ -245,7 +293,14 @@ def generate_visual_styles_preview(
 {chr(10).join(cards_html)}
   </main>
   <div class="zoom-modal" id="vs-zoom-modal" role="dialog" aria-modal="true" aria-label="Slide zoom preview">
-    <div class="zoom-bar"><span id="vs-zoom-label"></span><span>Click anywhere or press Esc to close</span></div>
+    <div class="zoom-bar">
+      <span id="vs-zoom-label" aria-live="polite"></span>
+      <button class="t-btn" data-move="prev">← 主题</button>
+      <button class="t-btn" data-move="next">主题 →</button>
+      <button class="t-btn" data-move="page">切换页型</button>
+      <button class="t-btn" data-move="replay">重播</button>
+      <button class="t-btn" data-move="close">关闭</button>
+    </div>
     <div class="zoom-stage-wrap" id="vs-zoom-stage"></div>
   </div>
   <script>
@@ -264,11 +319,23 @@ def generate_visual_styles_preview(
           if (w && inner) inner.style.transform = `scale(${{(w / {canvas_w}).toFixed(5)}})`;
         }});
         if (modal.classList.contains('is-open')) {{
-          const zs = Math.min((window.innerWidth * 0.93) / {canvas_w}, (window.innerHeight * 0.88) / {canvas_h});
-          zoomStage.style.transform = `scale(${{zs.toFixed(5)}})`;
+          const reserve = window.innerWidth <= 650 ? 90 : 64;
+          const zs = Math.min(window.innerWidth * .96 / {canvas_w}, (window.innerHeight - reserve) / {canvas_h});
+          zoomStage.style.transform = `scale(${{zs.toFixed(6)}}) translate(-50%, -50%)`;
         }}
       }}
 
+      const picker = document.getElementById('role-picker');
+      function filterRole() {{
+        document.querySelector('.board').classList.toggle('single', !!picker.value);
+        document.querySelectorAll('.role-cell').forEach(cell => {{
+          cell.hidden = !!picker.value && cell.querySelector('.vs-stage-canvas').dataset.role !== picker.value;
+        }});
+        requestAnimationFrame(fitAll);
+      }}
+      picker.addEventListener('change', filterRole);
+      if (Array.from(picker.options).some(o => o.value === location.hash.slice(1))) picker.value = location.hash.slice(1);
+      filterRole();
       polBtns.forEach((btn) => {{
         btn.addEventListener('click', () => {{
           const pol = btn.dataset.pol;
@@ -293,15 +360,21 @@ def generate_visual_styles_preview(
             btn.textContent = '已复制 theme.json';
             setTimeout(() => {{ btn.classList.remove('is-copied'); btn.textContent = '复制 theme.json'; }}, 1600);
           }};
-          if (navigator.clipboard && navigator.clipboard.writeText) {{
-            navigator.clipboard.writeText(raw).then(done).catch(done);
-          }} else {{
-            done();
-          }}
+          const manual = () => {{
+            const code = btn.previousElementSibling;
+            code.classList.add('manual');
+            window.getSelection().selectAllChildren(code);
+            btn.textContent = '请手动复制';
+          }};
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(raw).then(done).catch(manual);
+          else manual();
         }});
       }});
 
+      let current, opener;
       function openZoom(vp) {{
+        current = vp;
+        if (!modal.classList.contains('is-open')) opener = vp;
         const canvas = vp.querySelector('.vs-stage-canvas');
         if (!canvas) return;
         zoomStage.innerHTML = '';
@@ -312,6 +385,9 @@ def generate_visual_styles_preview(
         zoomStage.appendChild(clone);
         zoomLabel.textContent = vp.getAttribute('data-label') || '';
         modal.classList.add('is-open');
+        document.querySelector('.board').inert = true;
+        document.querySelector('.topbar').inert = true;
+        if (!modal.contains(document.activeElement)) modal.querySelector('button').focus();
         fitAll();
       }}
 
@@ -322,9 +398,31 @@ def generate_visual_styles_preview(
         }});
       }});
 
-      modal.addEventListener('click', () => modal.classList.remove('is-open'));
+      function move(action) {{
+        if (action === 'close') {{
+          modal.classList.remove('is-open');
+          zoomStage.replaceChildren();
+          document.querySelector('.board').inert = false;
+          document.querySelector('.topbar').inert = false;
+          opener.focus({{preventScroll:true}});
+          return;
+        }}
+        const visible = cards.filter(c => !c.classList.contains('is-hidden'));
+        const card = current.closest('.preset-card');
+        const pages = Array.from(card.querySelectorAll('.js-vs-zoom'));
+        const row = visible.indexOf(card) + (action === 'prev' ? -1 : action === 'next' ? 1 : 0);
+        const col = pages.indexOf(current) + (action === 'page' ? 1 : action === 'back' ? -1 : 0);
+        const target = visible[(row + visible.length) % visible.length];
+        openZoom(target.querySelectorAll('.js-vs-zoom')[(col + pages.length) % pages.length]);
+      }}
+      modal.addEventListener('click', e => {{
+        if (e.target.dataset.move) move(e.target.dataset.move);
+        else if (!e.target.closest('.zoom-bar')) move('close');
+      }});
       document.addEventListener('keydown', (e) => {{
-        if (e.key === 'Escape') modal.classList.remove('is-open');
+        if (!modal.classList.contains('is-open')) return;
+        const action = ({{Escape:'close', ArrowLeft:'prev', ArrowRight:'next', ArrowUp:'back', ArrowDown:'page'}})[e.key];
+        if (action) {{ e.preventDefault(); move(action); }}
       }});
       window.addEventListener('resize', fitAll);
       fitAll();
@@ -347,7 +445,8 @@ def generate_visual_styles_preview(
         "out_json": str(json_path),
         "ratio": ratio_str,
         "canvas": {"width": canvas_w, "height": canvas_h},
-        "roles": [r for r, _, _ in _ROLE_SPECIMENS],
+        "roles": _ROLES,
+        "pages": [key for key, _, _, _ in _PAGES],
         "options": options_summary,
     }
     json_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

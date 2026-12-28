@@ -122,8 +122,8 @@ def plan_slide_morphs(slides_ir: list[dict[str, Any]]) -> tuple[list[set[str]], 
             if idx > 0:
                 suppressed_by_none[idx] |= shared
                 suppressed_by_none[idx - 1] |= shared
-        elif raw_trans == "fade":
-            transitions[idx] = "fade"
+        elif raw_trans in ("fade", "push"):
+            transitions[idx] = raw_trans
         elif raw_trans == "morph":
             for m in mismatched:
                 reported_unpaired.add((idx - 1, m))

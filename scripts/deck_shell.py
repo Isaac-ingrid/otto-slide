@@ -9,10 +9,12 @@ and build-time `data-icon` inline expansion (`_icon_catalog.py`).
 from __future__ import annotations
 
 import argparse
+import base64
 import html as html_lib
-from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
+from _asset_root import ASSETS
 import re
 import sys
 from typing import Any
@@ -22,6 +24,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 import _color_oklch as okc
+from _layout_guards import _OuterSectionScanner
 from _deck_css import (
     HEX_RE,
     RGB_RE,
@@ -30,29 +33,36 @@ from _deck_css import (
     SPRING_SNAP,
     _build_font_faces,
     extract_and_strip_notes as _extract_and_strip_notes,
+    extract_css_bg_image_url,
     extract_solid_hex as _extract_solid_hex,
     extract_visible_html_text as _extract_visible_html_text,
     find_baked_reference_embeds,
     infer_polarity as _infer_polarity,
+    inspect_slide_root_css,
     lint_deck_html,
     load_ambient_sections,
+    load_pointer_glow_sections,
     load_stage_template,
     scope_slide_css,
     synthesize_spring_linear,
+    try_extract_css_hex,
     type_scale_defaults as _type_scale_defaults,
 )
 from _icon_catalog import expand_data_icons
 from _qr_svg import expand_data_qrs
 import _runtime_utils as ru
+import _story_deck as sdeck
 from _visual_styles import (
+    build_slide_token_overrides,
     publish_style_assets,
     resolve_ambient_config,
+    resolve_pointer_glow_config,
     resolve_style,
     should_enable_slide_ambient,
 )
 import verify_contrast as vc
 
-_STAGE_TMPL_PATH = _SCRIPTS_DIR.parent / "assets" / "stage" / "stage.html.tmpl"
+_STAGE_TMPL_PATH = ASSETS / "stage" / "stage.html.tmpl"
 CANVAS_PRESETS: dict[str, tuple[int, int, str]] = {
     "16:9": (1920, 1080, "16:9"), "3:4": (1080, 1440, "3:4"),
     "9:16": (1080, 1920, "9:16"), "1:1": (1440, 1440, "1:1"),
@@ -61,8 +71,6 @@ CANVAS_PRESETS: dict[str, tuple[int, int, str]] = {
 }
 _SLIDE_META_COMMENT_RE = re.compile(r"^\s*<!--\s*slide\s*:\s*(\{.*?\})\s*-->", re.I | re.S)
 _STYLE_TAG_RE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.I | re.S)
-_OUTER_SECTION_RE = re.compile(r"^\s*<section\b([^>]*)>(.*)</section>\s*$", re.I | re.S)
-_HTML_ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
 _CJK_CHAR_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _INVERSE_VARIANTS = frozenset({"inverse", "invert", "chapter"})
 
@@ -120,59 +128,6 @@ def _build_header_html(header_cfg: dict[str, Any], slide_num: int, total_slides:
     return f'        <header class="slide-header"><div class="brand-lockup">{"".join(left_parts)}</div>{right_html}</header>'
 
 
-class _OuterSectionScanner(HTMLParser):
-    """HTML-semantic detector for a single outer `<section class=\"slide\" ...>...</section>` wrapper."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=False)
-        self.depth = 0
-        self.top_elements = 0
-        self.non_ws_outside = False
-        self.outer_attrs: dict[str, str] | None = None
-        self.open_end: int | None = None
-        self.close_start: int | None = None
-        self._line_offsets: list[int] = [0]
-
-    def prime_source(self, src: str) -> None:
-        self._line_offsets = [0]
-        for idx, ch in enumerate(src):
-            if ch == "\n":
-                self._line_offsets.append(idx + 1)
-
-    def _abs_offset(self) -> int:
-        line_no, col = self.getpos()
-        return self._line_offsets[line_no - 1] + col
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        tag_l = tag.lower()
-        if self.depth == 0:
-            self.top_elements += 1
-            if self.top_elements == 1 and tag_l == "section":
-                self.outer_attrs = {k.lower(): (v if v is not None else "") for k, v in attrs}
-                raw_open = self.get_starttag_text() or ""
-                self.open_end = self._abs_offset() + len(raw_open)
-            else:
-                self.outer_attrs = None
-        if tag_l not in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"):
-            self.depth += 1
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if self.depth == 0:
-            self.top_elements += 1
-            self.outer_attrs = None
-
-    def handle_endtag(self, tag: str) -> None:
-        tag_l = tag.lower()
-        if self.depth == 1 and self.top_elements == 1 and self.outer_attrs is not None and tag_l == "section":
-            self.close_start = self._abs_offset()
-        if self.depth > 0:
-            self.depth -= 1
-
-    def handle_data(self, data: str) -> None:
-        if self.depth == 0 and data.strip():
-            self.non_ws_outside = True
-
-
 def _coerce_positive_slide_int(raw_val: Any, *, field_name: str, source_name: str) -> int:
     if isinstance(raw_val, bool):
         raise ValueError(f"{source_name}: invalid {field_name}={raw_val!r} (expected positive integer)")
@@ -180,6 +135,30 @@ def _coerce_positive_slide_int(raw_val: Any, *, field_name: str, source_name: st
     if not s or not re.fullmatch(r"\+?\d+", s) or int(s) <= 0:
         raise ValueError(f"{source_name}: invalid {field_name}={raw_val!r} (expected positive integer)")
     return int(s)
+
+
+_SAMPLE_PHOTOS = {
+    "otto-sample:dial": "silver_audio_controlle.jpg",
+    "otto-sample:coast": "blue_hour_lighthouse_coastal.jpg",
+    "otto-sample:clay": "artisan_ceramic_hands_wheel.jpg",
+    "otto-sample:bowls": "bowls.png",
+    "otto-sample:beach": "beach.png",
+    "otto-sample:dawn": "dawn.png",
+    "otto-sample:surf": "surf.png",
+    "otto-sample:knurl": "knurl.png",
+    "otto-sample:desk": "desk.png",
+    "otto-sample:glaze": "glaze.png",
+    "otto-sample:dusk": "dusk.png",
+}
+
+
+def _sample_photo_uri(key: str) -> str:
+    """Only resolve bundled examples, never an author-supplied filesystem path."""
+    if key not in _SAMPLE_PHOTOS:
+        raise ValueError(f"Unknown built-in photo {key!r}")
+    photo = ASSETS / "previews" / _SAMPLE_PHOTOS[key]
+    mime = "image/png" if photo.suffix == ".png" else "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(photo.read_bytes()).decode("ascii")
 
 
 def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, source_name: str = "<slide-fragment>") -> dict[str, Any]:
@@ -199,6 +178,15 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
         meta["slide_number"] = _coerce_positive_slide_int(meta["slide_number"], field_name="slide_number", source_name=source_name)
 
     css_parts: list[str] = []
+    # Editions inherit only the layout's styles, never its sample copy, image or page number.
+    if "base_layout" in meta:
+        layout = meta.pop("base_layout")
+        if not isinstance(layout, str) or not re.fullmatch(r"s(?:0[1-9]|1[0-5])", layout):
+            raise ValueError(f"{source_name}: base_layout must be s01 through s15")
+        root = ASSETS / "layouts"
+        base, = root.glob(f"{layout}-*.html")
+        css_parts.extend(m[1] for m in _STYLE_TAG_RE.finditer(base.read_text(encoding="utf-8")))
+        css_parts.append((root / "editions.css").read_text(encoding="utf-8"))
     working = _STYLE_TAG_RE.sub(lambda m: (css_parts.append((m.group(1) or "").strip()) or "") if (m.group(1) or "").strip() else "", working).strip()
 
     scanner = _OuterSectionScanner()
@@ -217,7 +205,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
                     meta["slide_number"] = ds_num
             if "id" not in meta and attrs.get("id", "").strip():
                 meta["id"] = html_lib.unescape(attrs["id"].strip())
-            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-chrome", "chrome"), ("data-ambient-slide", "ambient"), ("data-ambient", "ambient"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
+            for ak, mk in (("data-bg", "bg"), ("data-polarity", "polarity"), ("data-variant", "variant"), ("data-tier", "tier"), ("data-density", "density"), ("data-chrome", "chrome"), ("data-ambient-slide", "ambient"), ("data-ambient", "ambient"), ("data-pointer-glow", "pointer_glow"), ("data-transition", "transition"), ("data-transition-dur", "transition_dur")):
                 if mk not in meta and attrs.get(ak):
                     meta[mk] = html_lib.unescape(attrs[ak])
             if "bg_image" not in meta and "data-bg-image" in attrs:
@@ -227,6 +215,13 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
             working = working[scanner.open_end : scanner.close_start].strip()
 
     working, combined_notes = _extract_and_strip_notes(working, meta.get("notes"))
+    if str(meta.get("bg_image", "")).startswith("otto-sample:"):
+        meta["bg_image"] = _sample_photo_uri(meta["bg_image"])
+    if "otto-sample:" in working:
+        working = re.sub(
+            r"""(<img\b[^>]*?\ssrc\s*=\s*)(["'])(otto-sample:[^"']+)\2""",
+            lambda m: m[1] + m[2] + _sample_photo_uri(m[3]) + m[2], working, flags=re.I,
+        )
     s_num = int(meta["slide_number"]) if meta.get("slide_number") else _coerce_positive_slide_int(default_slide_number, field_name="default_slide_number", source_name=source_name)
     result: dict[str, Any] = {**meta, "slide_number": s_num, "html": working}
     if combined_notes:
@@ -239,7 +234,7 @@ def parse_slide_fragment_html(text: str, default_slide_number: int = 1, *, sourc
 
 
 def serialize_slide_fragment_html(slide: dict[str, Any]) -> str:
-    meta_keys = ("slide_number", "variant", "bg", "bg_image", "polarity", "tier", "density", "chrome", "ambient", "notes", "include_header", "transition", "transition_dur", "visual_role")
+    meta_keys = ("slide_number", "variant", "bg", "bg_image", "bg_alt", "polarity", "tier", "density", "chrome", "ambient", "pointer_glow", "notes", "include_header", "transition", "transition_dur", "visual_role")
     meta = {k: slide[k] for k in meta_keys if k in slide and slide[k] is not None}
     parts = [f"<!-- slide: {json.dumps(meta, ensure_ascii=False)} -->"] if meta else []
     if css := str(slide.get("css") or "").strip():
@@ -352,19 +347,66 @@ def assemble_deck_html(
         theme_cfg, default_bg_hex, default_polarity, default_accent, root_tokens
     )
     ambient_css_section, ambient_js_section = load_ambient_sections(_STAGE_TMPL_PATH.parent, eff_ambient)
+    pg_enabled, _, pg_body_attrs = resolve_pointer_glow_config(theme_cfg, default_accent, root_tokens)
+    pg_css_section, pg_js_section = load_pointer_glow_sections(_STAGE_TMPL_PATH.parent, pg_enabled)
+    ambient_body_attrs = ambient_body_attrs + pg_body_attrs
+    if theme_cfg.get("independent_transitions"):
+        ambient_body_attrs += ' data-independent-transitions="true"'
+    ambient_css_section = ambient_css_section + pg_css_section
+    ambient_js_section = ambient_js_section + pg_js_section
+    if motion_preset != "none" and any("data-light-trail=" in s["html"] for s in normalized_slides):
+        stage = _STAGE_TMPL_PATH.parent
+        art = (stage / "stage-creative-scenes.js").read_text(encoding="utf8")
+        trails = (stage / "stage-light-trails.js").read_text(encoding="utf8")
+        player = (stage / "stage-art-player.js").read_text(encoding="utf8")
+        ambient_js_section += (
+            '\n<script>\n(() => {\n"use strict";\n'
+            f'const trails=(()=>{{{trails}\nreturn draw}})();\n'
+            f'const scenes=(()=>{{{art}\nreturn draw}})();\n'
+            'const draw=(ctx,mode,t)=>(mode==="knot"||mode==="wave"?trails:scenes)(ctx,mode,t);\n'
+            + player + '\n})();\n</script>\n')
+        ambient_css_section += """
+    .slide:is(.is-active,.is-leaving) img[data-light-trail]:has(+ .trail-surface) {visibility:hidden}
+    .trail-surface {pointer-events:none}
+    @media print, (prefers-reduced-motion: reduce) {
+      .trail-surface {display:none!important}
+      img[data-light-trail] {visibility:visible!important}
+    }
+"""
 
     per_slide_css_blocks: list[str] = []
     slide_sections: list[str] = []
     any_notes = False
 
+    edition = theme_cfg.get("edition_motion")
+    profile = theme_cfg.get("sample_profile") or (edition if edition in ("clay","dial","coast") else None)
     for pos, slide in enumerate(normalized_slides, start=1):
         is_inv = str(slide.get("variant") or "").strip().lower() in _INVERSE_VARIANTS and inv_theme is not None
         base_s_bg = inv_theme["bg"] if is_inv else default_bg  # type: ignore[index]
         base_s_pol = inv_theme["polarity"] if is_inv else default_polarity  # type: ignore[index]
-        slide_bg = str(slide.get("bg") or base_s_bg).strip()
+        root_css = inspect_slide_root_css(slide.get("css"))
+        css_bg_img, css_bg_img_cleared = extract_css_bg_image_url(root_css)
+        has_css_bg = any(k in root_css for k in ("background", "background-color", "background-image"))
+        base_hex_for_css = _extract_solid_hex(base_s_bg, default_bg_hex)
+        css_color_hex = next(
+            (hx for k in ("background-color", "background", "background-image")
+             if (raw_c := root_css.get(k, "").strip()) and (hx := try_extract_css_hex(raw_c, bg_hex=base_hex_for_css))),
+            None,
+        )
+        raw_bg_src = slide.get("bg") or (css_color_hex if (not slide.get("bg") and css_color_hex) else None)
+        slide_bg = str(raw_bg_src or base_s_bg).strip()
         slide_bg_hex = _extract_solid_hex(slide_bg, _extract_solid_hex(base_s_bg, default_bg_hex))
-        slide_bg_image = str(slide["bg_image"]).strip() if ("bg_image" in slide and slide["bg_image"] is not None) else default_bg_image
-        slide_polarity = str(slide.get("polarity") or (_infer_polarity(slide_bg_hex, base_s_pol) if slide.get("bg") else base_s_pol)).strip().lower()
+        if "bg_image" in slide and slide["bg_image"] is not None:
+            slide_bg_image = str(slide["bg_image"]).strip()
+        elif css_bg_img:
+            slide_bg_image = css_bg_img
+        elif css_bg_img_cleared:
+            slide_bg_image = ""
+        else:
+            slide_bg_image = default_bg_image
+        slide_polarity = str(slide.get("polarity") or (_infer_polarity(slide_bg_hex, base_s_pol) if raw_bg_src else base_s_pol)).strip().lower()
+        if slide_polarity not in ("light", "dark"):
+            slide_polarity = _infer_polarity(slide_bg_hex, base_s_pol)
         slide_tier, slide_density = str(slide.get("tier") or "").strip(), str(slide.get("density") or "").strip()
         slide_chrome = str(slide.get("chrome") or "").strip().lower()
         slide_vrole = str(slide.get("visual_role") or "").strip().lower()
@@ -381,14 +423,20 @@ def assemble_deck_html(
             except (TypeError, ValueError):
                 slide_transition_dur = None
 
+        sample_effect = None
+        if profile and slide_transition == "auto" and motion_preset != "none":
+            from _transitions import sample_transition, edition_lead
+            sample_effect, slide_transition_dur = sample_transition(profile, pos)
+
         slide_rules: list[str] = []
-        if is_inv and inv_theme is not None:
-            inv_vars = {
-                "--bg": slide_bg, "--ink": inv_theme["ink"], "--ink-muted": inv_theme["ink_muted"],
-                "--accent": inv_theme["accent"], "--surface": inv_theme["surface"], "--border": inv_theme["border"],
-                **inv_theme.get("tokens", {}),
-            }
-            decls = "; ".join(f"{k}: {v}" for k, v in inv_vars.items())
+        slide_vars = build_slide_token_overrides(
+            slide, is_inv=is_inv, inv_theme=inv_theme, slide_bg=slide_bg, slide_bg_hex=slide_bg_hex,
+            slide_polarity=slide_polarity, default_bg_hex=default_bg_hex, default_polarity=default_polarity,
+            default_ink=default_ink, default_ink_muted=default_ink_muted, default_accent=default_accent,
+            default_surface=default_surface, default_border=default_border, root_tokens=root_tokens,
+        )
+        if slide_vars:
+            decls = "; ".join(f"{k}: {v}" for k, v in slide_vars.items())
             slide_rules.append(f'.slide[data-slide="{pos}"] {{ color: var(--ink); {decls}; }}')
         if slide_css := (slide.get("css") or "").strip():
             slide_rules.append(scope_slide_css(slide_css, pos))
@@ -397,15 +445,24 @@ def assemble_deck_html(
 
         slide_html = (slide.get("html") or "").strip()
         header_snippet = (_build_header_html(header_cfg, pos, total_slides) + "\n") if (header_cfg and slide.get("include_header", True) and "<header" not in slide_html.lower()) else ""
-        bg_style = f"{slide_bg_hex} url('{_escape_css_url(slide_bg_image)}') center / cover no-repeat" if slide_bg_image else slide_bg
+        preserve_css_bg_img = bool(has_css_bg and not slide_bg_image and not slide.get("bg") and ("background-image" in root_css or "gradient(" in root_css.get("background", "").lower()))
+        bg_prop = "background-color" if preserve_css_bg_img else "background"
+        bg_style = f"{slide_bg_hex} url('{_escape_css_url(slide_bg_image)}') center / cover no-repeat" if slide_bg_image else (slide_bg_hex if preserve_css_bg_img else slide_bg)
         slide_id_attr = str(slide.get("id") or "").strip()
         use_slide_ambient = should_enable_slide_ambient(
-            eff_ambient, slide=slide, slide_polarity=slide_polarity, slide_bg_image=slide_bg_image, is_inv=is_inv
+            eff_ambient, slide=slide, slide_polarity=slide_polarity, slide_bg_image=slide_bg_image, is_inv=is_inv, has_css_root_bg=has_css_bg
         )
+        slide_bg_alt = str(slide.get("bg_alt") or "").strip() if slide_bg_image else ""
+        sl_pg_raw = slide.get("pointer_glow")
+        sl_pg_off = (sl_pg_raw is False) or (isinstance(sl_pg_raw, str) and sl_pg_raw.strip().lower() in ("off", "none", "false"))
+        design = str(theme_cfg.get("visual_style") or "")
         attrs_extra = "".join([
+            f' data-design="{html_lib.escape(design, quote=True)}"' if design else "",
             f' id="{html_lib.escape(slide_id_attr, quote=True)}"' if slide_id_attr else "",
+            f' data-bg-alt="{html_lib.escape(slide_bg_alt, quote=True)}"' if slide_bg_alt else "",
             ' data-variant="inverse"' if is_inv else "",
             ' data-ambient-slide="webgl-silk"' if use_slide_ambient else "",
+            ' data-pointer-glow="off"' if sl_pg_off else "",
             f' data-tier="{html_lib.escape(slide_tier, quote=True)}"' if slide_tier else "",
             f' data-density="{html_lib.escape(slide_density, quote=True)}"' if slide_density else "",
             f' data-chrome="{html_lib.escape(slide_chrome, quote=True)}"' if slide_chrome else "",
@@ -413,16 +470,26 @@ def assemble_deck_html(
             f' data-notes="{html_lib.escape(slide_notes, quote=True)}"' if slide_notes else "",
             f' data-transition="{html_lib.escape(slide_transition, quote=True)}"' if slide_transition != "auto" else "",
             f' data-transition-dur="{slide_transition_dur}"' if slide_transition_dur is not None else "",
+            f' data-sample-effect="{sample_effect}"' if sample_effect else "",
+            f' data-entry-lead="{edition_lead(profile,pos)}"' if sample_effect and edition in ("clay","dial","coast") else "",
         ])
         slide_sections.append(
             f'      <section class="slide{" is-active" if pos == 1 else ""}" data-slide="{pos}" '
             f'data-bg="{html_lib.escape(slide_bg_hex, quote=True)}" data-polarity="{html_lib.escape(slide_polarity, quote=True)}"{attrs_extra} '
-            f'style="background: {_escape_double_quoted_attr(bg_style)};">\n'
+            f'style="{bg_prop}: {_escape_double_quoted_attr(bg_style)};">\n'
             f"{header_snippet}{slide_html}\n      </section>"
         )
 
     tmpl = load_stage_template(_STAGE_TMPL_PATH.parent)
+    motion_js = "null"
+    if edition == "annual":
+        source = (_STAGE_TMPL_PATH.parent / "annual-motion.js").read_text(encoding="utf-8")
+        motion_js = f"({source}\n)()"
+    elif edition in ("clay", "dial", "coast"):
+        source = (_STAGE_TMPL_PATH.parent / "edition-motion.js").read_text(encoding="utf-8")
+        motion_js = f"({source}\n)('{edition}')"
     return tmpl.format(
+        edition_motion=motion_js,
         escaped_lang=html_lib.escape(resolve_deck_lang(slides, title=deck_title, theme=theme_cfg, lang=lang), quote=True),
         escaped_title=html_lib.escape(deck_title),
         font_face_css=font_face_css, display_stack=display_stack, num_stack=num_stack, body_stack=body_stack, mono_stack=mono_stack,
@@ -450,11 +517,13 @@ def compose_deck_file(
     canvas_w, canvas_h, ratio_str = resolve_canvas_dimensions(ratio=ratio, width=width, height=height, theme=theme)
     theme, slides, style_assets = resolve_style(theme or {}, slides, (canvas_w, canvas_h))
     hydrated = _hydrate_theme_with_wcag_skin(dict(theme))
-    bg_hex = _extract_solid_hex(str(hydrated.get("bg") or (slides[0].get("bg") if slides else None) or "#FFFFFF"), "#FFFFFF")
+    first_slide = min(slides, key=lambda s: int(s.get("slide_number") or 0)) if slides else None
+    bg_hex = _extract_solid_hex(str(hydrated.get("bg") or (first_slide.get("bg") if first_slide else None) or "#FFFFFF"), "#FFFFFF")
     pol = str(hydrated.get("polarity") or _infer_polarity(bg_hex)).strip().lower()
     if pol not in ("light", "dark"):
         pol = _infer_polarity(bg_hex)
     _, _, ambient_warnings = resolve_ambient_config(hydrated, bg_hex, pol, str(hydrated.get("accent") or ""), dict(hydrated.get("tokens") or {}))
+    resolve_pointer_glow_config(hydrated, str(hydrated.get("accent") or ""), dict(hydrated.get("tokens") or {}))
     resolved_lang = resolve_deck_lang(slides, title=title, theme=theme, lang=lang)
     html_text = assemble_deck_html(slides=slides, theme=theme, title=title, ratio=ratio, width=width, height=height, lang=resolved_lang)
     out_abs = out_path.resolve()
@@ -517,12 +586,53 @@ def assemble_from_slides_dir(
     return compose_deck_file(slides=slides, out_path=out_path, theme=theme, title=title, ratio=ratio, width=width, height=height, lang=lang)
 
 
+def _format_story_cli_summary(res: dict[str, Any]) -> str:
+    """Format human-readable plain CLI output surfacing sync/stale/degraded verification states (Item 5)."""
+    parts = [f"deck_shell: ok={res['ok']} slides={res['slide_count']} out={res['out']} ({res['lines']} lines)"]
+    sync_st = res.get("story_sync_status")
+    if sync_st:
+        parts.append(f"sync={sync_st}")
+    stale = list(res.get("stale_affected_pages") or [])
+    if stale:
+        parts.append(f"stale_pages={','.join(stale)}")
+    vl = res.get("verification_layers") or {}
+    html_st = str((vl.get("html_stage") or {}).get("status") or "")
+    pv_l = vl.get("preview") or {}
+    pv_st = str(pv_l.get("status") or "")
+    if html_st and html_st != "passed":
+        parts.append(f"verification={html_st}")
+    if pv_st and pv_st != "passed":
+        pv_c = str(pv_l.get("consistency") or "")
+        parts.append(f"preview={pv_st}({pv_c})" if pv_c else f"preview={pv_st}")
+    lines = [" ".join(parts)]
+    for w in res.get("warnings") or []:
+        lines.append(f"WARNING: {w}")
+    if stale and not any("stale" in str(w).lower() for w in (res.get("warnings") or [])):
+        lines.append(f"WARNING: Deck is partial_stale; run --update-page {','.join(stale)} to refresh stale page(s).")
+    if html_st == "degraded_static_only":
+        lines.append("WARNING: Verification degraded (degraded_static_only; dom_fit=skipped). Re-run without --no-browser for live DOM audit.")
+    pc = res.get("preview_consistency") or {}
+    pc_st = str(pc.get("status") or "")
+    if pc_st in ("unverified_legacy_manifest", "unverified_partial_manifest"):
+        lines.append(f"WARNING: Preview consistency unverified ({pc_st}); unverified_parts={pc.get('unverified_parts')}. Re-run preview_styles.py --story.")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Assemble a seamless HTML presentation (16:9, 3:4, 9:16, 1:1) from compact per-slide fragments.")
     parser.add_argument("--input", type=str, default=None, help="JSON file with {title?, ratio?, lang?, theme?, slides:[...]} (or '-' for stdin)")
     parser.add_argument("--slides-dir", type=Path, default=None, help="Directory of per-slide HTML/JSON fragments (s01.html..sNN.html)")
     parser.add_argument("--theme", type=Path, default=None, help="Optional theme JSON file when using --slides-dir")
+    parser.add_argument("--from-story-preview", type=Path, default=None, help="Materialize fragments + deck from preview_styles --story JSON")
+    parser.add_argument("--story", type=Path, default=None, help="Story JSON source for --from-story-preview or --update-page")
+    parser.add_argument("--select", type=str, default=None, help="Selected option ID or direction (e.g. option-b or swiss-research)")
+    parser.add_argument("--page-override", action="append", default=None, help="Per-page direction override (<page_id_or_role>=<option_id>)")
+    parser.add_argument("--brand-color", type=str, default=None, help="Optional #HEX brand accent override during materialization")
+    parser.add_argument("--slides-out", type=Path, default=None, help="Target slides dir for --from-story-preview (default: <out.parent>/slides)")
+    parser.add_argument("--theme-out", type=Path, default=None, help="Target theme JSON for --from-story-preview (default: <out.parent>/theme.json)")
+    parser.add_argument("--update-page", action="append", default=None, help="Incrementally update specific page ID(s) against story-lock.json")
+    parser.add_argument("--no-browser", action="store_true", help="Skip headless browser DOM fit check during story materialization/update")
     parser.add_argument("--title", type=str, default=None, help="Optional HTML <title> override")
     parser.add_argument("--lang", type=str, default="auto", help="HTML lang attribute (default: auto)")
     parser.add_argument("--ratio", "--aspect-ratio", dest="ratio", type=str, default=None, help="16:9 (default), 3:4, 9:16, 1:1, or WxH")
@@ -535,6 +645,31 @@ def main(argv: list[str] | None = None) -> int:
     theme, slides, title = {}, [], args.title
     payload_ratio = payload_lang = payload_w = payload_h = None
     try:
+        if args.from_story_preview:
+            if not args.story or not args.select:
+                raise ValueError("--from-story-preview requires both --story and --select.")
+            out_parent = Path(os.path.abspath(str(args.out))).parent
+            res = sdeck.materialize_story_deck(
+                preview_json_path=args.from_story_preview, story_path=args.story, select_option=args.select,
+                slides_out_dir=args.slides_out or (out_parent / "slides"),
+                theme_out_path=args.theme_out or (out_parent / "theme.json"),
+                deck_out_path=args.out, compose_fn=compose_deck_file,
+                page_overrides=sdeck.parse_page_overrides(args.page_override),
+                brand_color=args.brand_color, use_browser=not args.no_browser,
+            )
+            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else _format_story_cli_summary(res))
+            return 0
+        if args.update_page:
+            if not args.slides_dir or not args.theme or not args.story:
+                raise ValueError("--update-page requires --slides-dir, --theme, and --story.")
+            pids = [tok.strip() for raw in args.update_page for tok in raw.split(",") if tok.strip()]
+            res = sdeck.update_story_deck_pages(
+                slides_dir=args.slides_dir, theme_path=args.theme, story_path=args.story,
+                page_ids=pids, deck_out_path=args.out, load_slides_fn=_load_slides_from_dir,
+                compose_fn=compose_deck_file, use_browser=not args.no_browser,
+            )
+            print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else _format_story_cli_summary(res))
+            return 0
         if args.input:
             if args.input == "-":
                 try:
@@ -577,7 +712,7 @@ def main(argv: list[str] | None = None) -> int:
             height=args.height if args.height is not None else payload_h,
             lang=effective_lang,
         )
-    except (FileNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else f"deck_shell: ok={res['ok']} slides={res['slide_count']} out={res['out']} ({res['lines']} lines)")

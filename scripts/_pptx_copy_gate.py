@@ -110,7 +110,8 @@ def check_copy(
         checked_units += len(units)
         slide = pptx_slides[number - 1] if number <= len(pptx_slides) else {}
         pools = {
-            'slide': _compact(''.join([slide.get('title', ''), *slide.get('texts', [])])),
+            'slide': _compact(''.join([slide.get('title', ''), *slide.get('texts', [])]))
+                     + ''.join('\0'+_compact(label) for label in slide.get('chart_labels', [])),
             'table': '\0'.join(_compact(cell) for table in slide.get('tables', []) for row in table for cell in row),
         }
         unmatched: set[int] = set()

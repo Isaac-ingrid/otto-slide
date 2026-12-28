@@ -412,7 +412,7 @@ class TestTier0Scripts(unittest.TestCase):
             assembled = Path(td) / "starter-deck.html"
             res = deck_shell.assemble_from_slides_dir(layouts_dir, assembled, theme_path=theme_file, ratio="16:9")
             self.assertTrue(res["ok"])
-            self.assertEqual(res["slide_count"], 11)
+            self.assertEqual(res["slide_count"], 15)
             self.assertEqual(res["warnings"], [])
             assembled_html = assembled.read_text(encoding="utf-8")
             self.assertIn("html:lang(zh)", assembled_html)

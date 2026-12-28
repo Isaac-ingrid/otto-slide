@@ -377,6 +377,105 @@ class V050AmbientSilkTest(unittest.TestCase):
             self.assertTrue(v_step["verification_ok"], v_step["issues"])
             self.assertEqual(v_step["tier_status"]["pptx_media_parity"]["status"], "passed")
 
+    def test_opt_in_compact_pointer_glow_toggle_and_bounds(self):
+        slides = self._load_sample_slides(2)
+        slides[1] = {**slides[1], "pointer_glow": False}
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. Default off: zero pointer-glow code injected
+            off_html = root / "off" / "index.html"
+            deck_shell.compose_deck_file(
+                slides, off_html, theme={"visual_style": "aurora-silk", "ambient": "webgl-silk", "motion": "refined"}, lang="zh-CN",
+            )
+            off_raw = off_html.read_text(encoding="utf-8")
+            self.assertNotIn("deck-pointer-glow", off_raw)
+            self.assertNotIn('data-pointer-glow="on"', off_raw)
+
+            # 2. Explicit opt-in boolean (default compact radius 185px)
+            on_html = root / "on" / "index.html"
+            rep_on = deck_shell.compose_deck_file(
+                slides, on_html,
+                theme={"visual_style": "aurora-silk", "ambient": "webgl-silk", "motion": "refined", "pointer_glow": True},
+                lang="zh-CN",
+            )
+            self.assertEqual(rep_on["warnings"], [])
+            on_raw = on_html.read_text(encoding="utf-8")
+            self.assertIn('data-pointer-glow="on"', on_raw)
+            self.assertIn('data-pointer-glow-radius="185"', on_raw)
+            self.assertIn('data-pointer-glow="off"', on_raw)
+            self.assertIn("#deck-pointer-glow", on_raw)
+            lint_res = lint_deck.lint_deck_file(on_html, offline=True, strict_svg=True)
+            self.assertEqual(lint_res["errors"], [], lint_res)
+            self.assertEqual(lint_res["warnings"], [], lint_res)
+
+            # 3. Dict radius clamping (clamped to [80, 280]) + pure-chroma calibration rejects gray accent_2
+            hi_html = root / "hi" / "index.html"
+            deck_shell.compose_deck_file(
+                slides, hi_html, theme={"visual_style": "cobalt", "pointer_glow": {"enabled": True, "radius": 900}}, lang="zh-CN",
+            )
+            self.assertIn('data-pointer-glow-radius="280"', hi_html.read_text(encoding="utf-8"))
+
+            lo_html = root / "lo" / "index.html"
+            deck_shell.compose_deck_file(
+                slides, lo_html, theme={"visual_style": "cobalt", "pointer_glow": {"enabled": True, "radius": 20}}, lang="zh-CN",
+            )
+            self.assertIn('data-pointer-glow-radius="80"', lo_html.read_text(encoding="utf-8"))
+
+            crimson_html = root / "crimson" / "index.html"
+            deck_shell.compose_deck_file(
+                slides, crimson_html,
+                theme={
+                    "bg": "#050505", "ink": "#F5F5F5", "accent": "#DB4537", "accent_2": "#D6D3D1",
+                    "tokens": {"--accent-2": "#D6D3D1"}, "pointer_glow": True,
+                },
+                lang="zh-CN",
+            )
+            cr_raw = crimson_html.read_text(encoding="utf-8")
+            self.assertNotIn('data-pointer-glow-rgb2="214,211,209"', cr_raw)
+            self.assertIn('data-pointer-glow-rgb2="168,0,1"', cr_raw)
+
+            custom_col_html = root / "custom_col" / "index.html"
+            deck_shell.compose_deck_file(
+                slides, custom_col_html,
+                theme={"bg": "#050505", "ink": "#F5F5F5", "accent": "#DB4537", "pointer_glow": {"enabled": True, "color": "#E11D48"}},
+                lang="zh-CN",
+            )
+            self.assertIn('data-pointer-glow="on"', custom_col_html.read_text(encoding="utf-8"))
+
+            # 4. Invalid config fails fast before creating output
+            with self.assertRaisesRegex(ValueError, "pointer_glow"):
+                deck_shell.compose_deck_file(slides, root / "bad" / "index.html", theme={"visual_style": "cobalt", "pointer_glow": "mega-floodlight"})
+            self.assertFalse((root / "bad" / "index.html").exists())
+            with self.assertRaisesRegex(ValueError, "pointer_glow.color"):
+                deck_shell.compose_deck_file(slides, root / "bad_col" / "index.html", theme={"visual_style": "cobalt", "pointer_glow": {"enabled": True, "color": "not-a-color"}})
+            self.assertFalse((root / "bad_col" / "index.html").exists())
+
+            # 5. Live CDP check: active on screen pointermove with compact diameter, absent in capture-mode
+            if _cdp_dom._candidate_browsers():
+                with _cdp_dom.CdpBrowserSession(1920, 1080, offline=True) as sess:
+                    assert sess.ws is not None
+                    sess.ws.call("Emulation.setEmulatedMedia", {"media": "screen", "features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
+                    sess.ws.call("Page.navigate", {"url": on_html.resolve().as_uri()}, timeout=10.0)
+                    for _ in range(60):
+                        if sess.evaluate_json("document.readyState === 'complete' && Boolean(document.getElementById('deck-pointer-glow'))"):
+                            break
+                        time.sleep(0.05)
+                    sess.ws.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 420, "y": 360})
+                    time.sleep(0.25)
+                    live = sess.evaluate_json("""(() => {
+                        const g = document.getElementById('deck-pointer-glow');
+                        if (!g) return null;
+                        const r = g.getBoundingClientRect();
+                        return { visible: g.classList.contains('is-visible'), w: Math.round(r.width), h: Math.round(r.height) };
+                    })()""")
+                    self.assertIsNotNone(live)
+                    self.assertTrue(live["visible"], live)
+                    self.assertEqual((live["w"], live["h"]), (370, 370), live)
+
+                    sess.goto_slide(on_html.resolve().as_uri(), 1)
+                    cap = sess.evaluate_json("Boolean(document.getElementById('deck-pointer-glow'))")
+                    self.assertFalse(cap)
+
 
 if __name__ == "__main__":
     unittest.main()

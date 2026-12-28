@@ -1,0 +1,16 @@
+{
+  "title": "潮线以外　·　海岸影集",
+  "lang": "zh-CN",
+  "bg": "#101f2a",
+  "ink": "#f2eee4",
+  "ink_muted": "#c0cdd1",
+  "accent": "#f2bb81",
+  "border": "#4b606a",
+  "surface": "#101f2a",
+  "motion": "cinematic",
+  "tokens": {
+    "--font-display": "Georgia, 'Songti SC', SimSun, serif",
+    "--font-num": "Georgia, 'Songti SC', SimSun, serif"
+  },
+  "edition_motion": "coast"
+}

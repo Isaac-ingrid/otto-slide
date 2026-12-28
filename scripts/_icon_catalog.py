@@ -7,10 +7,11 @@ from functools import lru_cache
 import html as html_lib
 import json
 from pathlib import Path
+from _asset_root import ASSETS
 import re
 from typing import Any
 
-_CATALOG_PATH = Path(__file__).resolve().parent.parent / "assets" / "icons" / "catalog.json"
+_CATALOG_PATH = ASSETS / "icons" / "catalog.json"
 _ATTR_RE = re.compile(r'([a-zA-Z0-9_:-]+)\s*(?:=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?')
 _DATA_ICON_SVG_RE = re.compile(
     r"<svg\b([^>]*\bdata-icon\s*=\s*(?:\"[^\"]+\"|'[^']+')[^>]*)(?:/>|>\s*</svg>)",

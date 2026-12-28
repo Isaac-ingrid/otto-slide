@@ -2,6 +2,7 @@
 """Shared OOXML (.pptx) units, CSS color/rule parsers, media registry, font schemes, and XML parts."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 from pathlib import Path
@@ -12,7 +13,9 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import _color_oklch as okc
+from _deck_css import _split_css_top_level, iter_screen_css_rules, resolve_css_vars
 from _visual_styles import is_otto_style_plate_url
+from _asset_root import ASSETS
 
 try:
     from PIL import Image
@@ -149,43 +152,6 @@ def build_txbody_paras_xml(raw_text: Any, *, rpr_xml: str, ppr_xml: str = "") ->
     return "".join(p_xml_list)
 
 
-def resolve_css_vars(raw: str | None, tokens: dict[str, str] | None = None) -> str:
-    """Expand balanced `var(--token, fallback)` expressions against `tokens`."""
-    if not raw:
-        return ""
-    s = str(raw).strip()
-    tok_map = tokens or {}
-    for _ in range(6):
-        low = s.lower()
-        idx = low.find("var(")
-        if idx < 0:
-            break
-        depth, i, n, comma_pos = 1, idx + 4, len(s), -1
-        while i < n and depth > 0:
-            ch = s[i]
-            if ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-                if depth == 0:
-                    break
-            elif ch == "," and depth == 1 and comma_pos < 0:
-                comma_pos = i
-            i += 1
-        if depth != 0:
-            break
-        inner = s[idx + 4 : i]
-        if comma_pos >= 0:
-            var_name = s[idx + 4 : comma_pos].strip().lower()
-            fb_expr = s[comma_pos + 1 : i].strip()
-        else:
-            var_name = inner.strip().lower()
-            fb_expr = ""
-        rep = tok_map.get(var_name, "").strip() or fb_expr
-        s = s[:idx] + rep + s[i + 1 :]
-    return s
-
-
 def _parse_num(val: str | None, default: float = 0.0, tokens: dict[str, str] | None = None) -> float:
     if not val:
         return default
@@ -234,22 +200,32 @@ def resolve_color_hex(raw: str | None, tokens: dict[str, str], bg_hex: str = "FF
 
 def parse_css_tokens_and_rules(html_text: str) -> tuple[dict[str, str], dict[tuple[int | None, str], dict[str, str]]]:
     tokens: dict[str, str] = {}
-    for m in ROOT_VARS_RE.finditer(html_text):
-        for k, v in CSS_PROP_RE.findall(m.group(1)):
-            if k.startswith("--"):
-                tokens[k.strip().lower()] = v.strip()
     rules: dict[tuple[int | None, str], dict[str, str]] = {}
-    full_css = re.sub(r"/\*.*?\*/", "", "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html_text, re.I | re.S)), flags=re.S)
-    for m_rule in re.finditer(r"([^{}@]+)\{([^{}]+)\}", full_css):
-        props = {k.strip().lower(): v.strip() for k, v in CSS_PROP_RE.findall(m_rule.group(2))}
+    full_css = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html_text, re.I | re.S))
+    for prelude, body in iter_screen_css_rules(full_css):
+        props: dict[str, str] = {}
+        for decl in _split_css_top_level(body, ";"):
+            if ":" not in decl:
+                continue
+            k, v = decl.split(":", 1)
+            kl, vs = k.strip().lower(), v.strip()
+            if kl and vs:
+                props[kl] = vs
         if not props:
             continue
-        for sel in m_rule.group(1).strip().split(","):
+        for sel in _split_css_top_level(prelude, ","):
             s = sel.strip()
-            if m_self := re.fullmatch(r'\.slide\[data-slide="(\d+)"\]', s):
+            if not s:
+                continue
+            if s == ":root":
+                for k, v in props.items():
+                    if k.startswith("--"):
+                        tokens[k] = v
+                continue
+            if m_self := re.fullmatch(r'(?:section)?\.slide\[data-slide="(\d+)"\]', s):
                 rules.setdefault((int(m_self.group(1)), ":slide"), {}).update(props)
                 continue
-            m_scoped = re.match(r'\.slide\[data-slide="(\d+)"\]\s+(.+)$', s)
+            m_scoped = re.match(r'(?:section)?\.slide\[data-slide="(\d+)"\]\s+(.+)$', s)
             rules.setdefault((int(m_scoped.group(1)) if m_scoped else None, m_scoped.group(2).strip() if m_scoped else s), {}).update(props)
     return tokens, rules
 
@@ -277,9 +253,45 @@ class _MediaRegistry:
         self.items: list[dict[str, Any]] = []
         self.dropped: list[dict[str, Any]] = []
 
+    def _register_data_uri(self, raw_uri: str, slide_num: int) -> dict[str, Any] | None:
+        if ";base64," not in raw_uri:
+            self.dropped.append({"slide": slide_num, "src": raw_uri[:64]})
+            return None
+        head, b64_data = raw_uri.split(";base64,", 1)
+        mime = head[5:].split(";", 1)[0].strip().lower()
+        ext = {"image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif": "gif", "image/webp": "webp"}.get(mime)
+        if not ext:
+            self.dropped.append({"slide": slide_num, "src": raw_uri[:64]})
+            return None
+        try:
+            blob = base64.b64decode("".join(b64_data.split()), validate=True)
+        except Exception:
+            self.dropped.append({"slide": slide_num, "src": raw_uri[:64]})
+            return None
+        if ext == "webp":
+            if not (HAS_PILLOW and Image is not None and len(blob) >= 12 and blob.startswith(b"RIFF") and blob[8:12] == b"WEBP"):
+                self.dropped.append({"slide": slide_num, "src": raw_uri[:64]})
+                return None
+            with Image.open(io.BytesIO(blob)) as im:
+                buf = io.BytesIO()
+                im.convert("RGBA").save(buf, format="PNG")
+                blob, ext = buf.getvalue(), "png"
+        valid_magic = (
+            (ext == "png" and blob.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (ext == "jpg" and blob.startswith(b"\xff\xd8\xff"))
+            or (ext == "gif" and blob.startswith((b"GIF87a", b"GIF89a")))
+        )
+        if not valid_magic:
+            self.dropped.append({"slide": slide_num, "src": raw_uri[:64]})
+            return None
+        return self.register_blob(blob, ext)
+
     def register(self, raw_src: str, slide_num: int) -> dict[str, Any] | None:
-        clean_src = urllib.parse.unquote(raw_src.split("?", 1)[0].split("#", 1)[0]).strip()
-        if not clean_src or clean_src.startswith(("http://", "https://", "data:")):
+        raw_strip = (raw_src or "").strip()
+        if raw_strip.lower().startswith("data:"):
+            return self._register_data_uri(raw_strip, slide_num)
+        clean_src = urllib.parse.unquote(raw_strip.split("?", 1)[0].split("#", 1)[0]).strip()
+        if not clean_src or clean_src.startswith(("http://", "https://")):
             return None
         cand = (self.base_dir / clean_src).resolve()
         if not cand.is_file():
@@ -318,6 +330,9 @@ class _MediaRegistry:
 def bind_slide_media(slides: list[dict[str, Any]], assets_root: Path) -> _MediaRegistry:
     """Resolve the exact embeddable media and per-slide background provenance."""
     registry = _MediaRegistry(assets_root)
+    # Browser playback uses a live canvas. Only its exact bundled poster can
+    # be exchanged for the matching Office loop. Respect picture replacements.
+    trails = {}
     for number, slide in enumerate(slides, 1):
         baked = slide.get("_baked_bg_bytes")
         if isinstance(baked, (bytes, bytearray)) and baked:
@@ -337,7 +352,21 @@ def bind_slide_media(slides: list[dict[str, Any]], assets_root: Path) -> _MediaR
             slide["_bg_sha256"] = ""
         for element in slide["elements"]:
             if element.get("kind") == "image":
-                element["_media_rec"] = registry.register(element.get("src", ""), number)
+                src = element.get("src", "")
+                trail = element.get("light_trail")
+                if trail in ("knot", "wave", "sky", "city", "stack"):
+                    if trail not in trails:
+                        root = ASSETS / "themes/creative"
+                        poster, loop = root / (trail+".png"), root / (trail+".gif")
+                        if poster.is_file() and loop.is_file():
+                            expected = "data:image/png;base64," + base64.b64encode(
+                                poster.read_bytes()).decode("ascii")
+                            if src == expected:
+                                trails[trail] = (expected, registry.register_blob(loop.read_bytes(), "gif"))
+                    if trail in trails and src == trails[trail][0]:
+                        element["_media_rec"] = trails[trail][1]
+                        continue
+                element["_media_rec"] = registry.register(src, number)
     return registry
 
 

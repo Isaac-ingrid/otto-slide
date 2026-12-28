@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-"""Three-direction HTML cover style preview generator for otto-slide ("Show, don't tell").
+"""Create offline cover, story or visual-style comparison boards and theme manifests.
 
-Pure Python 3.10+ standard library. Generates a self-contained, offline-clean HTML
-comparison board showing 3 genuinely distinct visual, typographic, and layout
-directions calibrated against the 16x8 WCAG color matrix—plus ready-to-use
-`theme.json` objects for each option.
-
-Usage:
-  python scripts/preview_styles.py --title "Otto Multi-Agent Orchestration" \
-    --subtitle "Deterministic DAG Gates & Zero-Drift Execution" \
-    --kicker "ARCHITECTURE REVIEW 2026" --metric "4.8x" --metric-label "Throughput" \
-    --out preview/style-options.html --json
+Example: python scripts/preview_styles.py --story assets/previews/global-ev-sales.zh-CN.json
+    --out preview/story.html --json
 """
 from __future__ import annotations
 
 import argparse
 import html as html_lib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -188,9 +181,10 @@ def generate_style_preview(
     subtitle: str = "Dual-track visual synthesis with 16x8 WCAG contrast and editable native PPTX export.",
     kicker: str = "OTTO-SLIDE PREVIEW", metric: str = "4.8x", metric_label: str = "Faster Iteration",
     brand_color: str | None = None, presets: list[str] | None = None, ratio: str = "16:9",
-    story_path: Path | None = None, visual_styles: bool = False,
+    story_path: Path | None = None, visual_styles: bool = False, no_browser: bool = False,
+    board_pages: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Generate a 3-option cover/story comparison or 8x3 visual-styles board plus sibling JSON."""
+    """Generate a 3-option cover/story comparison or 9x8 visual-styles board plus sibling JSON."""
     if visual_styles and story_path is not None:
         raise ValueError("--visual-styles and --story cannot be combined")
     if visual_styles:
@@ -202,11 +196,11 @@ def generate_style_preview(
     if story is not None:
         title = story["title"]
     directions = [dict(d) for d in DEFAULT_DIRECTIONS]
+    photo_seed_hex = sp.prepare_story_directions(story, directions, brand_color=brand_color, presets=presets)
     if presets:
         for i, spec in enumerate(presets[:3]):
             sk, pk = (spec.split(":", 1) + ["observable"])[:2]
-            directions[i]["skin"] = sk.strip()
-            directions[i]["palette"] = pk.strip()
+            directions[i]["skin"], directions[i]["palette"] = sk.strip(), pk.strip()
 
     font_faces_css, _, ui_sans, _, ui_mono = ds._build_font_faces("sans")
     options_summary: list[dict[str, Any]] = []
@@ -216,15 +210,13 @@ def generate_style_preview(
         resolved = vc.resolve_slide_theme(d["skin"], d["palette"])
         brand_adjusted = False
         if brand_color:
-            cal_hex, cal_ratio, brand_adjusted = _calibrate_brand_accent(
-                brand_color, resolved["bg"], resolved["accent"]
-            )
+            cal_hex, cal_ratio, brand_adjusted = _calibrate_brand_accent(brand_color, resolved["bg"], resolved["accent"])
             resolved["accent"] = cal_hex
             resolved["tokens"]["--well-accent"] = cal_hex
-            resolved["tokens"]["--well-on-accent"] = (
-                "#14191f" if vc.relative_luminance(cal_hex) > 0.36 else "#ffffff"
-            )
+            resolved["tokens"]["--well-on-accent"] = "#14191f" if vc.relative_luminance(cal_hex) > 0.36 else "#ffffff"
             resolved["brand_accent_contrast"] = cal_ratio
+        else:
+            sp.apply_photo_accent_harmonization(resolved, photo_seed_hex, idx)
 
         theme_export = {
             "title": title, "ratio": ratio_str, "skin": resolved["skin"], "palette": resolved["palette"],
@@ -265,7 +257,13 @@ def generate_style_preview(
       </article>"""
         )
 
-    page_html = sp.render_story(story, options_summary) if story is not None else f"""<!DOCTYPE html>
+    story_measurement: dict[str, Any] | None = None
+    if story is not None:
+        page_html, story_measurement = sp.render_story_with_audit(
+            story, options_summary, use_browser=not no_browser, board_pages=board_pages,
+        )
+    else:
+        page_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -274,43 +272,13 @@ def generate_style_preview(
   <link rel="icon" href="data:," />
   <style>
 {font_faces_css}
-    :root {{
-      --bg: #0f1218;
-      --ink: #ecf0f7;
-      --ink-muted: #9aa5b8;
-      --accent: #7aa2f7;
-      --card: #171c24;
-      --border: rgba(236, 240, 247, 0.14);
-    }}
+    :root {{ --bg: #0f1218; --ink: #ecf0f7; --ink-muted: #9aa5b8; --accent: #7aa2f7; --card: #171c24; --border: rgba(236, 240, 247, 0.14); }}
     *, *::before, *::after {{ box-sizing: border-box; }}
-    body {{
-      margin: 0;
-      padding: 32px 40px 56px;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: {ui_sans};
-      -webkit-font-smoothing: antialiased;
-    }}
-    .top-bar {{
-      max-width: 1680px;
-      margin: 0 auto 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 24px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 18px;
-    }}
+    body {{ margin: 0; padding: 32px 40px 56px; background: var(--bg); color: var(--ink); font-family: {ui_sans}; -webkit-font-smoothing: antialiased; }}
+    .top-bar {{ max-width: 1680px; margin: 0 auto 28px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 1px solid var(--border); padding-bottom: 18px; }}
     .top-bar h1 {{ margin: 0; font-size: 24px; font-weight: 800; }}
     .top-bar p {{ margin: 6px 0 0; font-size: 14px; color: var(--ink-muted); }}
-    .ratio-pill {{
-      font-family: {ui_mono};
-      font-size: 12px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--ink-muted);
-    }}
+    .ratio-pill {{ font-family: {ui_mono}; font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink-muted); }}
     .opt-grid {{
       max-width: 1680px;
       margin: 0 auto;
@@ -443,24 +411,27 @@ def generate_style_preview(
 </html>
 """
 
-    out_abs = Path(out_path).resolve()
-    out_abs.parent.mkdir(parents=True, exist_ok=True)
-    out_abs.write_text(page_html, encoding="utf-8")
-
+    out_abs = Path(os.path.abspath(str(out_path)))
     json_path = out_abs.with_suffix(".json")
-    manifest = {
+    manifest: dict[str, Any] = {
         "ok": True, "out_html": str(out_abs), "out_json": str(json_path), "ratio": ratio_str,
         "canvas": {"width": canvas_w, "height": canvas_h}, "brand_color": brand_color, "options": options_summary,
     }
-    json_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if story is not None and story_measurement is not None:
+        manifest.update(sp.build_story_preview_manifest_fields(story, options_summary, story_measurement))
+    sp.atomic_publish_files(
+        {out_abs: page_html.encode("utf-8"), json_path: json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")},
+        allowed_roots=[out_abs.parent],
+    )
     return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
-    parser = argparse.ArgumentParser(description="Compare visual directions as covers, 3-page stories, or 8x3 visual_style triptychs.")
+    parser = argparse.ArgumentParser(description="Compare visual directions as covers, 3-page stories, or 9x8 visual_style comparisons.")
     parser.add_argument("--story", type=Path, help="Story JSON (16:9 only; supplies all slide copy and data)")
-    parser.add_argument("--visual-styles", action="store_true", help="Render 8 opt-in 16:9 visual_style presets across cover/diagram/reading roles")
+    parser.add_argument("--visual-styles", action="store_true", help="Render 9 opt-in 16:9 visual_style presets across cover/diagram/reading roles")
+    parser.add_argument("--no-browser", action="store_true", help="Skip headless browser DOM fit check and use static estimation")
     parser.add_argument("--title", type=str, default="Deterministic Slide Architecture", help="Cover headline")
     parser.add_argument("--subtitle", type=str, default="Dual-track visual synthesis with 16x8 WCAG contrast and native PPTX.", help="Cover subtitle")
     parser.add_argument("--kicker", type=str, default="OTTO-SLIDE PREVIEW", help="Top eyebrow / kicker text")
@@ -468,21 +439,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metric-label", type=str, default="Faster Iteration", help="Hero KPI caption")
     parser.add_argument("--brand-color", type=str, default=None, help="Optional #HEX brand accent color")
     parser.add_argument("--presets", type=str, default=None, help="Comma-separated 3 skin:palette pairs")
+    parser.add_argument("--board-pages", type=str, default=None, help="Comma-separated 3 stable page IDs to highlight on the preview board")
     parser.add_argument("--ratio", type=str, default="16:9", help="Canvas ratio: 16:9 (default), 3:4, 9:16, 1:1")
     parser.add_argument("--out", type=Path, required=True, help="Output HTML file path (e.g. preview/style-options.html)")
     parser.add_argument("--json", action="store_true", help="Emit JSON manifest to stdout")
     args = parser.parse_args(argv)
     preset_list = [p.strip() for p in args.presets.split(",") if p.strip()] if args.presets else None
+    board_page_list = [p.strip() for p in args.board_pages.split(",") if p.strip()] if args.board_pages else None
     try:
         res = generate_style_preview(
             args.out, title=args.title, subtitle=args.subtitle, kicker=args.kicker, metric=args.metric,
             metric_label=args.metric_label, brand_color=args.brand_color, presets=preset_list,
-            ratio=args.ratio, story_path=args.story, visual_styles=args.visual_styles,
+            ratio=args.ratio, story_path=args.story, visual_styles=args.visual_styles, no_browser=args.no_browser,
+            board_pages=board_page_list,
         )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else f"preview_styles: wrote {res['out_html']} and {res['out_json']} ({len(res['options'])} options)")
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        pv_l = (res.get("verification_layers") or {}).get("preview") or {}
+        extra = f" verification={pv_l['status']}" if pv_l.get("status") else ""
+        if pv_l.get("blocked_options"):
+            extra += f" blocked={','.join(pv_l['blocked_options'])}"
+        print(f"preview_styles: wrote {res['out_html']} and {res['out_json']} ({len(res['options'])} options){extra}")
+        if pv_l.get("status") in ("degraded_static_only", "degraded_partial_blocked"):
+            print("WARNING: Preview verification degraded (dom_fit=skipped); re-run without --no-browser for live DOM audit.")
+        if pv_l.get("blocked_options"):
+            print(f"WARNING: Blocked option(s) {pv_l['blocked_options']} cannot be selected.")
     return 0
 
 

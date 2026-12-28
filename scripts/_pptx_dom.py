@@ -49,7 +49,9 @@ EXTRACT_JS = r"""
     if ((b.w <= 0 || b.h <= 0) && !brokenUnloaded) continue;
     const item = {
       kind: 'image',
+      light_trail: el.dataset.lightTrail || '',
       src,
+      alt: (el.getAttribute('alt') || '').trim(),
       x: b.w > 0 ? b.x : 1080,
       y: b.h > 0 ? b.y : 136,
       w: b.w > 0 ? b.w : (Number(el.getAttribute('width')) || 640),
@@ -96,6 +98,8 @@ EXTRACT_JS = r"""
     Boolean(blk && active.contains(blk))
     && !blk.closest('svg,table,script,style,template,noscript,aside.notes')
     && visible(blk)
+    // Distributed flex items have independent text boxes and may use different type scales.
+    && !(blk.childElementCount && getComputedStyle(blk).display === 'flex' && getComputedStyle(blk).justifyContent === 'space-between')
     && !blk.querySelector(semanticBlockSel)
     && !blk.querySelector('svg,table,img')
     && !Array.from(blk.querySelectorAll('[data-morph-id]')).some(ch => anchorIndex.has(ch))
@@ -204,7 +208,7 @@ EXTRACT_JS = r"""
       const item = {...b, kind: 'text', text: chunk.trim().replace(/\s+/gu, ' '), fs: parseFloat(cs.fontSize),
                     bold: Number(cs.fontWeight) >= 650, css_color: cs.color, opacity: effOpacity(el),
                     latin_font: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
-                    morph_id: '', is_title: isHeading && !title.length, single_line: groupMode !== 'block'};
+                    morph_id: '', is_title: isHeading && !title.length, single_line: groupMode !== 'block' || cs.whiteSpace === 'nowrap'};
       lines.push(item);
       for (let p = el; p; p = p.parentElement) {
         const aIdx = anchorIndex.get(p);
@@ -375,6 +379,7 @@ EXTRACT_JS = r"""
   return {
     text: [...title, ...body],
     titleCount: title.length,
+    artBehindTitle: !!active.querySelector('[data-pptx-layer="behind-title"]'),
     images,
     svgs,
     tables,

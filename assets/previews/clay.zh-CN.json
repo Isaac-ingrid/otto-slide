@@ -1,0 +1,64 @@
+{
+  "kind": "narrative",
+  "lang": "zh-CN",
+  "kicker": "手艺志  /  拉坯",
+  "title": "双手之间，泥土成形",
+  "subtitle": "陶轮带着泥坯旋转，手指慢慢收拢器口。",
+  "evidence_title": "一只手托住，另一只手塑形",
+  "scenes": [
+    {
+      "id": "detail",
+      "heading": "掌心托住外壁",
+      "body": "手掌贴着泥坯，指腹沿着器身向上移动。湿泥表面留下了一圈圈浅纹。",
+      "image": "artisan_ceramic_hands_wheel.jpg",
+      "alt": "陶工双手在陶轮上塑造湿润的泥坯",
+      "caption": "图 02  /  陶轮上的泥坯",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.62, 0.62],
+        "label": [0.84, 0.72]
+      }
+    },
+    {
+      "id": "context",
+      "heading": "指尖收出器口",
+      "body": "另一只手搭在口沿。两根手指隔着薄薄的泥壁，一点点调整边缘的弧度。",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.58, 0.46],
+        "label": [0.84, 0.38]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "cover-01",
+      "role": "cover",
+      "image_ref": "detail",
+      "photo": {
+        "mode": "split",
+        "allow_full_bleed": false,
+        "allow_crop": false,
+        "subject_safe_zone": "hands-rim-wheel"
+      }
+    },
+    {
+      "id": "evidence-01",
+      "role": "evidence",
+      "scene_refs": ["detail", "context"],
+      "image_ref": "detail",
+      "photo": {
+        "mode": "contain",
+        "subject_safe_zone": "hands-rim-wheel"
+      }
+    },
+    {
+      "id": "conclusion-01",
+      "role": "conclusion",
+      "image_ref": null
+    }
+  ],
+  "source": "视觉练习  /  AI 生成示意图",
+  "conclusion": "转动的泥土留下手的痕迹",
+  "takeaway": "从器底到口沿，疏密不同的细纹记录了手指移动的节奏。"
+}

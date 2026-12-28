@@ -43,6 +43,24 @@ from _pptx_parts import (
 )
 from _pptx_surfaces import compile_surface_xml
 from _pptx_svg_path import compile_path_primitive_xml
+from extract_pptx_lite import sniff_image_dimensions
+
+
+def _bg_cover_src_rect_xml(blob: bytes | None, canvas_w: int, canvas_h: int) -> str:
+    """Compute DrawingML `<a:srcRect>` center-crop when background aspect ratio differs from slide canvas."""
+    if not blob or canvas_w <= 0 or canvas_h <= 0:
+        return ""
+    dims = sniff_image_dimensions(blob)
+    if not dims or dims[0] <= 0 or dims[1] <= 0:
+        return ""
+    if dims[0] * canvas_h == dims[1] * canvas_w:
+        return ""
+    img_r, cnv_r = dims[0] / dims[1], canvas_w / canvas_h
+    if img_r < cnv_r:
+        crop = max(1, min(49000, round((1.0 - img_r / cnv_r) * 50000.0)))
+        return f'<a:srcRect l="0" t="{crop}" r="0" b="{crop}"/>'
+    crop = max(1, min(49000, round((1.0 - cnv_r / img_r) * 50000.0)))
+    return f'<a:srcRect l="{crop}" t="0" r="{crop}" b="0"/>'
 
 
 def _pick_typefaces(*, font_scheme: dict[str, str], latin_font: str, is_major: bool, is_mono: bool) -> tuple[str, str]:
@@ -321,8 +339,9 @@ def write_ooxml_pptx(
         bg_sha = str(sl.pop("_bg_sha256", bg_rec["sha256"] if bg_rec else ""))
         slide_backgrounds.append({"slide": s_num, "source": bg_src, "sha256": bg_sha})
         bg_map_tokens.append(f"{s_num}:{bg_src}:{bg_sha or '-'}")
+        bg_src_rect = _bg_cover_src_rect_xml(bg_rec.get("blob") if bg_rec else None, canvas_w, canvas_h)
         bg_xml = (
-            f'<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="{_add_img_rel(bg_rec)}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'
+            f'<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="{_add_img_rel(bg_rec)}"/>{bg_src_rect}<a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>'
             if bg_rec is not None
             else f'<p:bg><p:bgPr><a:solidFill><a:srgbClr val="{bg_hex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>'
         )
@@ -366,8 +385,10 @@ def write_ooxml_pptx(
             elif ekind == "image":
                 if (rec := el.pop("_media_rec", None)) is not None:
                     rid, pname = _add_img_rel(rec), (morph_name or f"Picture {sid}")
+                    alt_txt = str(el.get("alt") or "").strip()
+                    descr_attr = f' descr="{_xml_esc(alt_txt)}"' if alt_txt else ""
                     shapes_xml.append(
-                        f'<p:pic><p:nvPicPr><p:cNvPr id="{sid}" name="{_xml_esc(pname)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
+                        f'<p:pic><p:nvPicPr><p:cNvPr id="{sid}" name="{_xml_esc(pname)}"{descr_attr}/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
                         f'<p:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'
                         f'<p:spPr><a:xfrm><a:off x="{px_emu(el["x"])}" y="{px_emu(el["y"])}"/><a:ext cx="{max(36000, px_emu(el["w"]))}" cy="{max(36000, px_emu(el["h"]))}"/></a:xfrm>'
                         f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
@@ -380,6 +401,7 @@ def write_ooxml_pptx(
             '<mc:Choice Requires="p159"><p:transition spd="med"><p159:morph option="byObject"/></p:transition></mc:Choice>'
             '<mc:Fallback><p:transition spd="med"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>'
             if eff_transition == "morph"
+            else '<p:transition spd="med"><p:push dir="l"/></p:transition>' if eff_transition == "push"
             else ('<p:transition spd="med"><p:fade/></p:transition>' if eff_transition == "fade" else "")
         )
 
@@ -396,10 +418,12 @@ def write_ooxml_pptx(
             )
             notes_rels_map[f"ppt/notesSlides/_rels/notesSlide{s_num}.xml.rels"] = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide{s_num}.xml"/></Relationships>'
 
+        bg_alt_txt = str(sl.get("bg_alt") or "").strip()
+        csld_attr = f' name="{_xml_esc(bg_alt_txt)}"' if (bg_rec is not None and bg_alt_txt) else ""
         slide_xml_map[f"ppt/slides/slide{s_num}.xml"] = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
             '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
-            f'<p:cSld>{bg_xml}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
+            f'<p:cSld{csld_attr}>{bg_xml}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
             '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
             f'{"".join(shapes_xml)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{trans_xml}</p:sld>'
         )

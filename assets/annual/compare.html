@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>年度汇报 · 六种版式</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:2000px;background:#eeeFEB;color:#212627;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;padding:20px 3vw}
+header,nav,article div,aside{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #bbc0bc;padding-bottom:14px;justify-content:space-between}
+h1{font-size:clamp(20px,1.75vw,38px);letter-spacing:-.03em;margin:0}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 1.65vw;margin:20px auto}
+nav{margin-top:16px;gap:9px}
+button,select,a{font:inherit;color:inherit;cursor:pointer;text-underline-offset:4px}
+button,select{border:1px solid #a9afaa;background:transparent;border-radius:5px;padding:6px 12px}
+button:hover,a:hover{color:#086655}
+#replay,[aria-pressed=true]{background:#163d35;border-color:#163d35;color:white}
+article div{margin:0 0 9px;gap:10px}
+article b{font-size:16px;margin-right:auto}article a{font-size:13px}
+iframe{display:block;width:100%;aspect-ratio:16/9;border:0;pointer-events:none}
+.frame{display:block;padding:0;border:none;border-radius:0;width:100%;cursor:zoom-in;background:#fff;box-shadow:0 3px 12px #273a2d12}
+.frame:hover{outline:2px solid #346257}
+small{font-size:13px;color:#5c685f}
+nav small{margin-left:auto}
+aside{justify-content:space-between;border-top:1px solid #bbc0bc;padding-top:12px;color:#58635b}
+dialog{padding:12px;background:#f8f8f6;color:inherit;border:0;max-width:none;width:min(95vw,calc((100dvh - 108px)*16/9))}dialog::backdrop{background:#161b1bdd}dialog nav{margin:0 0 10px}#caption{margin-right:auto}
+@media(max-width:1050px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:690px){main{grid-template-columns:1fr}nav{position:sticky;top:0;background:#eeefeb;padding:7px 0;z-index:2}nav small{display:none}button,select{padding:5px 7px}dialog{width:98vw}body{padding:12px}}
+</style>
+<header><h1>2026 年度工作总结暨 2027 年工作计划</h1><small>禾间零售　/　虚构企业与示例数据</small></header>
+<nav><select aria-label="选择页面" id="pick"></select><button data-step="-1">← 上页</button><button data-step="1">下页 →</button><button id="replay">同步重播</button><button id="auto" aria-pressed="false">自动翻页</button><small>点击画面放大　·　左右翻页　·　R 重播</small></nav>
+<main></main><aside>每套 14 页　 /　 PPTX 含可编辑文字、图形、原生图表和表格。<span>放大后可用 ↑ ↓ 切换同页主题</span></aside>
+<dialog><nav><strong id="caption"></strong><button data-book="-1">上一套</button><button data-book="1">下一套</button><button data-step="-1">←</button><button data-step="1">→</button><button id="close">关闭</button></nav><div id="zoom"></div></dialog>
+<script>
+const books=__BOOKS__, pages=__PAGES__;
+const pick=document.querySelector('#pick'),modal=document.querySelector('dialog'),zoom=document.querySelector('#zoom'),auto=document.querySelector('#auto');
+let n=1,book=0,timer=null,expanded;
+function frame(id,name){
+ const f=document.createElement('iframe');f.src=id+'/index.html?compare';f.title=name;f.tabIndex=-1;f.onload=()=>play(f);return f;
+}
+function play(f){f.contentWindow?.postMessage({type:'edition:play',slide:n},'*')}
+pages.forEach((name,i)=>pick.add(new Option(String(i+1).padStart(2,'0')+'　'+name,i+1)));
+const frames=books.map(([id,name],i)=>{
+ const card=document.createElement('article');
+ card.innerHTML='<div><b>0'+(i+1)+'　'+name+'</b><a href="'+id+'/index.html" target="_blank" rel="noopener">播放整套</a><a href="'+id+'/report.pptx" download="'+name+' · 年度汇报.pptx">下载 PPTX</a></div><button class="frame" aria-label="放大'+name+'"></button>';
+ const button=card.querySelector('button'),f=frame(id,name);
+ button.onclick=()=>openBook(i);button.append(f);document.querySelector('main').append(card);return f
+});
+function openBook(i){
+ autoplay(false);book=(i+books.length)%books.length;
+ if(!modal.open)modal.showModal();
+ expanded=frame(...books[book]);zoom.replaceChildren(expanded);label();
+}
+function label(){document.querySelector('#caption').textContent=books[book][1]+'　/　'+n+'　'+pages[n-1]}
+function go(step=0){
+ n=(n-1+step+pages.length)%pages.length+1;pick.value=n;
+ frames.forEach(play);if(modal.open){label();play(expanded)}
+ if(timer)autoplay(true);
+}
+function autoplay(on){
+ clearTimeout(timer);timer=on?setTimeout(()=>go(1),5700):null;
+ auto.setAttribute('aria-pressed',String(on));auto.textContent=on?'停止翻页':'自动翻页'
+}
+pick.onchange=()=>{n=Number(pick.value);go()};
+auto.onclick=()=>autoplay(!timer);document.querySelector('#replay').onclick=()=>go();
+document.querySelector('#close').onclick=()=>modal.close();modal.onclose=()=>zoom.replaceChildren();
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(+b.dataset.step));
+document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>openBook(book+Number(b.dataset.book)));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoplay(false)});
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target===pick)return;
+ if(['ArrowLeft','ArrowRight','r','R'].includes(e.key)){e.preventDefault();go(({ArrowLeft:-1,ArrowRight:1})[e.key]||0)}
+ if(modal.open&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();openBook(book+(e.key==='ArrowDown'?1:-1))}
+});
+window.addEventListener('load',()=>go());
+</script></html>

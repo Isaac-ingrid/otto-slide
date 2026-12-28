@@ -121,6 +121,29 @@ def _load_rels(opc: _BoundedOpcReader, part_path: str) -> dict[str, tuple[str, s
     return out
 
 
+def _extract_bg_fill(slide_root: ET.Element) -> dict[str, str | None]:
+    bg_el = slide_root.find("p:cSld/p:bg", NS)
+    if bg_el is None:
+        return {"kind": "inherited", "srgb_hex": None}
+    if bg_el.find("p:bgRef", NS) is not None:
+        return {"kind": "bg_ref", "srgb_hex": None}
+    bg_pr = bg_el.find("p:bgPr", NS)
+    if bg_pr is None:
+        return {"kind": "other", "srgb_hex": None}
+    if bg_pr.find("a:blipFill", NS) is not None:
+        return {"kind": "blip", "srgb_hex": None}
+    if (sf := bg_pr.find("a:solidFill", NS)) is not None:
+        srgb = sf.find("a:srgbClr", NS)
+        val = (srgb.attrib.get("val") or "").strip().upper() if srgb is not None else ""
+        if srgb is not None and len(list(srgb)) == 0 and len(val) == 6 and all(c in "0123456789ABCDEF" for c in val):
+            return {"kind": "solid", "srgb_hex": val}
+        return {"kind": "solid_unresolved", "srgb_hex": None}
+    for tag, kind in (("a:gradFill", "grad"), ("a:pattFill", "patt"), ("a:noFill", "no_fill")):
+        if bg_pr.find(tag, NS) is not None:
+            return {"kind": kind, "srgb_hex": None}
+    return {"kind": "other", "srgb_hex": None}
+
+
 def _extract_paragraphs(tx_body: ET.Element | None) -> list[str]:
     if tx_body is None:
         return []
@@ -323,11 +346,13 @@ def extract_pptx_package(
                     slide_entry["bbox_pct"] = bbox_pct
                 return slide_entry
 
+            bg_fill_rec = _extract_bg_fill(slide_root)
             bg_blip = slide_root.find("p:cSld/p:bg//a:blip", NS)
             if bg_blip is not None:
                 bg_rid = bg_blip.attrib.get(R_EMBED_ATTR, "")
-                if bg_rid:
-                    bg_image_rec = _inspect_media_rid(bg_rid, role="background")
+                bg_image_rec = _inspect_media_rid(bg_rid, role="background")
+
+            chart_labels: list[str] = []
 
             def _walk_tree(container: ET.Element) -> None:
                 nonlocal title_text, total_image_refs
@@ -347,6 +372,20 @@ def extract_pptx_package(
                     elif tag == f"{{{NS['p']}}}grpSp":
                         _walk_tree(child)
                     elif tag == f"{{{NS['p']}}}graphicFrame":
+                        # Native chart labels live in a related chart part, not p:sp.
+                        chart_ns = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+                        for ref in child.iter(chart_ns+"chart"):
+                            part, rel = slide_rels.get(ref.get(R_ID_ATTR, ""), ("", ""))
+                            if part not in names or rel != NS["r"]+"/chart":
+                                continue
+                            chart = opc.read_xml(part)
+                            for series in chart.iter(chart_ns+"ser"):
+                                for field in ("cat", "val"):
+                                    if field == "val" and series.find(".//{*}dLbls/{*}showVal[@val='1']") is None:
+                                        continue
+                                    for point in series.findall(f"./{chart_ns}{field}//{chart_ns}pt/{chart_ns}v"):
+                                        if point.text:
+                                            chart_labels.append(point.text)
                         for tbl in child.findall(".//a:tbl", NS):
                             rows_out: list[list[str]] = []
                             for tr in tbl.findall("a:tr", NS):
@@ -395,6 +434,8 @@ def extract_pptx_package(
                 transition_kind = "morph"
             elif slide_root.find(".//p:transition/p:fade", NS) is not None:
                 transition_kind = "fade"
+            elif slide_root.find(".//p:transition/p:push", NS) is not None:
+                transition_kind = "push"
             elif slide_root.find(".//p:transition", NS) is not None or slide_root.find("mc:AlternateContent", NS) is not None:
                 transition_kind = "other"
             else:
@@ -410,10 +451,12 @@ def extract_pptx_package(
                     "slide_number": slide_idx,
                     "title": title_text,
                     "texts": texts,
+                    "chart_labels": chart_labels,
                     "tables": tables,
                     "notes": notes_text,
                     "images": images,
                     "bg_image": bg_image_rec,
+                    "bg_fill": bg_fill_rec,
                     "has_transition": transition_kind != "none",
                     "transition_kind": transition_kind,
                     "morph_anchors": sorted(morph_anchors),

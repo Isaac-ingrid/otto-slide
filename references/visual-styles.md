@@ -14,13 +14,17 @@
 | `rose` | 玫瑰铜箔 | `light` | `aurora` | 案例拆解、合作提案 |
 | `aurora-silk` | 黑曜石 3D 丝绸 | `dark` | `silk` | 高管战略、客户 Keynote、旗舰发布（按需搭配 `ambient: "webgl-silk"`） |
 
-## 从三联选样看板与八页样稿试起
+## 从九套主题和八页样稿试起
 
-先生成 9 套渐变预设在 `cover / diagram / reading` 三角色下的同屏三联选样板（含明暗极性筛选、灰度检视、全屏放大与一键复制 `theme.json`）：
+先生成 9 套主题、每套 8 页的同稿对照看板（含明暗极性筛选、灰度检视、全屏放大与一键复制 `theme.json`）：
 
 ```text
 <python> "<SKILL_DIR>/scripts/preview_styles.py" --visual-styles --title "从云端到本机" --out preview/visual-styles.html --json
 ```
+
+看板使用同一份中文内容。选「整套 · 8 页」可查看每套的叙事节奏，选择单页可横向对照九个主题。点击缩略图后，用左右键切换主题、上下键切换页型，按 Esc 退出。看板放大时自动播放分步示意，正式演示按点击揭示流程。看板使用静态背景图，实时丝绸效果请在正式 HTML 中查看。
+
+主题构图覆盖 s01–s08。第 4 页讲架构，第 5 页对比操作，第 6 页逐项检查，第 7 页用耗时瀑布图和冲突率曲线解释示例数据，第 8 页展示核验结果和项目入口。第 5 页起关闭环境动效，让听众专注阅读。复制分片时保留 `study-art` 注释和 `data-study-step` 属性即可复用装饰图形与分步动效。更换长标题后应检查居中、分列和单行构图。复制的配置包含推荐动效，若需要完全静态版本，将 `motion` 和 `ambient` 均设为 `none`。
 
 选定 `visual_style` 后，在稿件目录创建 `theme.json`（如需柔和信号流光脉冲，可显式加 `"motion": "refined"`；默认 `"none"` 全程静止）：
 
@@ -55,8 +59,9 @@
 - **受控信号脉冲（`[data-signal-pulse]`）**：仅在 `motion: "refined"` 的交互放映态激活 `stroke-dashoffset` 柔和流光；在 `motion: "none"`、`?slide=N` 截图捕获模式（`capture-mode`）、`prefers-reduced-motion: reduce`、`@media print` 以及导出的 `.pptx` 中恒为静态实线。
 - **背景路由与零覆盖发布**：`visual_role` 默认首页 `cover`、其余 `reading`，图示页显式设 `diagram`；单页设 `bg`、`bg_image` 或 `variant` 时优先尊重单页设置（`"bg_image": ""` 可关闭该页底板）。组装时仅复制用到的无字底板至 `web/media/otto-styles/`，遇异内容同名文件立即报错拒写。
 - **正交可选的按页 3D WebGL 丝绸光场（`"ambient": "webgl-silk"`，默认 `"none"`）**：
-  - 仅在用户明确需要暗场发布会流光体验时在 `theme.json` 中显式设置 `"ambient": "webgl-silk"`（未开启时零代码注入，浅场主题误设会自动安全降级为 `"none"` 并告警）。**光场严格按页生效**：浅色页（如显式白底黑字章节页）、`variant: "inverse"` 页、显式自定义 `bg` / `bg_image` 页以及单页 `ambient: "none"` 均默认保留原背景；`@media print` 直接恢复每页原背景或静态底板，绝不把全稿刷成主题暗底。
-  - **三角色克制分级与诚实双端边界**：`cover` 保留 3D 丝绸主光束作为记忆点，`diagram` 压低丝绸并用柔光提示连接路径，`reading` / `dense` 密集文字页默认静止且仅留边缘微光（不叠加常驻旋转光边或光标追光）。导出 `.pptx` 默认复用 3 张离线 3D 丝绸静态底板，或用 `html_to_pptx.py --bake-ambient-bg` 逐页烘焙专属丝绸底图并写入逐页来源摘要（`baked / static_plate / user_bg / solid`）；`verify_deck.py` 逐页对账导出记录并在有 WebGL 时从源稿实时复测，若使用 `--skip-render` 未从源稿复测则如实报 `skipped (baked_bg_export_record_only)` 而非谎报 `passed`。
+  - 仅在用户明确需要暗场发布会流光体验时在 `theme.json` 中显式设置 `"ambient": "webgl-silk"`（未开启时零代码注入，浅场主题误设会自动安全降级为 `"none"` 并告警；运行中若发生 WebGL 上下文丢失亦会自动撤下实时透明层并恢复离线底板）。**光场严格按页生效**：浅色页（如显式 `bg: "#FFFFFF"` 章节页，自动派生高对比浅场前景与语义 token）、`variant: "inverse"` 页、显式自定义 `bg` / `bg_image` 页以及单页 `ambient: "none"` 均默认保留原背景（自定义单页背景请始终通过元数据 `bg` / `bg_image` 声明，若在逐页 CSS 中直改 `.slide { background: ... }` 会自动退出实时光场并由 `lint_deck.py` 给出对齐告警）；`@media print` 直接恢复每页原背景或静态底板，绝不把全稿刷成主题暗底。
+  - **三角色克制分级与诚实双端边界**：`cover` 保留 3D 丝绸主光束作为记忆点，`diagram` 压低丝绸并用柔光提示连接路径，`reading` / `dense` 密集文字页默认静止且仅留边缘微光（默认不叠加常驻旋转光边或光标追光）。导出 `.pptx` 默认复用 3 张离线 3D 丝绸静态底板，或用 `html_to_pptx.py --bake-ambient-bg` 逐页烘焙专属丝绸底图并写入逐页来源摘要（`baked / static_plate / user_bg / solid`）；`verify_deck.py` 逐页对账导出记录并在有 WebGL 时从源稿实时复测，若使用 `--skip-render` 未从源稿复测则如实报 `skipped (baked_bg_export_record_only)` 而非谎报 `passed`。
+- **正交可选的紧致光标追光（`"pointer_glow": true`，默认 `false`）**：未开启时零 CSS/JS 注入；显式在 `theme.json` 中设置 `"pointer_glow": true`（或 `{"enabled": true, "radius": 185, "color": "#..."}`，半径收紧在 `80–280px`，默认 `185px`）后，系统会通过 OKLCH 纯色度校准自动过滤中性灰 `accent_2`（防止纯黑底出现发灰污圈），以双层高斯指数衰减仅在桌面交互放映态渲染克制的指针柔光与 `.vs-panel` 局部玻璃边沿反光，指针静止 2.2s 自动淡出，单页可用 `"pointer_glow": false` 静默关闭；在 `?slide=N` 截图态、演讲者模式、校对模式、`@media print`、`prefers-reduced-motion: reduce` 及导出的 `.pptx` 中自动完全隐藏。
 - **双窗演讲者副屏与显式灯箱（不抢占单击翻页）**：组装后的 `web/index.html` 支持按 `P` 打开基于原生 `BroadcastChannel` 的双窗演讲者控制台（当前页、下一页预览、备注、计时器、`B` 键观众端黑屏）；整页原生矢量架构图默认不绑定灯箱，单击页面一律用于步进与翻页；仅当作者为高密小图/截图显式标注 `data-lightbox="true"` 时，可通过 `Z` 键或 `Alt/Ctrl+点击` 呼出全屏灯箱检视（`Esc` / `Z` 关闭，且与 `?slide=N` 捕获模式互不干扰）。
 
 参考 [AWS re:Invent 风格社区复刻的设计规范](https://github.com/lanceli93/aws-html-slides/blob/main/aws-html-slides/design-system.md) 的单页焦点、2.5D 空间分层、光缝与丝绸光场母题，以及 [Frontend Slides](https://github.com/zarazhangrui/frontend-slides) 的看样选风格方法；本套静态底板、矢量版式与可选手写 WebGL1 丝绸模块均 100% 离线独立实现，不引入任何外部字体、图标 CDN 或 Three.js 依赖。

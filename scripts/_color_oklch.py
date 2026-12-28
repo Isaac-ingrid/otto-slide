@@ -29,6 +29,16 @@ _NAMED_CSS_HEX: dict[str, str] = {
     "indigo": "#4b0082", "pink": "#ffc0cb", "salmon": "#fa8072", "skyblue": "#87ceeb",
     "slateblue": "#6a5acd", "slategray": "#708090", "slategrey": "#708090", "steelblue": "#4682b4",
     "tomato": "#ff6347", "turquoise": "#40e0d0", "violet": "#ee82ee", "whitesmoke": "#f5f5f5",
+    "aliceblue": "#f0f8ff", "antiquewhite": "#faebd7", "azure": "#f0ffff", "beige": "#f5f5dc",
+    "bisque": "#ffe4c4", "blanchedalmond": "#ffebcd", "cornsilk": "#fff8dc", "floralwhite": "#fffaf0",
+    "gainsboro": "#dcdcdc", "ghostwhite": "#f8f8ff", "honeydew": "#f0fff0", "ivory": "#fffff0",
+    "lavender": "#e6e6fa", "lavenderblush": "#fff0f5", "lemonchiffon": "#fffacd", "lightcyan": "#e0ffff",
+    "lightgray": "#d3d3d3", "lightgrey": "#d3d3d3", "lightyellow": "#ffffe0", "linen": "#faf0e6",
+    "mintcream": "#f5fffa", "mistyrose": "#ffe4e1", "oldlace": "#fdf5e6", "papayawhip": "#ffefd5",
+    "seashell": "#fff5ee", "snow": "#fffafa", "wheat": "#f5deb3", "darkgray": "#a9a9a9",
+    "darkgrey": "#a9a9a9", "dimgray": "#696969", "dimgrey": "#696969", "darkslategray": "#2f4f4f",
+    "darkslategrey": "#2f4f4f", "midnightblue": "#191970", "dodgerblue": "#1e90ff",
+    "cornflowerblue": "#6495ed", "royalblue": "#4169e1", "deepskyblue": "#00bfff",
 }
 _UNSET_KEYWORDS = frozenset({"", "inherit", "initial", "unset", "revert", "revert-layer"})
 

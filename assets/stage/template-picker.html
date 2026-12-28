@@ -1,0 +1,132 @@
+<style>
+body{background:#f6f5f0;color:#212b26}
+main{max-width:1690px;margin:26px auto}
+header{border-color:#d5d6cd;padding-bottom:16px}header small{color:#23493e}
+main h1{margin:18px 0;font-size:clamp(19px,1.6vw,29px)}
+main section{margin:14px 0}main article{padding:15px;border-radius:8px}
+main article p{margin:0 0 12px;font-size:13px}
+article h2{font-size:20px}article footer{margin-top:12px}
+article.picked{border-color:#236454;box-shadow:0 0 0 1px #236454}
+.select-style{float:right;font-size:14px;padding:8px 13px}
+.picked .select-style,#save-style{background:#164d3f;color:white;border-color:#164d3f}
+#personal{margin:17px auto 32px;padding:19px 23px;border:1px solid #d4dace;border-radius:9px;background:#fffefa}
+#personal h2{font-size:19px;margin:0 0 14px}
+.fields{display:flex;align-items:end;gap:13px;flex-wrap:wrap}
+.fields label{flex:1;min-width:122px;color:#42534b;font-size:13px}
+.fields label:first-child{flex:1.45}
+.fields input,.fields select,#save-style{display:block;font:inherit;font-size:15px;padding:8px 11px;border-radius:5px;height:41px;margin-top:5px}
+.fields input,.fields select{border:1px solid #cdd6ce;background:white;width:100%;min-width:0}
+#personal p{font-size:14px;margin:14px 0 0;line-height:1.55}
+#instruction{width:100%;padding:11px;margin-top:10px;font:inherit;resize:vertical;border:1px solid #b8c7c0}#ask-agent{font:inherit;padding:4px 9px;margin-right:12px}#personal output{color:#145441;font-weight:bold}
+main:has(.single) #personal{display:none}
+@media(max-width:930px){.controls{background:#f6f5f0}#personal{padding:15px}.fields{gap:9px}.fields label{min-width:124px}.fields label:first-child,#save-style{flex:1 0 100%}main{margin:16px auto}}
+</style>
+<form id="personal">
+<h2>保存我的模板</h2>
+<div class="fields">
+<label>模板名称<input name="design-name" required maxlength="48" autocomplete="off"></label>
+<label>封面与收尾<select name="cover"></select></label>
+<label>核心数字<select name="metric"></select></label>
+<label>图表<select name="chart"></select></label>
+<label>图文<select name="picture"></select></label>
+<label>表格<select name="table"></select></label>
+<label>流程与分项<select name="process"></select></label>
+<label>转场<select name="transition"><option>无</option><option>轻量</option><option>标准</option><option>增强</option><option>淡入淡出</option><option>推入</option></select></label>
+<label>页内动效<select name="motion"><option>无</option><option>轻量</option><option>标准</option><option>增强</option></select></label>
+<button id="save-style" type="submit">下载模板</button>
+</div>
+<p><button type="button" id="ask-agent">复制给 Agent</button><output aria-live="polite"></output> 上方展示原方案。可直接复制选择，或下载后把文件交给 Agent 保存。</p>
+<textarea hidden readonly rows="2" aria-label="给 Agent 的保存请求" id="instruction"></textarea>
+</form>
+<script>
+(()=>{
+ const choices=/*styles*/[],names=/*labels*/[];
+ const form=document.getElementById("personal"),fields=form.elements,info=form.querySelector("output");
+ document.querySelector("main").append(form);
+ const cards=[...document.querySelectorAll("article")],options=/*roles*/{},roles=Object.keys(options);
+ const captions={cover:"封面",closing:"收尾",metric:"核心数字",chart:"图表",picture:"图文",table:"表格",process:"流程与分项"};
+ for(const el of form.querySelectorAll("select")){
+  if(!["motion","transition"].includes(el.name) && !roles.includes(el.name))el.closest("label").hidden=true;
+ }
+ let idx=0;
+ function pick(i){
+  document.getElementById("instruction").hidden=true;
+  idx=i;
+  const current=choices[idx];
+  cards.forEach((card,j)=>{
+   card.classList.toggle("picked",j===i);
+   const btn=card.querySelector(".select-style");
+   btn.textContent=j===i?"已选用":"选用";
+   btn.setAttribute("aria-pressed",String(j===i));
+  });
+  roles.forEach(k=>{
+   const entries=Object.entries(options[k]),letter=String.fromCharCode(65+i);
+   const selected=entries.find(([,opt])=>opt.labels.includes(letter));
+   fields[k].replaceChildren();
+   entries.forEach(([id,opt])=>fields[k].add(new Option(opt.labels.join("/")+" · "+opt.title,id)));
+   fields[k].value=selected[0];
+   fields[k].disabled=entries.length===1;
+   fields[k].title=entries.length===1?"三个方向沿用相同版式":selected[1].title;
+  });
+  fields.motion.value=current.motion;
+  fields.transition.value=current.transition||current.motion;
+  info.textContent="基础排版选用"+names[idx]+"。"+(current.company||current.logo_png||current.footer?"模板包含品牌资料。":"");
+ }
+ cards.forEach((card,i)=>{
+  const button=document.createElement("button");
+  button.className="select-style";button.type="button";
+  button.onclick=()=>pick(i);
+  card.prepend(button);
+  const v=choices[i];
+  const text=card.querySelector("p");
+  text.textContent=[v.font||(v.theme==="linen"?"宋体":"微软雅黑"),v.density+"密度","转场 "+(v.transition||v.motion),"页内 "+v.motion].join("　·　");
+  if(v.accent){
+   const dot=document.createElement("span");dot.style.cssText="float:right;width:14px;height:14px;border-radius:50%;margin:2px 1px 0 0;background:"+v.accent;
+   dot.title="强调色 "+v.accent;text.prepend(dot);
+  }
+  card.querySelector("small").textContent=["方向 A","方向 B","方向 C"][i];
+ });
+ fields["design-name"].value=choices[0].name;
+ pick(0);
+ form.addEventListener("keydown",event=>event.stopPropagation());
+ function selection(){
+  const item={...choices[idx],name:fields["design-name"].value.trim(),motion:fields.motion.value,transition:fields.transition.value};
+  if(!/^[\p{L}\p{N}_ -]{1,48}$/u.test(item.name)||/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(item.name)){
+   info.textContent="请换一个名称，仅用汉字、字母、数字、空格、短横线或下划线。";return
+  }
+  roles.forEach(k=>{
+   const selected=options[k][fields[k].value];
+   if(!selected.labels.includes(String.fromCharCode(65+idx)))Object.assign(item,selected.patch);
+  });
+  return item;
+ }
+ const text=document.getElementById("instruction");
+ form.addEventListener("input",e=>{text.hidden=true;if(options[e.target.name])e.target.title=e.target.selectedOptions[0].text});
+ document.getElementById("ask-agent").onclick=async()=>{
+  const item=selection();
+  if(!item)return;
+  const parts=[];
+  roles.forEach(k=>{
+   const selected=options[k][fields[k].value];
+   if(!selected.labels.includes(String.fromCharCode(65+idx))){
+    for(const [role,theme] of Object.entries(selected.patch))parts.push(captions[role]+"用 "+theme);
+   }
+  });
+  text.value="请用 otto-slide 将这次选样第 "+(idx+1)+" 套（"+item.theme+"）保存为「"+item.name+"」。"+
+       (parts.length?parts.join("，")+"。":"")+"转场选「"+item.transition+"」，页内动效选「"+item.motion+"」，其余沿用该方案。";
+  text.hidden=false;
+  try{await navigator.clipboard.writeText(text.value);info.textContent="已复制，发给本次选样的 Agent 即可。"}
+  catch{ text.select();info.textContent="请复制下方文字。"}
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const item=selection();
+  if(!item)return;
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(item,null,2)],{type:"application/json"}));
+  a.download=item.name+".otto.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  info.textContent="已准备好「"+item.name+"」。";
+ };
+})();
+</script>

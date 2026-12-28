@@ -1,0 +1,16 @@
+{
+  "title": "土与手　·　器物小志",
+  "lang": "zh-CN",
+  "bg": "#f7f1e6",
+  "ink": "#30261e",
+  "ink_muted": "#685546",
+  "accent": "#9e4129",
+  "border": "#c7b29c",
+  "surface": "#f7f1e6",
+  "motion": "refined",
+  "tokens": {
+    "--font-display": "Georgia, 'Songti SC', SimSun, serif",
+    "--font-num": "Georgia, 'Songti SC', SimSun, serif"
+  },
+  "edition_motion": "clay"
+}

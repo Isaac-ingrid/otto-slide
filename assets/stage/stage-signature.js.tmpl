@@ -316,7 +316,7 @@
 
       function resolveTransition(fromSlide, toSlide) {{
         const cfg = MOTION_PRESETS[getMotionPreset()];
-        if (!fromSlide || !toSlide || fromSlide === toSlide || isMotionDisabled()) {{
+        if (!fromSlide || !toSlide || fromSlide === toSlide || isTransitionDisabled()) {{
           return {{ type: 'none', dur: 0, pairs: [] }};
         }}
         const fromMap = collectMorphMap(fromSlide);
@@ -337,6 +337,10 @@
       }}
 
       function runNonMorphTransition(plan, fromSlide, toSlide, direction, cfg, morphMatchedSet) {{
+        // Start the content clock on the same frame as navigation. Its own cues
+        // already stagger the heading, graphics and labels.
+        const independent = document.body.dataset.independentTransitions === 'true';
+        const combined = independent && !isMotionDisabled();
         const isAmbientSlide = (el) => Boolean(el && el.getAttribute('data-ambient-slide') === 'webgl-silk');
         const hasAmbientBackdrop = document.body.classList.contains('has-webgl-silk')
           && isAmbientSlide(fromSlide) && isAmbientSlide(toSlide);
@@ -391,10 +395,10 @@
         }};
 
         if (plan.type === 'push') {{
-          const shift = getMotionPreset() === 'cinematic' ? 96 : 64;
+          const shift = independent ? toSlide.offsetWidth : (getMotionPreset() === 'cinematic' ? 96 : 64);
           if (hasAmbientBackdrop) {{
             const outDur = Math.min(200, Math.round(plan.dur * 0.48));
-            const enterDelay = Math.round(outDur * 0.35);
+            const enterDelay = 0;
             fadeOutSlideChildren(fromSlide, outDur, -direction * shift);
             const enteredSet = new Set(morphMatchedSet);
             const entEnd = runSlideEntrances(toSlide, morphMatchedSet, enterDelay, enteredSet);
@@ -412,19 +416,19 @@
             );
             return Math.max(plan.dur + enterDelay, entEnd);
           }}
-          const aOut = trackAnim(fromSlide.animate([{{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}, {{ opacity: 0, transform: `translate3d(${{-direction * shift}}px, 0, 0)` }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
-          const aIn = trackAnim(toSlide.animate([{{ opacity: 0, transform: `translate3d(${{direction * shift}}px, 0, 0)` }}, {{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const aOut = trackAnim(fromSlide.animate([{{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}, {{ opacity: combined ? 1 : 0, transform: `translate3d(${{-direction * shift}}px, 0, 0)` }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          const aIn = trackAnim(toSlide.animate([{{ opacity: combined ? 1 : 0, transform: `translate3d(${{direction * shift}}px, 0, 0)` }}, {{ opacity: 1, transform: 'translate3d(0, 0, 0)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
           const finishStdLeave = () => {{ fromSlide.classList.remove('is-leaving'); resetInactiveSlideState(fromSlide); }};
           addCleanup(finishStdLeave);
           if (aIn) aIn.onfinish = () => {{ try {{ aIn.cancel(); }} catch (_e) {{}} }};
           if (aOut) aOut.onfinish = () => {{ finishStdLeave(); try {{ aOut.cancel(); }} catch (_e) {{}} }};
-          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.25)));
+          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, 0));
         }}
 
         if (plan.type === 'fade') {{
           if (hasAmbientBackdrop) {{
             const outDur = Math.min(130, Math.round(plan.dur * 0.36));
-            const enterDelay = Math.round(outDur * 0.45);
+            const enterDelay = 0;
             fadeOutSlideChildren(fromSlide, outDur, 0);
             const enteredSet = new Set(morphMatchedSet);
             const entEnd = runSlideEntrances(toSlide, morphMatchedSet, enterDelay, enteredSet);
@@ -436,13 +440,18 @@
             );
             return Math.max(plan.dur + enterDelay, entEnd);
           }}
-          const aOut = trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{ duration: Math.round(plan.dur * 0.85), easing: 'ease-out', fill: 'both' }}));
-          const aIn = trackAnim(toSlide.animate([{{ opacity: 0, transform: `scale(${{cfg.slideScale}})` }}, {{ opacity: 1, transform: 'scale(1)' }}], {{ duration: plan.dur, easing: EASE_OUT_EXPO, fill: 'both' }}));
+          // Let the outgoing page remain visible behind the incoming layer
+          // until its first words are readable, avoiding a flash of bare paper.
+          const aOut = combined ? null : trackAnim(fromSlide.animate([{{ opacity: 1 }}, {{ opacity: 0 }}], {{ duration: Math.round(plan.dur * 0.85), easing: 'ease-out', fill: 'both' }}));
+          const aIn = trackAnim(toSlide.animate([{{ opacity: 0, transform: `scale(${{independent ? 1 : cfg.slideScale}})` }}, {{ opacity: 1, transform: 'scale(1)' }}], {{ duration: plan.dur, easing: combined ? 'ease-in-out' : EASE_OUT_EXPO, fill: 'both' }}));
           const finishStdLeave = () => {{ fromSlide.classList.remove('is-leaving'); resetInactiveSlideState(fromSlide); }};
           addCleanup(finishStdLeave);
-          if (aIn) aIn.onfinish = () => {{ try {{ aIn.cancel(); }} catch (_e) {{}} }};
+          if (aIn) aIn.onfinish = () => {{
+            if (combined) finishStdLeave();
+            try {{ aIn.cancel(); }} catch (_e) {{}}
+          }};
           if (aOut) aOut.onfinish = () => {{ finishStdLeave(); try {{ aOut.cancel(); }} catch (_e) {{}} }};
-          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, Math.round(plan.dur * 0.22)));
+          return Math.max(plan.dur, runSlideEntrances(toSlide, morphMatchedSet, 0));
         }}
 
         fromSlide.classList.remove('is-leaving');

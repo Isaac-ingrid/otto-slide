@@ -98,7 +98,7 @@ def build_div_stack_entry(
     is_kpi = (("kpi" in toks) and not (toks & {"split", "box", "stat", "stats", "grid", "chart"})) or ("chap-num" in classes)
     is_space_bar = props.get("display", "").strip().lower() in ("flex", "inline-flex") and "space-between" in props.get("justify-content", "").lower()
     is_abs_slot = (
-        not is_metric and not is_kpi and props.get("position", "").strip().lower() == "absolute"
+        not is_metric and not is_kpi and not is_space_bar and props.get("position", "").strip().lower() == "absolute"
         and any(k in props for k in ("left", "top", "width"))
     )
     abs_box = (
@@ -312,7 +312,7 @@ def commit_static_text_block(
         parent_div["bar_items"] = idx_in_bar + 1
         half_w, h = float(canvas_w * 0.44 - 112.0), max(fs * 1.38, 42.0)
         if idx_in_bar == 0:
-            x, w, y = 112.0, half_w, _parse_num(props.get("top"), cur_slide["_cursor_y"])
+            x, w, y = 112.0, half_w, _parse_num(props.get("top") or parent_div["props"].get("top"), cur_slide["_cursor_y"])
             parent_div["bar_y"], cur_slide["_cursor_y"] = y, y + h + 22.0
         else:
             x, w, align = float(canvas_w - 112.0 - half_w), half_w, "r"

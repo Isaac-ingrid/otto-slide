@@ -41,6 +41,7 @@ from _pptx_static import (
 from _pptx_steps import expand_html_click_steps
 from _pptx_svg_path import blend_hex6
 import _runtime_utils as ru
+from _visual_styles import summarize_ambient_bake
 
 try:
     import playwright.sync_api as pw_sync
@@ -113,8 +114,16 @@ def _stage_dom_measurement(sl: dict[str, Any], dom_data: dict[str, Any]) -> tupl
                     _apply_dom_svg_current_color(el, resolve_color_hex(css_col, {}, sl["bg_hex"]), sl["bg_hex"])
     dom_images = [dict(im) for im in (dom_data.get("images") or [])]
     text, title_count = dom_data["text"], dom_data["titleCount"]
+    base_artwork = [el for el in artwork if not el.get("is_overlay")]
+    overlay_artwork = [el for el in artwork if el.get("is_overlay")]
+    # Illustrated spreads may put a full-bleed image or type backing under the
+    # heading. Keep the title first among text objects, above its artwork.
+    if dom_data.get("artBehindTitle"):
+        title_count = 0
+        base_artwork = dom_images + base_artwork
+        dom_images = []
     return (
-        text[:title_count] + dom_surfaces + artwork + dom_images + text[title_count:],
+        text[:title_count] + dom_surfaces + base_artwork + dom_images + overlay_artwork + text[title_count:],
         list(dom_data.get("morphDiagnostics") or []),
         list(dom_data.get("attemptedMorphIds") or []),
     )
@@ -148,15 +157,17 @@ def _decode_ambient_image_data_url(raw: Any) -> tuple[bytes, str] | None:
 
 def _commit_staged_dom(
     slides_ir: list[dict[str, Any]],
-    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]],
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None, str]],
 ) -> None:
-    for sl, (elements, morph_diags, attempted_ids, baked_bg) in zip(slides_ir, staged):
+    for sl, (elements, morph_diags, attempted_ids, baked_bg, bake_err) in zip(slides_ir, staged):
         sl["elements"] = elements
         sl["_svg_invalid_morphs"] = []
         sl["_morph_diagnostics"] = morph_diags
         sl["_attempted_morph_ids"] = attempted_ids
         if baked_bg:
             sl["_baked_bg_bytes"], sl["_baked_bg_ext"] = baked_bg
+        elif bake_err:
+            sl["_bake_fallback_reason"] = bake_err
 
 
 def _try_enrich_with_playwright(
@@ -166,14 +177,15 @@ def _try_enrich_with_playwright(
 ) -> bool:
     if not HAS_PLAYWRIGHT or pw_sync is None:
         return False
-    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]] = []
-    baked_cache: dict[int, tuple[bytes, str] | None] = {}
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None, str]] = []
+    baked_cache: dict[int, tuple[tuple[bytes, str] | None, str]] = {}
     js_fn = EXTRACT_JS.strip()
     g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
         file_url = html_path.resolve().as_uri()
         with pw_sync.sync_playwright() as p:
-            browser = ru.launch_chromium(p, headless=True)
+            pw_args = ["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] if bake_ambient_bg else None
+            browser = ru.launch_chromium(p, headless=True, args=pw_args)
             context = browser.new_context(
                 viewport={"width": canvas_w, "height": canvas_h},
                 device_scale_factor=1, offline=True, reduced_motion="reduce",
@@ -186,14 +198,16 @@ def _try_enrich_with_playwright(
                 dom_data = page.evaluate(f"({js_fn})({s_idx}, {g_arg})")
                 if not isinstance(dom_data, dict):
                     return False
-                baked = None
+                baked, bake_err = None, ""
                 if bake_ambient_bg and sl.get("ambient_slide") == "webgl-silk":
                     src_key = (source_slide_by_frame or {}).get(s_idx, s_idx)
                     if src_key not in baked_cache:
-                        baked_cache[src_key] = _decode_ambient_image_data_url(page.evaluate(_AMBIENT_EXPORT_JS))
-                    baked = baked_cache[src_key]
+                        raw_url = page.evaluate(_AMBIENT_EXPORT_JS)
+                        dec = _decode_ambient_image_data_url(raw_url)
+                        baked_cache[src_key] = (dec, "" if dec else ("webgl_capture_empty_or_unavailable" if not raw_url else "invalid_ambient_data_url"))
+                    baked, bake_err = baked_cache[src_key]
                 els, m_diags, att = _stage_dom_measurement(sl, dom_data)
-                staged.append((els, m_diags, att, baked))
+                staged.append((els, m_diags, att, baked, bake_err))
             context.close()
             browser.close()
     except Exception:
@@ -209,8 +223,8 @@ def _try_enrich_with_cdp(
 ) -> bool:
     if not ru.find_browser():
         return False
-    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None]] = []
-    baked_cache: dict[int, tuple[bytes, str] | None] = {}
+    staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None, str]] = []
+    baked_cache: dict[int, tuple[tuple[bytes, str] | None, str]] = {}
     js_fn = EXTRACT_JS.strip()
     g_arg = json.dumps("block" if text_grouping == "block" else "line")
     try:
@@ -224,14 +238,16 @@ def _try_enrich_with_cdp(
                     if err_out is not None:
                         err_out.append(f"CDP returned empty DOM measurement on slide {s_idx}")
                     return False
-                baked = None
+                baked, bake_err = None, ""
                 if bake_ambient_bg and sl.get("ambient_slide") == "webgl-silk":
                     src_key = (source_slide_by_frame or {}).get(s_idx, s_idx)
                     if src_key not in baked_cache:
-                        baked_cache[src_key] = _decode_ambient_image_data_url(sess.evaluate_json(_AMBIENT_EXPORT_JS))
-                    baked = baked_cache[src_key]
+                        raw_url = sess.evaluate_json(_AMBIENT_EXPORT_JS)
+                        dec = _decode_ambient_image_data_url(raw_url)
+                        baked_cache[src_key] = (dec, "" if dec else ("webgl_capture_empty_or_unavailable" if not raw_url else "invalid_ambient_data_url"))
+                    baked, bake_err = baked_cache[src_key]
                 els, m_diags, att = _stage_dom_measurement(sl, dom_data)
-                staged.append((els, m_diags, att, baked))
+                staged.append((els, m_diags, att, baked, bake_err))
     except Exception as exc:
         if err_out is not None:
             err_out.append(str(exc))
@@ -342,12 +358,34 @@ def compile_html_to_pptx(
                 "(install Chrome/Chromium or 'playwright' for exact browser line-break geometry, or pass --no-browser when intentional)"
             )
 
-    any_baked_bg = any(bool(sl.get("_baked_bg_bytes")) for sl in parser.slides)
-    if bake_ambient_bg and not no_browser and dom_mode is not None and not any_baked_bg:
-        warnings.append("bake-ambient-bg-noop: deck has no active WebGL ambient canvas; exported with standard slide backgrounds")
+    bake_summary, bake_warnings = summarize_ambient_bake(
+        parser.slides, requested=bake_ambient_bg, dom_mode=dom_mode, source_slide_by_frame=source_slide_by_frame,
+    )
+    any_baked_bg = bake_summary["baked_count"] > 0
+    if not no_browser:
+        if bake_ambient_bg and bake_summary["eligible_frames"] == 0 and dom_mode is not None:
+            warnings.append("bake-ambient-bg-noop: deck has no active WebGL ambient slides; exported with standard slide backgrounds")
+        else:
+            warnings.extend(bake_warnings)
 
     mode = dom_mode or "static-ooxml"
     compile_mode = dom_mode or ("static-ooxml" if no_browser else "static-ooxml-fallback")
+    export_fidelity: dict[str, Any] = (
+        {
+            "exact_dom_geometry": True,
+            "mode": mode,
+            "approximations": [],
+        }
+        if dom_mode
+        else {
+            "exact_dom_geometry": False,
+            "mode": compile_mode,
+            "approximations": [
+                "Text wrapping and box heights are estimated from static character metrics without live browser font shaping.",
+                "CSS flex/grid alignment, decorative borders, and CSS gradient scrims are approximated or omitted; explicit absolute frames, uncropped foreground picture aspect ratios, and full-bleed slide backgrounds are preserved.",
+            ],
+        }
+    )
     pkg = write_ooxml_pptx(
         parser.slides, out_path, title=parser.doc_title, canvas_w=cw, canvas_h=ch,
         assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style,
@@ -358,8 +396,9 @@ def compile_html_to_pptx(
     res: dict[str, Any] = {
         "ok": pkg["audit"]["ok"] if "audit" in pkg else True,
         "mode": mode, "predicted_mode": predicted_mode, "actual_mode": mode,
+        "export_fidelity": export_fidelity,
         "text_grouping": text_grouping, "font_style": eff_font_style, "ambient_bg_baked": any_baked_bg,
-        "html": str(html_abs), "warnings": warnings, **pkg,
+        "ambient_bake_summary": bake_summary, "html": str(html_abs), "warnings": warnings, **pkg,
     }
     if step_meta is not None:
         res["step_expansion"] = step_meta

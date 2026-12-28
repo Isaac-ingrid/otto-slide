@@ -84,6 +84,7 @@
       height: {canvas_h}px;
       display: none;
       overflow: hidden;
+      color: var(--ink);
     }}
 
     html:lang(zh) .slide {{
@@ -265,6 +266,7 @@
       color: {hdr_page_color};
     }}
 
+    svg [data-chart-group] {{ transform-box: fill-box; }}
     .deck-controls {{
       position: fixed;
       right: 24px;
@@ -475,11 +477,11 @@
     }}
 
     body.capture-mode .deck-controls,
-    body.studio-embed .deck-controls,
+    body.deck-embed .deck-controls,
     body.capture-mode .deck-notes-hud,
-    body.studio-embed .deck-notes-hud,
+    body.deck-embed .deck-notes-hud,
     body.capture-mode .deck-overview,
-    body.studio-embed .deck-overview {{
+    body.deck-embed .deck-overview {{
       display: none !important;
     }}
 
@@ -518,7 +520,7 @@
     }}
 
     body.capture-mode .deck-tapzones,
-    body.studio-embed .deck-tapzones {{
+    body.deck-embed .deck-tapzones {{
       display: none !important;
     }}
 
@@ -702,8 +704,16 @@
       }}
 
       function isMotionDisabled() {{
+        return getMotionPreset() === 'none' || prefersStatic();
+      }}
+
+      function isTransitionDisabled() {{
+        return prefersStatic() || (getMotionPreset() === 'none' &&
+          document.body.dataset.independentTransitions !== 'true');
+      }}
+
+      function prefersStatic() {{
         if (document.body.classList.contains('capture-mode')) return true;
-        if (getMotionPreset() === 'none') return true;
         try {{
           if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {{
             return true;
@@ -809,12 +819,73 @@
         const targetOp = parseFloat(cs.opacity || '1');
         const endTf = baseTf || 'translate3d(0, 0, 0)';
         const joinTf = (prefix) => (baseTf ? `${{prefix}} ${{baseTf}}` : prefix);
+        if (kind === 'chart-trace') {{
+          const length = el.getTotalLength();
+          return [{{ strokeDasharray: String(length), strokeDashoffset: String(length) }},
+                  {{ strokeDasharray: String(length), strokeDashoffset: '0' }}];
+        }}
+        if (kind === 'chart-value') {{
+          const dy = Number(el.dataset.travel) || 0;
+          return [{{ opacity: 0, transform: joinTf('translateY(' + dy + 'px)') }},
+                  {{ opacity: targetOp, transform: endTf }}];
+        }}
+        if (kind === 'chart-grow' || kind === 'chart-total' || kind === 'chart-link') {{
+          const link = kind === 'chart-link';
+          const origin = link ? 'left center' : 'center bottom';
+          const start = link ? 'scaleX(0)' : kind === 'chart-total' ? 'scale(.75,0)' : 'scaleY(0)';
+          return [{{ transformOrigin: origin, transform: start }},
+                  {{ transformOrigin: origin, transform: 'scale(1)' }}];
+        }}
+        if (kind === 'chart-dot') return [{{opacity:0}}, {{opacity:targetOp}}];
+        if (kind === 'orbit-light') return [
+          {{ opacity:0 }}, {{ opacity:targetOp }}
+        ];
+        if (kind === 'paper-dots') return [{{opacity:0}},{{opacity:targetOp}}];
+        if (kind === 'paper-record' || kind === 'paper-print') {{
+          const sign = kind === 'paper-record' ? 1 : -1;
+          return [
+            {{ opacity:0, transform:joinTf('perspective(1600px) translate3d('+(sign*103)+'px,-110px,126px) rotateX(19deg) rotate('+(sign*10)+'deg)'), filter:'drop-shadow(0 39px 21px #17160442)' }},
+            {{ opacity:targetOp, offset:.27 }},
+            {{ transform:joinTf('perspective(1600px) translate3d('+(-sign*5)+'px,8px,0) rotateX(-2deg) rotate('+(-sign*1.7)+'deg)'), filter:'drop-shadow(0 2px 1px #17160438)', offset:.76 }},
+            {{ opacity:targetOp, transform:endTf, filter:'drop-shadow(0 0 0 transparent)' }}
+          ];
+        }}
+        if (kind === 'paper-tape') return [
+          {{ clipPath:'polygon(0 0,0 0,0 100%,0 100%)', transform:joinTf('translateY(-11px)') }},
+          {{ clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)', transform:endTf }}
+        ];
+        if (kind === 'paper-badge' || kind === 'paper-asterisk') return [
+          {{ opacity:0, transform:joinTf('rotate(-17deg) scale(1.48)') }},
+          {{ opacity:targetOp, transform:joinTf('rotate(2deg) scale(.92)'), offset:.7 }},
+          {{ opacity:targetOp, transform:endTf }}
+        ];
+        if (kind === 'paper-row') return [
+          {{ opacity:0, transform:joinTf('translate(-42px,-27px)') }},
+          {{ opacity:targetOp, transform:joinTf('translate(4px,3px)'), offset:.77 }},
+          {{ opacity:targetOp, transform:endTf }}
+        ];
+        if (kind === 'daybreak') return [
+          {{ opacity:0, transform:joinTf('translateY(23px)') }},
+          {{ opacity:targetOp, transform:endTf }}
+        ];
+        if (kind === 'sunrise') return [
+          {{ opacity:0, filter:'brightness(.85) saturate(.8)' }},
+          {{ opacity:targetOp, filter:'brightness(1) saturate(1)' }}
+        ];
+        if (kind === 'chrome-scan') return [
+          {{ clipPath:'inset(100% 0 0 0)', transform:joinTf('translateY(27px)'), filter:'brightness(.85)' }},
+          {{ clipPath:'inset(0 0 0 0)', transform:endTf, filter:'brightness(1)' }}
+        ];
         if (kind === 'fade') return [{{ opacity: 0 }}, {{ opacity: targetOp }}];
         if (kind === 'float-left') {{
           return [{{ opacity: 0, transform: joinTf('translate3d(26px, 0, 0)') }}, {{ opacity: targetOp, transform: endTf }}];
         }}
         if (kind === 'scale-in' || kind === 'spring-scale') {{
           return [{{ opacity: 0, transform: joinTf('scale(0.92)') }}, {{ opacity: targetOp, transform: endTf }}];
+        }}
+        if (kind === 'reveal-up' || kind === 'reveal-down') {{
+          const start = kind === 'reveal-up' ? 'inset(100% 0 0 0)' : 'inset(0 0 100% 0)';
+          return [{{clipPath:start}}, {{clipPath:'inset(0 0 0 0)'}}];
         }}
         if (kind === 'wipe') {{
           return [{{ clipPath: 'inset(0 100% 0 0)', opacity: Math.min(targetOp, 0.2) }}, {{ clipPath: 'inset(0 0 0 0)', opacity: targetOp }}];
@@ -1133,7 +1204,12 @@
           if (enteredSet) enteredSet.add(item.el);
           const delay = item.delay !== null ? baseDelayMs + item.delay : baseDelayMs + (item.order - 1) * cfg.stagger;
           const dur = item.dur !== null ? item.dur : cfg.enter;
-          const easing = item.kind.startsWith('spring') ? EASE_SPRING_GLIDE : EASE_OUT_EXPO;
+          const reading = item.el.getAttribute('data-reading-group');
+          const easing = item.kind.startsWith('paper-') ? 'cubic-bezier(.23,.08,.35,1)' :
+            reading === 'path' || item.kind === 'chart-trace' ? 'linear' :
+            reading ? 'cubic-bezier(.25,.15,.35,1)' :
+            item.kind.startsWith('chart-') ? 'cubic-bezier(.22,.65,.3,1)' :
+            item.kind.startsWith('spring') ? EASE_SPRING_GLIDE : EASE_OUT_EXPO;
           maxEnd = Math.max(maxEnd, delay + dur);
           const anim = trackAnim(item.el.animate(buildEntranceKeyframes(item.el, item.kind), {{ duration: dur, delay, easing, fill: 'both' }}));
           if (anim) anim.onfinish = () => {{ try {{ anim.cancel(); }} catch (_e) {{}} }};
@@ -1165,6 +1241,39 @@
         }}
       }}
 
+      // Sample decks use the same transition profile as their native exports.
+      // Keep the outgoing sheet opaque until the new one has covered it.
+      function sampleSwitch(page, previous, direction) {{
+        if (!previous || isTransitionDisabled()) return 0;
+        const kind = page.dataset.sampleEffect;
+        const duration = Number(page.dataset.transitionDur);
+        if (!kind || !duration) return 0;
+        const reverse = {{l:'r', r:'l', u:'d', d:'u'}};
+        const edge = direction < 0 ? reverse[kind] : kind;
+        const inset = {{l:'0 0 0 100%', r:'0 100% 0 0', u:'100% 0 0 0', d:'0 0 100% 0'}};
+        const frames = inset[edge] ?
+          [{{clipPath:'inset('+inset[edge]+')'}},{{clipPath:'inset(0 0 0 0)'}}] :
+          [{{opacity:0}},{{opacity:1}}];
+        const anim = trackAnim(page.animate(frames, {{duration, easing:'cubic-bezier(.28,.12,.25,1)',fill:'both'}}));
+        let done=false;
+        const finish=()=>{{
+          if (done) return;
+          done=true;
+          previous.classList.remove('is-leaving');
+          resetInactiveSlideState(previous);
+          anim.cancel();
+        }};
+        anim.onfinish=finish;
+        addCleanup(finish);
+        return duration;
+      }}
+
+      const editionMotion = {edition_motion};
+      if (window.matchMedia) {{
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        reduced.addEventListener?.('change', () => {{ if (reduced.matches) settleAll(); }});
+      }}
+
       function goTo(index, opts) {{
         if (total === 0) return;
         const options = opts || {{}};
@@ -1172,7 +1281,7 @@
         const prevIndex = currentIndex;
         const fromSlide = slides[prevIndex];
         const toSlide = slides[clamped];
-        const instant = Boolean(options.instant) || isMotionDisabled() || typeof toSlide.animate !== 'function';
+        const instant = Boolean(options.instant) || isTransitionDisabled() || typeof toSlide.animate !== 'function';
         const direction = typeof options.direction === 'number' ? (options.direction >= 0 ? 1 : -1) : (clamped >= prevIndex ? 1 : -1);
 
         settleAll();
@@ -1201,6 +1310,16 @@
         if (presenterMode) renderPresenterViews();
         broadcastDeckState();
 
+        if (editionMotion) {{
+          editionMotion(toSlide, fromSlide, direction);
+          return;
+        }}
+        if (toSlide.dataset.sampleEffect) {{
+          const ms=sampleSwitch(toSlide, fromSlide, direction);
+          const end=runSlideEntrances(toSlide, new Set(), 0);
+          settleTimer=setTimeout(settleAll, Math.max(ms,end)+32);
+          return;
+        }}
         const plan = resolveTransition(fromSlide, toSlide);
         const cfg = MOTION_PRESETS[getMotionPreset()];
         const morphMatchedSet = new Set(plan.pairs.map((p) => p.toEl));
@@ -1349,6 +1468,7 @@
         if (!active || isMotionDisabled()) return;
         settleAll();
         setupClickSteps(active, false);
+        if (editionMotion) return editionMotion(active);
         const entEnd = runSlideEntrances(active, new Set(), 0);
         if (entEnd > 0) settleTimer = setTimeout(() => settleAll(), entEnd + 32);
       }}
@@ -1370,6 +1490,8 @@
       }}
 
       const params = new URLSearchParams(window.location.search);
+      const comparing = editionMotion && window.parent !== window && params.has('compare');
+      if (comparing || (window.parent !== window && params.has('embed'))) document.body.classList.add('deck-embed');
       const slideParam = params.get('slide');
       const presenterParam = params.get('presenter');
       if (slideParam !== null) {{
@@ -1381,7 +1503,7 @@
         document.body.classList.add('presenter-mode');
       }}
 
-      if (slideParam === null) {{
+      if (slideParam === null && !comparing) {{
         try {{
           if (typeof BroadcastChannel === 'function') {{
             syncChannel = new BroadcastChannel(syncChannelName);
@@ -1394,7 +1516,9 @@
 
       fitStage();
       goTo(currentIndex, {{ instant: true }});
-      if (!isMotionDisabled() && !presenterMode && slides[currentIndex]) {{
+      if (editionMotion && !presenterMode && !comparing) {{
+        replay();
+      }} else if (!comparing && !isMotionDisabled() && !presenterMode && slides[currentIndex]) {{
         setupClickSteps(slides[currentIndex], false);
         const initEnd = runSlideEntrances(slides[currentIndex], new Set(), 60);
         if (initEnd > 0) settleTimer = setTimeout(() => settleAll(), initEnd + 32);
@@ -1434,18 +1558,18 @@
       if (tapPrev) tapPrev.addEventListener('click', (e) => {{
         e.stopPropagation();
         if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         prev();
       }});
       if (tapNext) tapNext.addEventListener('click', (e) => {{
         e.stopPropagation();
         if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         next();
       }});
 
       document.addEventListener('touchstart', (e) => {{
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
         touchStartX = e.touches[0].clientX;
@@ -1456,7 +1580,7 @@
       document.addEventListener('touchend', (e) => {{
         if (!touchTracking) return;
         touchTracking = false;
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
@@ -1468,7 +1592,7 @@
       }}, {{ passive: true }});
 
       document.addEventListener('keydown', (e) => {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         if (e.key === 'Escape' && editMode) {{
           e.preventDefault();
           toggleEditMode(false);
@@ -1521,7 +1645,10 @@
           return;
         }}
         if (overviewOpen) return;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {{
+        if (editionMotion && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'r') {{
+          e.preventDefault();
+          replay();
+        }} else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {{
           e.preventDefault();
           next();
         }} else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {{
@@ -1541,7 +1668,7 @@
 
       document.addEventListener('click', (e) => {{
         if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
         const lbTarget = (e.altKey || e.ctrlKey || e.metaKey) && e.target && e.target.closest
           ? e.target.closest('.slide.is-active [data-lightbox]')
           : null;
@@ -1566,6 +1693,16 @@
           return;
         }}
         if (window.parent && window.parent !== window && e.source !== window.parent) return;
+        if (msg.type === 'otto-deck:replay' && window.parent !== window && e.source === window.parent) {{
+          if (Number.isInteger(msg.slide) && msg.slide !== currentIndex+1) goTo(msg.slide-1, {{ instant:true }});
+          replay();
+          return;
+        }}
+        if (comparing && msg.type === 'edition:play' && Number.isInteger(msg.slide)) {{
+          if (msg.slide === currentIndex + 1) replay();
+          else goTo(msg.slide - 1);
+          return;
+        }}
         if (msg.type === 'otto-deck:go' || msg.type === 'oil-deck:go') {{
           let targetIdx = null;
           if (typeof msg.index === 'number' && Number.isFinite(msg.index)) targetIdx = Math.trunc(msg.index);

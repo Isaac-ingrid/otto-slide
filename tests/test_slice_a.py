@@ -219,7 +219,7 @@ class TestSliceAColorTypographyAndLayouts(unittest.TestCase):
             deck_html = td_path / "all-11-layouts.html"
             ds_rep = deck_shell.assemble_from_slides_dir(layouts_dir, deck_html, theme_path=theme_file, ratio="16:9")
             self.assertTrue(ds_rep["ok"])
-            self.assertEqual(ds_rep["slide_count"], 11)
+            self.assertEqual(ds_rep["slide_count"], 15)
             self.assertEqual(ds_rep["warnings"], [])
 
             l_rep = lint_deck.lint_deck_file(deck_html, offline=True, strict_svg=True)
@@ -254,7 +254,7 @@ class TestSliceAColorTypographyAndLayouts(unittest.TestCase):
                 dom_res = html_to_pptx.compile_html_to_pptx(deck_html, dom_pptx, no_browser=False, do_audit=True)
                 self.assertIn(dom_res["mode"], ("dom-playwright", "dom-cdp"))
                 self.assertTrue(dom_res["ok"], dom_res.get("audit"))
-                self.assertEqual(dom_res["slide_count"], 11)
+                self.assertEqual(dom_res["slide_count"], 15)
                 v_rep = verify_deck.verify_deliverables(deck_html, pptx_path=dom_pptx, skip_render=True)
                 self.assertTrue(v_rep["verification_ok"], v_rep["issues"])
                 self.assertEqual(v_rep["pptx_text_parity"]["missing"], [])

@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -224,7 +225,7 @@ def verify_deliverables(
                 expected_w_emu=h2p.px_emu(cw),
                 expected_h_emu=h2p.px_emu(ch),
             )
-            if app_meta.get("error") and not audit["issues"]:
+            if app_meta.get("error"):
                 audit["issues"].append(f"Invalid docProps/app.xml: {app_meta['error']}")
                 audit["fatal_package_error"] = True
                 audit["ok"] = False
@@ -288,12 +289,15 @@ def verify_deliverables(
                     {int(fp["frame_number"]): int(fp["source_slide"]) for fp in frames_plan}
                     if frames_plan else None
                 )
+                has_baked_meta = bool(app_meta.get("ambient_bg_baked")) or any(
+                    v.get("source") == "baked" for v in (app_meta.get("slide_bg_map") or {}).values()
+                )
                 dom_measured, skip_reason, replay_warning = replay_parity_source(
                     html_abs, parity_slides, cw, ch, mode=actual_pptx_mode, grouping=app_meta.get("dom_text_grouping"),
                     expanded_html=parity_html if step_expansion_meta and step_expansion_meta.get("expanded_slides_added") else None,
                     lint_failed=bool(html_static_errors), skip_render=skip_render,
                     has_selection=bool(parity_slides) and (parity_filter is None or bool(parity_filter)),
-                    bake_ambient_bg=bool(app_meta.get("ambient_bg_baked")),
+                    bake_ambient_bg=has_baked_meta,
                     source_slide_by_frame=src_by_frame,
                 )
                 if replay_warning:
@@ -325,6 +329,10 @@ def verify_deliverables(
                     dom_measured=dom_measured, skip_reason=skip_reason, position_canvas=position_canvas,
                 )
                 issues.extend(media_issues)
+                if fb_frames := media_tier.get("ambient_fallback_frames"):
+                    warnings.append(
+                        f"PPTX ambient bake partial fallback: {len(fb_frames)} eligible ambient frame(s) {fb_frames} used static fallback instead of baked WebGL capture"
+                    )
                 tier_status['pptx_media_parity'] = media_tier
                 tier_status['pptx_transition_parity'] = transitions.status()
                 if skip_reason and tier_status['pptx_transition_parity']['status'] == 'skipped':
@@ -424,6 +432,141 @@ def verify_deliverables(
         "reason": "native_office_slideshow_not_rendered_by_verify_deck",
     }
 
+    pptx_fidelity: dict[str, Any] | None = None
+    if actual_pptx_mode:
+        is_dom_compiled = actual_pptx_mode in ("dom-playwright", "dom-cdp")
+        pptx_fidelity = {
+            "exact_dom_geometry": is_dom_compiled,
+            "compile_mode": actual_pptx_mode,
+            "approximations": (
+                []
+                if is_dom_compiled
+                else [
+                    "Compiled without live browser DOM measurement; text wrapping/heights and CSS gradient scrims are approximated statically while foreground picture aspect ratios and full-bleed backgrounds are preserved."
+                ]
+            ),
+        }
+
+    # Explicit 4-layer delivery verification report (preview / html_stage / pptx_structure / office_render)
+    preview_layer: dict[str, Any] = {"status": "skipped", "reason": "no_story_lock_adjacent_to_html"}
+    lock_cand = html_abs.parent / "story-lock.json"
+    if lock_cand.is_file():
+        try:
+            lock_obj = json.loads(lock_cand.read_text(encoding="utf-8"))
+            if isinstance(lock_obj, dict):
+                actual_html_sha = hashlib.sha256(html_abs.read_bytes()).hexdigest()
+                locked_html_sha = str(lock_obj.get("deck_html_sha256") or "")
+                locked_html_name = str(lock_obj.get("deck_html_file") or "")
+                if not locked_html_sha or locked_html_sha != actual_html_sha or (locked_html_name and locked_html_name != html_abs.name):
+                    preview_layer = {
+                        "status": "skipped",
+                        "consistency": "unmatched_lockfile",
+                        "reason": "adjacent_story_lock_does_not_match_verified_html",
+                        "expected_html_file": locked_html_name or None,
+                        "expected_html_sha256": locked_html_sha or None,
+                        "actual_html_sha256": actual_html_sha,
+                    }
+                else:
+                    init_pc = lock_obj.get("initial_preview_consistency") or lock_obj.get("preview_consistency") or {}
+                    pc = lock_obj.get("preview_consistency") or {}
+                    stale_pgs = list(lock_obj.get("stale_pages") or [])
+                    diverged_pgs = list(lock_obj.get("diverged_from_preview_pages") or pc.get("diverged_pages") or [])
+                    sync_st = str(lock_obj.get("story_sync_status") or "synced")
+                    if stale_pgs or sync_st == "partial_stale":
+                        preview_layer = {
+                            "status": "failed",
+                            "consistency": "partial_stale",
+                            "initial_preview_verified": bool(init_pc.get("verified")),
+                            "diverged_pages": diverged_pgs,
+                            "story_sync_status": sync_st,
+                            "stale_pages": stale_pgs,
+                            "reason": f"stale_unupdated_pages: {stale_pgs}",
+                        }
+                        issues.append(
+                            f"story-lock.json reports partial_stale deck with unupdated stale page(s): {stale_pgs}"
+                        )
+                    elif diverged_pgs or pc.get("status") == "diverged_after_local_edit":
+                        preview_layer = {
+                            "status": "skipped",
+                            "consistency": "diverged_after_local_edit",
+                            "initial_preview_verified": bool(init_pc.get("verified")),
+                            "diverged_pages": diverged_pgs,
+                            "story_sync_status": sync_st,
+                            "stale_pages": [],
+                            "reason": "deck_modified_via_update_page_since_initial_preview",
+                        }
+                    elif isinstance(pc, dict) and pc.get("verified") is True:
+                        preview_layer = {
+                            "status": "passed",
+                            "consistency": pc.get("status", "verified"),
+                            "initial_preview_verified": True,
+                            "diverged_pages": [],
+                            "story_sync_status": sync_st,
+                            "stale_pages": [],
+                            "reason": None,
+                        }
+                    elif isinstance(pc, dict) and pc:
+                        preview_layer = {
+                            "status": "skipped",
+                            "consistency": pc.get("status", "unverified_legacy_manifest"),
+                            "initial_preview_verified": False,
+                            "unverified_parts": list(pc.get("unverified_parts") or []),
+                            "story_sync_status": sync_st,
+                            "stale_pages": [],
+                            "reason": pc.get("message") or "legacy_preview_missing_digests",
+                        }
+                    else:
+                        preview_layer = {"status": "skipped", "reason": "story_lock_missing_preview_consistency"}
+        except (OSError, ValueError):
+            preview_layer = {"status": "skipped", "reason": "unreadable_story_lock"}
+
+    st_html = tier_status["structural_html"]
+    st_shot = tier_status["browser_screenshots"]
+    html_skipped = [f"browser_screenshots({st_shot.get('reason')})"] if st_shot["status"] == "skipped" else []
+    if st_html["status"] == "failed" or st_shot["status"] == "failed":
+        html_layer_status = "failed"
+    elif st_shot["status"] == "skipped":
+        html_layer_status = "degraded_static_only"
+    else:
+        html_layer_status = st_html["status"]
+    html_stage_layer: dict[str, Any] = {
+        "status": html_layer_status,
+        "mode": f"browser-{st_shot.get('engine') or 'cdp'}" if st_shot["status"] == "passed" else "static-only",
+        "structural_html": st_html["status"],
+        "browser_screenshots": st_shot["status"],
+        "skipped_checks": html_skipped,
+    }
+
+    pptx_subkeys = ("structural_pptx", "pptx_text_parity", "pptx_media_parity", "pptx_transition_parity")
+    pptx_skipped = [f"{k}({tier_status[k].get('reason')})" for k in pptx_subkeys if k in tier_status and tier_status[k]["status"] == "skipped"]
+    st_pptx = tier_status["structural_pptx"]
+    if st_pptx["status"] == "skipped":
+        pptx_layer: dict[str, Any] = {
+            "status": "skipped",
+            "compile_mode": None,
+            "exact_dom_geometry": False,
+            "reason": st_pptx.get("reason"),
+            "skipped_checks": pptx_skipped,
+        }
+    else:
+        any_pptx_fail = any(tier_status.get(k, {}).get("status") == "failed" for k in pptx_subkeys)
+        pptx_layer = {
+            "status": "failed" if any_pptx_fail else "passed",
+            "compile_mode": actual_pptx_mode,
+            "exact_dom_geometry": bool(pptx_fidelity and pptx_fidelity.get("exact_dom_geometry")),
+            "reason": None if not any_pptx_fail else "pptx_audit_or_parity_failed",
+            "skipped_checks": pptx_skipped,
+        }
+
+    verification_layers: dict[str, Any] = {
+        "preview": preview_layer,
+        "html_stage": html_stage_layer,
+        "pptx_structure": pptx_layer,
+        "office_render": dict(tier_status["soffice_pptx_render"]),
+    }
+
+    if preview_layer.get("status") == "failed" and not any("partial_stale" in i or "preview" in i.lower() for i in issues):
+        issues.append(f"preview verification layer failed: {preview_layer.get('reason') or preview_layer.get('consistency')}")
     ok = len(issues) == 0
     passed_list = [k for k, v in tier_status.items() if v["status"] == "passed"]
     skipped_list = [f"{k}({v['reason']})" for k, v in tier_status.items() if v["status"] == "skipped"]
@@ -441,6 +584,7 @@ def verify_deliverables(
         "pptx_slide_count": pptx_report["slide_count"] if pptx_report else None,
         "predicted_pptx_mode": predicted_pptx_mode,
         "actual_pptx_mode": actual_pptx_mode,
+        "pptx_fidelity": pptx_fidelity,
         "step_expansion": step_expansion_meta,
         "canvas": {"width": cw, "height": ch},
         "verified_tiers": verified_tiers,
@@ -449,6 +593,7 @@ def verify_deliverables(
             if t in tier_status and tier_status[t]['status'] == 'skipped'
         ],
         "tier_status": tier_status,
+        "verification_layers": verification_layers,
         "delivery_summary": delivery_summary,
         "pptx_audit": pptx_report,
         "pptx_text_parity": text_parity,
@@ -501,12 +646,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(rep, ensure_ascii=False, indent=2))
     else:
+        vl = rep.get("verification_layers") or {}
+        l_str = ",".join(f"{k}:{(vl.get(k) or {}).get('status', 'unknown')}" for k in ("preview", "html_stage", "pptx_structure", "office_render"))
         print(
             f"verify_deck: verification_ok={rep['verification_ok']} slides={rep['slide_count']} "
-            f"tiers={','.join(rep['verified_tiers'])} issues={len(rep['issues'])}"
+            f"layers=[{l_str}] tiers={','.join(rep['verified_tiers'])} issues={len(rep['issues'])}"
         )
         for iss in rep["issues"]:
             print(f"  [ISSUE] {iss}", file=sys.stderr)
+        for wrn in rep["warnings"]:
+            print(f"  [WARN] {wrn}", file=sys.stderr)
     return 0 if rep["verification_ok"] else 1
 
 

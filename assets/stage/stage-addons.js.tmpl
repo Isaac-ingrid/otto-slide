@@ -147,7 +147,7 @@
       }}
 
       function toggleEditMode(force) {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
         if (presenterMode || overviewOpen || lightboxOpen || blackoutOpen) {{
           if (force !== false) return false;
         }}
@@ -169,6 +169,7 @@
 
       function buildExportedHtml() {{
         const clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll('canvas.trail-surface').forEach(el => el.remove());
         clone.removeAttribute('style');
         clone.querySelectorAll('[contenteditable], [spellcheck], [data-proof-orig]').forEach((el) => {{
           el.removeAttribute('contenteditable');
@@ -195,13 +196,23 @@
         if (cBody) {{
           cBody.removeAttribute('style');
           cBody.classList.remove('edit-mode', 'capture-mode', 'presenter-mode');
+          cBody.className = cBody.className.replace(/\bhas-webgl-\S+/g, '').replace(/\s{{2,}}/g, ' ').trim();
+          if (!cBody.className) cBody.removeAttribute('class');
+          const firstSlide = clone.querySelector('#deck-stage > .slide');
+          if (firstSlide) {{
+            if (firstSlide.dataset.polarity) cBody.setAttribute('data-polarity', firstSlide.dataset.polarity);
+            if (firstSlide.dataset.bg) cBody.setAttribute('data-bg', firstSlide.dataset.bg);
+          }}
         }}
-        const ovStyle = clone.querySelector('#deck-overview-id-styles');
-        if (ovStyle) ovStyle.remove();
+        clone.querySelectorAll('[data-otto-ambient-canvas], [data-otto-pointer-glow], #deck-overview-id-styles').forEach((n) => n.remove());
         ['#deck-overview-grid', '#deck-lightbox-content', '#presenter-current-inner', '#presenter-next-inner'].forEach((sel) => {{
           const box = clone.querySelector(sel);
-          if (box) box.innerHTML = '';
+          if (box) {{ box.innerHTML = ''; box.removeAttribute('style'); }}
         }});
+        const cEditBtn = clone.querySelector('#deck-edit-btn');
+        if (cEditBtn) cEditBtn.setAttribute('aria-pressed', 'false');
+        const cProofCnt = clone.querySelector('#deck-proof-count');
+        if (cProofCnt) cProofCnt.textContent = '0 处修改';
         const cStage = clone.querySelector('#deck-stage');
         if (cStage) {{
           cStage.removeAttribute('style');
@@ -209,8 +220,10 @@
           Array.from(cStage.querySelectorAll('.slide')).forEach((sl, idx) => {{
             sl.classList.toggle('is-active', idx === 0);
             sl.classList.remove('is-leaving', 'is-entering', 'has-focus-active', 'has-seam-pending');
-            sl.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused, .is-callout-hidden, .is-callout-active').forEach((n) => {{
-              n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused', 'is-callout-hidden', 'is-callout-active');
+            sl.querySelectorAll('.is-step-hidden, .is-focus-dimmed, .is-focused, .is-callout-hidden, .is-callout-active, .is-pg-hover').forEach((n) => {{
+              n.classList.remove('is-step-hidden', 'is-focus-dimmed', 'is-focused', 'is-callout-hidden', 'is-callout-active', 'is-pg-hover');
+              n.style.removeProperty('--pg-lx');
+              n.style.removeProperty('--pg-ly');
             }});
           }});
         }}
@@ -328,7 +341,7 @@
       }}
 
       function toggleBlackout(force, fromSync) {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
         if (editMode) toggleEditMode(false);
         blackoutOpen = typeof force === 'boolean' ? force : !blackoutOpen;
         if (blackoutEl) {{
@@ -342,7 +355,7 @@
 
       function openLightbox(targetEl) {{
         if (!targetEl || !lightboxEl || !lightboxContent) return false;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed') || presenterMode || editMode) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed') || presenterMode || editMode) return false;
         const active = slides[currentIndex];
         lightboxContent.innerHTML = '';
         if (active) {{
@@ -409,7 +422,7 @@
       }}
 
       function openPresenter() {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
         if (editMode) toggleEditMode(false);
         if (presenterMode) return true;
         let targetUrl = '?presenter=1';

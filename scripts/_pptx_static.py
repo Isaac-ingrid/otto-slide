@@ -99,6 +99,7 @@ class _StaticDeckParser(HTMLParser):
                 m_url = URL_BG_RE.search(amap.get("style", ""))
                 self.cur_slide = {
                     "slide_number": s_num, "bg_hex": bg_hex, "bg_image": m_url.group(1).strip() if m_url else "",
+                    "bg_alt": amap.get("data-bg-alt", "").strip(),
                     "polarity": amap.get("data-polarity") or "light", "variant": amap.get("data-variant") or "default",
                     "ambient_slide": amap.get("data-ambient-slide", "").strip().lower(),
                     "notes": amap.get("data-notes", "").strip(), "transition": amap.get("data-transition", "auto"),
@@ -138,7 +139,7 @@ class _StaticDeckParser(HTMLParser):
             elif "page-num" in classes:
                 self._header_role = "page"
             elif tag_l == "img" and amap.get("src"):
-                self.cur_slide["elements"].append({"kind": "image", "src": amap["src"], "x": 112.0, "y": 54.0, "w": 120.0, "h": 42.0})
+                self.cur_slide["elements"].append({"kind": "image", "src": amap["src"], "alt": amap.get("alt", "").strip(), "x": 112.0, "y": 54.0, "w": 120.0, "h": 42.0})
             return
 
         if tag_l == "svg" and self.cur_svg is None:
@@ -154,6 +155,7 @@ class _StaticDeckParser(HTMLParser):
             r_op = self._div_opacity() * (_parse_num(props.get("opacity"), 1.0) if "opacity" in props else 1.0)
             svg_obj = {
                 "kind": "svg", "hidden": False, "is_icon": bool(amap.get("data-icon")),
+                "is_overlay": amap.get("data-overlay", "").strip().lower() == "true",
                 "inline_parent": self.cur_text_block is not None, "classes": classes, "props": props,
                 "attr_w": amap.get("width", ""), "attr_h": amap.get("height", ""),
                 "vb": vb_nums, "primitives": [], "morph_id": amap.get("data-morph-id", "").strip(),
@@ -244,7 +246,9 @@ class _StaticDeckParser(HTMLParser):
 
         if tag_l == "img" and amap.get("src"):
             self.cur_slide["elements"].append({
-                "kind": "image", "src": amap["src"], "x": _parse_num(props.get("left"), 1080.0), "y": _parse_num(props.get("top"), self.cur_slide["_cursor_y"]),
+                "kind": "image", "src": amap["src"], "alt": amap.get("alt", "").strip(),
+                "light_trail": amap.get("data-light-trail", ""),
+                "x": _parse_num(props.get("left"), 1080.0), "y": _parse_num(props.get("top"), self.cur_slide["_cursor_y"]),
                 "w": _parse_num(props.get("width") or amap.get("width"), 640.0), "h": _parse_num(props.get("height") or amap.get("height"), 420.0),
                 "morph_id": amap.get("data-morph-id", "").strip(),
             })
