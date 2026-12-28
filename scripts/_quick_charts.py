@@ -31,7 +31,7 @@ def period_order(labels):
     return len({(unit,bool(year)) for unit,year,_ in groups})==1 and all(a<b for a,b in zip(groups,groups[1:]))
 
 
-def simple_chart(rows):
+def simple_chart(rows, *, prefer_line=False):
     """Chart only short, dense matrices with comparable positive values."""
     if not 4<=len(rows)<=7 or len(rows[0]) not in (2,3):
         return
@@ -42,7 +42,7 @@ def simple_chart(rows):
     if any(not s or len(s)>8 or re.search("编号|电话|编码|日期|号码|邮编|身份证|序号",s) for s in rows[0][1:]):
         return
     nums=[v for r in rows[1:] for v in r[1:]]
-    if len(rows[0])==2 and not re.search("量|金额|人|次数|率|满意度|完成度|活跃度|覆盖度|指数|占比|额|销量|件|元|成本|总数|数量|营收|成绩|数|时长|销量|占比|收入|得分|支出|费用|预算|利润|价格|家|单价|台|户",rows[0][1]):
+    if len(rows[0])==2 and not re.search("客流|访问|量|金额|人|次数|率|满意度|完成度|活跃度|覆盖度|指数|占比|额|销量|件|元|成本|总数|数量|营收|成绩|数|时长|销量|占比|收入|得分|支出|费用|预算|利润|价格|家|单价|台|户",rows[0][1]):
         return
     if not all(re.fullmatch(r"(?:0|[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})(?:\.\d{1,2})?%?",v) for v in nums):
         return
@@ -54,6 +54,8 @@ def simple_chart(rows):
             re.search("20\\d{2}|预计|实际|完成",rows[0][2])):
             return
     periods=period_order([r[0] for r in rows[1:]])
+    if periods is None and re.match(r"^(?:季度|月份|日期|时间|年度)",rows[0][0]):
+        return
     if periods is False or (not periods and any(len(r[0])>6 for r in rows[1:])):
         return
     if len(rows[0])==3:
@@ -63,7 +65,7 @@ def simple_chart(rows):
             return
     if not periods and len(rows[0])==2 and re.search("编号|电话|邮编|编码",rows[0][0]):
         return
-    if periods and (len(rows[0])==2 or all(number(r[2])>number(r[1]) for r in rows[1:]) or
+    if periods and (prefer_line or len(rows[0])==2 or all(number(r[2])>number(r[1]) for r in rows[1:]) or
                     all(number(r[2])<number(r[1]) for r in rows[1:])):
         return "trend"
     if len(rows)<=5 and max(len(v) for v in nums)<=6:
@@ -96,7 +98,7 @@ def chart_kind(rows):
     if len(rows[0]) != 3 or rows[-1][0] in ("合计", "总计"):
         return None
     if first.startswith(("季度", "月份")):
-        return "trend" if all(v[1] > v[0] for v in vals) else None
+        return "trend" if period_order([r[0] for r in rows[1:]]) and all(v[1] > v[0] for v in vals) else None
     return "comparison" if len(vals) <= 4 and max(max(v) for v in vals)<100000 else None
 
 
@@ -132,6 +134,10 @@ def chart_data(page, key, theme):
     step = 10**max(0, math.floor(math.log10(max(map(max,values)) or 1))-1)
     low = int(min(map(min, values))*.85//step)*step if mode == "trend" else 0
     high = max(map(max, values))*1.17
+    if mode=="trend" and len(values)>1:
+        # Leave room for the lower data label, even on charts starting near zero.
+        minimum = min(map(min, values))
+        low = min(low, minimum - (high-minimum)*.27)
     if mode=="trend" and len(values)==1:
         colors[0]=theme["accent"]
         bottom,top=min(values[0]),max(values[0])
@@ -256,7 +262,7 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
                 cy=py(v)
                 points.append((cx,cy))
                 decorations.append(f'<circle {motion} cx="{cx}" cy="{cy}" r="11" fill="{colors[j]}"/>')
-                ty=cy-65 if len(values)==1 or v>=values[1-j][i] else cy+18
+                ty=cy-65 if len(values)==1 or (v,j)>(values[1-j][i],1-j) else cy+18
                 tw=round(step*.88)
             elif mode=="comparison":
                 bw=round(step*.27)
@@ -385,8 +391,18 @@ def native_charts(path, pages, key, theme):
             dl=series.data_labels
             dl.show_value=True
             dl.number_format=fmt
-            dl.position=(XL_LABEL_POSITION.ABOVE if len(values)==1 or values[j][0]>=values[1-j][0] else XL_LABEL_POSITION.BELOW) if mode=="trend" else (
-                XL_LABEL_POSITION.CENTER if mode=="bridge" else XL_LABEL_POSITION.OUTSIDE_END)
+            if mode=="trend":
+                above = len(values)==1 or (values[j][0],j) > (values[1-j][0],1-j)
+                dl.position = XL_LABEL_POSITION.ABOVE if above else XL_LABEL_POSITION.BELOW
+            else:
+                dl.position = XL_LABEL_POSITION.CENTER if mode=="bridge" else XL_LABEL_POSITION.OUTSIDE_END
+            if mode=="trend" and len(values)==2:
+                # The higher series can change from one month to the next.
+                for i, value in enumerate(values[j]):
+                    above = (value,j) > (values[1-j][i],1-j)
+                    pos = XL_LABEL_POSITION.ABOVE if above else XL_LABEL_POSITION.BELOW
+                    if pos != dl.position:
+                        series.points[i].data_label.position = pos
             dl.font.size=Pt(15 if mode=="comparison" else 17)
             dl.font.bold=bool(j)
             dl.font.color.rgb=rgb(theme["bg"] if mode=="bridge" else theme["accent"] if j else theme["ink_muted"])

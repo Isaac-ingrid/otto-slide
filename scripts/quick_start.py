@@ -1,5 +1,7 @@
 """Generate an offline deck from a brief and optional UTF-8 outline."""
 import argparse
+import sys
+from _first_run import DEMO, DEMO_BRIEF, installation, prepare_charts
 from copy import deepcopy
 import math
 import shutil
@@ -657,7 +659,11 @@ def build(folder, key, plan, brand=None, *, template=None, media=None):
             raise ValueError(result["audit"])
         if result["mode"]!="dom-cdp":
             break
-        errors=check_layout(html,len(pages))
+        try:
+            errors=check_layout(html,len(pages))
+        except (TimeoutError, OSError, RuntimeError) as exc:
+            result["warnings"].append(f"浏览器版式检查未完成（{type(exc).__name__}），请在 HTML 中核对换行和重叠。")
+            break
         if not errors:
             break
         if attempt==2:
@@ -669,19 +675,22 @@ def build(folder, key, plan, brand=None, *, template=None, media=None):
             page.pop("lead_photo",None)
             page.pop("insight",None)
             page.setdefault("fixes",[]).append("实测发现溢出或重叠，已调整字号并重新排版")
-    chart_count = native_charts(pptx, pages, key, theme)
+    chart_count = 0 if plan.get("chart_warning") else native_charts(pptx, pages, key, theme)
     finish_pptx(pptx, key, MOTIONS[plan["motion"]], pages, theme, anchors, slides)
     if source_data != [(i,p["layout"],p["lines"]) for i,p in enumerate(pages)
                        if p["layout"] in ("table",*CHARTS)]:
         raise ValueError("排版过程中表格或图表数据发生变化，已停止交付")
+    expected_charts = sum(p["layout"] in CHARTS for p in pages)
+    if chart_count and chart_count != expected_charts:
+        raise ValueError(f"计划生成 {expected_charts} 张原生图表，实际只有 {chart_count} 张。")
     checked=verify_native_content(pptx,pages,require_native=bool(chart_count))
     audit = audit_compiled_pptx(pptx, expected_slides=len(pages), expected_w_emu=1920*EMU_PER_PX,
                                 expected_h_emu=1080*EMU_PER_PX)
     if not audit["ok"]:
         raise ValueError(audit)
-    warnings = lint["warnings"] + result["warnings"]
+    warnings = lint["warnings"] + result["warnings"] + plan.get("request_warnings", [])
     if not chart_count and any(p["layout"] in CHARTS for p in pages):
-        warnings.append("缺少 python-pptx，图表保留为可编辑图形和文字")
+        warnings.append(plan.get("chart_warning") or "缺少 python-pptx，图表保留为可编辑图形和文字")
     if result["mode"] != "dom-cdp":
         warnings.append("未执行 CDP 页面重叠检查")
     return dict(theme=key, mode=result["mode"], native_charts=chart_count, verified_values=checked, warnings=warnings)
@@ -769,6 +778,8 @@ def comparison(out, plan, *, embed_previews=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--demo", action="store_true", help="用内置书店数据生成三页样稿")
+    parser.add_argument("--install-charts", action="store_true", help="若需要原生图表，在当前 Python 中安装缺少的 python-pptx")
     parser.add_argument("--brief", default="")
     parser.add_argument("--content", type=Path)
     parser.add_argument("--out-dir", type=Path, default=Path("quick-deck"))
@@ -789,6 +800,14 @@ def main(argv=None):
     parser.add_argument("--forget", action="store_true")
     parser.add_argument("--fresh", action="store_true")
     args = parser.parse_args(argv)
+    if args.demo:
+        if args.content or args.brief or args.template or args.remember or args.forget:
+            parser.error("--demo 只使用内置示例数据，不与自有材料、模板或偏好写入混用")
+        args.content, args.brief, args.fresh = DEMO, DEMO_BRIEF, True
+        args.theme = args.theme or "consult"
+    skill = installation()
+    if not skill["ready"]:
+        parser.error("请使用 Python 3.10+，并确认已安装完整 Skill。缺失文件：" + "、".join(skill["missing"]))
     if args.template and (args.theme or args.style!="自动" or args.compare or args.compare_business or
                           args.compare_visual or args.compare_all or args.remember or args.forget):
         parser.error("--template 与选主题、比较及记忆开关不能同时使用，请用 templates.py preview 查看方案")
@@ -835,6 +854,11 @@ def main(argv=None):
     if args.plan_only:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
+    if any(p["layout"] in CHARTS for p in plan["pages"]):
+        issue = prepare_charts(args.install_charts)
+        if issue:
+            plan["chart_warning"] = issue + " 本次保留可编辑的图形和文字，无内嵌工作簿。"
+            print(plan["chart_warning"], file=sys.stderr, flush=True)
     with staged_output(args.out_dir) as run:
         # A measured line wrap in one layout must not change the others.
         out = run.stage
@@ -875,7 +899,13 @@ def main(argv=None):
         print("提纲草稿，正文待补充")
     for check in plan["checks"]:
         for warning in check["warnings"]:
-            print(check["theme"], warning)
+            if warning != plan.get("chart_warning"):
+                print(check["theme"], warning)
+    if args.demo:
+        if not args.compare:
+            print(out / "slides.pptx")
+        print(f"已检查 {len(plan['pages'])} 页 · 原生表格 {sum(p['layout']=='table' for p in plan['pages'])} 张"
+              f" · 已核对图表数据 {plan['checks'][0]['verified_values']} 个")
 
 
 if __name__ == "__main__":

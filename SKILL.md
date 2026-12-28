@@ -19,10 +19,13 @@ metadata:
 
 ### 1. 需求：探测能力与判定工作方式
 
+- **首次试做**。用户要试用内置书店示例时，在用户项目目录运行 `<python> "<SKILL_DIR>/scripts/quick_start.py" --demo`。脚本会检查安装、生成三页并核对数据，不必再询问主题、另写大纲或下载素材。只有用户同意安装依赖时才追加 `--install-charts`，它只在需要且缺包时调用当前解释器的 pip。没有安装授权也能出稿，缺少工作簿时说明限制。交付打印路径下的 HTML 和 PPTX。用户给出自己的材料时走常规流程。
+- **核对要求**。保留用户原话中的页码、图表和表格要求，随 `--brief` 传入。先检查 `doctor.py --json` 的 `skill.ready` 和 `chart_workbooks`。生成后检查 `plan.json` 中的 `request_warnings`、`checks[].warnings`、`native_charts` 和 `verified_values`。书店样稿应有三页、一个含 8 个数据点的原生折线图和一张原生表格。出现缺页、缺图或缺工作簿时先检查大纲和依赖，能修正就重新生成，仍有差异时明确告知用户。
+
 - **我的模板**。要设计、学习、保存、混搭、管理或套用个人模板时，按[个人模板指南](references/personal-templates.md)操作。新建默认用 `templates.py preview` 看三种方向，选定后用 `save` 或 `import` 入库。选样和快速出稿遇到同名目录会自动编号，交付及复用时以本次命令打印的路径为准。用户已指定方案可直接保存。复用时先查 `templates.py list`，按名称用 `quick_start.py --template`，沿用原始数据和用户配图。用户只是要做 PPT 时直接生成，无需先建模板。
 - **创意风格**。用户点名幻彩光轨、先锋拼贴、落日物语或液态银铬时，直接用 `quick_start.py --theme 中文主题名 --content 大纲.md --out-dir draft`。用户想看变奏版四套同稿，使用 `--style 创意 --compare`，交付 `compare.html`、四套离线 HTML 和原生 PPTX。可按[创意主题说明](references/creative.md)复现八页图书馆样稿。需要在 PPT 内编辑图表数据时，使用装有 python-pptx 的解释器并核对 plan.json 的 native_charts 和 verified_values。
 
-- 先静默运行 `<python> "<SKILL_DIR>/scripts/doctor.py" --json`，确认 `predicted_pptx_mode`（`dom-playwright` / 免包本机浏览器 `dom-cdp` / 无浏览器 `static-ooxml`）、`tier1_media_ready`（`Pillow`）与生图通道状态。
+- 常规流程静默运行一次 `<python> "<SKILL_DIR>/scripts/doctor.py" --json`，同时确认 `predicted_pptx_mode`（`dom-playwright` / 免包本机浏览器 `dom-cdp` / 无浏览器 `static-ooxml`）、`tier1_media_ready`（`Pillow`）与生图通道状态。
 - **默认替用户选一套**。先读材料，优先遵守用户指定的品牌、模板、动效与版式。其余按用途判断，工作汇报用咨询公司风，年终述职用瑞士极简，产品发布用苹果式极简，技术分享用石墨钛金，学术研究用冰雾，图文展示用日系无印。无需先列模板目录或要求用户填偏好表。只在用户要求看选项时展示最多三种方向。
 - **普通中文文字和表格稿**。按第 2 步整理真实材料为 UTF-8 大纲，首行 `# 标题`，可选一行副标题，每个 `## 页标题` 下放逐行要点或一张管道表格。运行 `<python> "<SKILL_DIR>/scripts/quick_start.py" --brief "用户的场景与偏好" --content outline.md --out-dir draft`，读取 `plan.json` 并核验正文、换行与导出。用户要求同稿对比时加 `--compare`。单独对照六套商务主题时用 `--compare-business`。单独对照九套视觉主题时用 `--compare-visual`。封面采用无字背景，核心数字页保留编辑对象，用户原有主图优先。明确要看六套商务和九套视觉主题全套对照时改用 `--compare-all`，交付 `compare.html` 和各主题子目录。该模式按同一份分页稿分别量测，默认仍只推荐少量主题。需要编辑图表工作簿时使用装有 python-pptx 的解释器，核对各套的 native_charts 和 verified_values。偏好均可省略，支持 `--style`、`--density`、`--transition`、`--motion`，指定主题用 `--theme`。缺少事实时仅生成待补提纲，不能当作正式成稿交付。
 - **分别控制翻页和页内动效**。用户说“不要转场”“翻页硬切”只加 `--transition 无`，保留页内动效。说“页内不要动”只加 `--motion 无`。说“只保留转场”时确保转场开启，原先关闭可用 `--transition 标准`。说“完全静态”“关闭所有动画”才同时设置 `--transition 无 --motion 无`。只修改用户提到的部分，明确的局部要求优先。转场可选无、轻量、标准、增强、淡入淡出或推入。页内动效可选无、轻量、标准或增强。核对 `plan.json` 的 `transition` 和 `motion`。HTML 与可编辑 PPTX 共用每页的转场类型、时长和内容节奏。
@@ -100,4 +103,4 @@ metadata:
 
 内置 19 套主题的压缩底图，支持用户提供的图片。高清底图、原尺寸摄影示例和 PPTX 循环光效 GIF 可从
 [完整版](https://github.com/Isaac-ingrid/otto-slide) 获取。创意主题保留 HTML 动效、PPTX 静态底图和原生入场动画。
-使用原生图表前，在运行脚本的 Python 环境执行 python -m pip install python-pptx。
+在 Skill 目录运行 `python scripts/quick_start.py --demo` 即可检查安装并生成三页书店样稿。需要图表工作簿时加上 `--install-charts`，允许在当前 Python 环境中按需安装 python-pptx。

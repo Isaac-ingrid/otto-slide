@@ -23,6 +23,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import _runtime_utils as ru
+from _first_run import installation, workbook_status
 
 
 def _probe_pkg(module_name: str, dist_name: str) -> dict[str, Any]:
@@ -76,11 +77,15 @@ def collect_environment_report() -> dict[str, Any]:
         image_api_status = "unconfigured"
 
     has_pillow = pkgs["pillow"]["installed"]
+    skill = installation()
+    charts = workbook_status()
     return {
-        "ok": py_ok,
+        "ok": py_ok and skill["ready"],
+        "skill": skill,
+        "chart_workbooks": charts,
         "python_version": platform.python_version(),
         "platform": sys.platform,
-        "probe_level": "static-discovery (live browser launch verified at compile/verify time)",
+        "probe_level": "local discovery and workbook test (browser verified at export)",
         "tier0_ready": py_ok,
         "tier1_media_ready": has_pillow,
         "tier1_pptx_ready": has_builtin_pptx,
@@ -130,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         print(f"otto-slide doctor (Python {report['python_version']} on {report['platform']})")
+        print("  Skill files:", "READY" if report["skill"]["ready"] else report["skill"])
+        print("  Editable chart workbooks:", report["chart_workbooks"])
         print(f"  Tier 0 (stdlib HTML / WCAG / SVG / PPTX-extract): {'READY' if report['tier0_ready'] else 'FAIL'}")
         print(f"  Tier 1 Media (Pillow):                            {'READY' if report['tier1_media_ready'] else 'MISSING'}")
         print(f"  Tier 1 Native PPTX ({report['pptx_mode']}):      {'READY' if report['tier1_pptx_ready'] else 'MISSING'}")
