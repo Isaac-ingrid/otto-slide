@@ -6,15 +6,17 @@
 
 [中文安装指南](https://isaac-ingrid.github.io/otto-slide/) · [轻量包 · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [三页可编辑样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
 
-第一次使用建议装轻量版。保留 19 套主题、原生图表和页内动效，底图和示例照片经过压缩。需要高清图片和创意主题的 PPTX 循环光效时请用完整版。
+第一次用，装轻量版就可以。19 套主题、原生图表和页内动画都在，背景图和示例照片做了压缩。如果需要高清图片，或想在 PPTX 里看创意主题的循环光效，请下载完整版。
 
-**把中文大纲交给 Agent，拿到能直接放映的离线 HTML 和可继续编辑的 PPTX。** 同一份[年度工作总结与计划](./assets/annual/review.md)，这里提供 **19 套完整样稿**，每套 12 页。示例数据为虚构。
+把中文大纲发给 Agent，otto-slide 会生成两份文件。**离线 HTML 可以直接放映，PPTX 里的文字、图表和表格可以继续改。**
+
+下面的 **19 套样稿** 用的是同一份[年度工作总结与计划](./assets/annual/review.md)。每套 12 页，数据均为虚构。
 
 [下载咨询版 PPTX](./docs/showcase/consult.pptx?raw=true) · [查看视觉主题](#九套视觉主题) · [查看创意主题](#四套创意主题) · [用自己的材料试做](#用自己的材料试做) · [保存个人模板](#我的模板)
 
 ![日系无印和钴蓝的 HTML 放映对比，从封面切入核心数字、季度折线图和流程图](./docs/showcase/motion.gif)
 
-左边是**日系无印**，右边是**钴蓝**。同一组数字，版式、图文位置和出场顺序各有不同。上方动图来自 HTML 放映，下方封面与内页来自 WPS 打开的实际 PPTX。
+左边是**日系无印**，右边是**钴蓝**。两边的数据一样，可以对照着看图和文字放在哪儿、谁先出现。上面是 HTML 放映时的动图，下面的封面和内页是用 WPS 打开 PPTX 后截的图。
 
 ## 六套商务主题
 
@@ -27,11 +29,11 @@
 
 ## 改一个数字，看折线怎么变
 
-打开[咨询版](./docs/showcase/consult.pptx?raw=true)第 **3** 页，选中折线图，点「编辑数据」，把工作簿 `C5` 的 `3600` 改成 `3900`。看右上角的末点和数据标签。左侧是工作表数值示意，右侧是改动前后用 WPS 渲染的图表局部。
+打开[咨询版](./docs/showcase/consult.pptx?raw=true)第 **3** 页，选中折线图，点「编辑数据」，把工作簿 `C5` 的 `3600` 改成 `3900`。绿色折线的最后一个点会往上移，旁边的数字也会变。动图左边是工作表示意，右边是 WPS 里改动前后的图表局部。
 
 ![把第四季度预计营收从 3600 万元调至 3900 万元，绿色折线末点上移，标签随之更新](./docs/showcase/edit-data.gif)
 
-- **改文字**　封面标题和各页解读是独立文本框。改完图表数据，记得同步核对标题、解读和其他页的合计。要一起更新 HTML，请改源稿后重新生成。
+- **改文字**　封面标题和各页解读是独立文本框。改了图表数据，标题和说明还得单独改。也别忘了核对其他页的合计。如果 HTML 也要更新，请改好原稿后重新生成。
 - **改表格**　第 **5** 页和第 **11** 页是原生表格，可以改数字、插行、调列宽。
 - **改图表**　第 **3、4、9** 页分别是折线、分组柱形和瀑布图，均带内嵌工作簿。瀑布图用堆积柱形图实现。封面背景为 AI 生成的无字图片，可整张替换。
 
@@ -46,7 +48,7 @@
 
 ![九套封面的同稿对照，按下方下载链接从左到右、从上到下排列](./docs/showcase/visual.jpg)
 
-按上图顺序下载完整 PPTX。括号里是指定单套生成时用的 `--theme` 参数。
+下面的下载链接和上图一一对应。只想生成其中一套时，把链接旁的英文名填在 `--theme` 后面。
 
 | 左 | 中 | 右 |
 |---|---|---|
@@ -67,7 +69,7 @@
 
 [幻彩光轨](./docs/showcase/light-trails.pptx?raw=true) · [先锋拼贴](./docs/showcase/avant-collage.pptx?raw=true) · [落日物语](./docs/showcase/sunset-story.pptx?raw=true) · [液态银铬](./docs/showcase/liquid-chrome.pptx?raw=true)
 
-打开 PPTX 放映模式，分别看流动光轨、纸张贴入、日照变化和金属扫光。HTML 翻页时就启动页内动画，PPTX 用短转场衔接原生动画，具体表现会随播放器而异。
+在 PPTX 里点放映，就能看到光轨流动、纸张贴上来、日光明暗变化，或是一道光掠过金属表面。HTML 翻页时，页内动画就开始了。PPTX 先短暂转场，再播放原生动画。不同播放器的效果可能略有差别。
 
 ## 用自己的材料试做
 
@@ -75,18 +77,18 @@
 npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-用支持 Skills 的 Agent [安装 otto-slide](#快速开始与安装)，附上季度数据和指标表，复制这段话。
+在支持 Skills 的 Agent 里[装好 otto-slide](#快速开始与安装)，新建对话，把季度数据、指标表和下面这段话一起发过去。
 
-> 用 otto-slide 做三页中文汇报，分别做封面、季度折线图和指标表。保留原始数字和单位。不要转场，保留页内动效。交付离线 HTML 和可编辑的 PPTX。请检查图表是否带工作簿、表格能否逐格修改。
+> 请用 otto-slide 做三页中文汇报。首页放封面，后面两页分别放季度折线图和指标表。数字和单位照原稿。不要转场，保留页内动画。给我离线 HTML 和可编辑的 PPTX。做完请检查图表有没有附带工作簿，表格里的每个单元格能不能改。
 
-也可以在仓库根目录用相同大纲和默认署名试跑。使用 Python 3.10+，建议安装 Chrome 或 Edge 做排版量测。要导出原生图表，先在运行脚本的 Python 环境里安装 `python-pptx`。
+如果想用上面的年报大纲和默认署名试一次，在仓库根目录运行下面的命令。需要 Python 3.10+，建议安装 Chrome 或 Edge 来检查排版。要导出原生图表，先在运行脚本的 Python 环境里安装 `python-pptx`。
 
 ```sh
 python -m pip install python-pptx
 python scripts/quick_start.py --fresh --content assets/annual/review.md --theme consult --out-dir report
 ```
 
-打开 `report/slides.pptx` 或 `report/index.html`。分享 HTML 时保留旁边的 `media/`。把 `--theme consult` 换成 `--compare-business` 可同步比较全部六套商务主题，换成 `--compare-visual` 可比较九套视觉主题，入口为 `report/compare.html`。
+生成后打开 `report/slides.pptx` 或 `report/index.html`。把 HTML 发给别人时，记得把同目录的 `media/` 文件夹一起发过去。把 `--theme consult` 换成 `--compare-business` 可同步比较全部六套商务主题，换成 `--compare-visual` 可比较九套视觉主题，入口为 `report/compare.html`。
 
 <p align="center">
   <a href="#快速开始与安装">快速开始与安装</a> |
@@ -99,7 +101,7 @@ python scripts/quick_start.py --fresh --content assets/annual/review.md --theme 
 
 ## 我的模板
 
-可以直接告诉 Agent “我喜欢暖白底、墨绿色和克制的动效，做三种方案。选好后保存成我的月报模板。” 也可以附上参考 PPTX 或截图。默认先看封面、核心数字、图表和图文四页。选定后可以继续说 “用第二套的封面，第三套的图表，存成松墨年报”。
+可以直接告诉 Agent “我喜欢暖白底、墨绿色和克制的动效，做三种方案。选好后保存成我的月报模板。” 也可以附上参考 PPTX 或截图。Agent 会先做四页给你挑，分别是封面、核心数字、图表和图文页。看完可以接着说 “用第二套的封面，第三套的图表，存成松墨年报”。
 
 ```sh
 python scripts/templates.py preview --brief "暖白底，墨绿色，苹果式极简，动效克制" --out-dir choices
@@ -109,7 +111,7 @@ python scripts/quick_start.py --template 松墨年报 --content assets/annual/re
 
 已有同名目录时会自动另存为 `choices-002` 等新目录，原文件保留。请按命令打印的实际路径打开预览，并从同一目录选择 `1.json`、`2.json` 或 `3.json`。换用 `--brand` 后，公司名、页脚和标志只取自新品牌文件。
 
-[下载松墨年报样式](./assets/annual/pine.otto.json?raw=true)。打开 `choices/compare.html` 同步对比，或直接下载选好的组合，把 JSON 交给 Agent 保存。模板按样式规则复用，参考稿不做逐像素复刻。详见[创建、分享与隐私说明](references/personal-templates.md)。
+[下载松墨年报样式](./assets/annual/pine.otto.json?raw=true)。打开 `choices/compare.html` 同步对比，或直接下载选好的组合，把 JSON 交给 Agent 保存。保存的模板会沿用参考稿的样式，细节可能与原稿略有不同。详见[创建、分享与隐私说明](references/personal-templates.md)。
 
 ## 一句话开始
 

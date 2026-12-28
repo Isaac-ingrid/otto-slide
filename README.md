@@ -6,15 +6,17 @@
 
 [Quick start in Chinese](https://isaac-ingrid.github.io/otto-slide/) · [Lightweight ZIP · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [Editable three-slide demo](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
 
-The lightweight edition includes all 19 themes with compressed illustrations. Choose the full checkout for high-resolution images and looping GIFs in creative PPTX exports.
+The lightweight download includes all 19 themes and uses compressed images. Download the full repository if you need high-resolution images or looping GIFs in the creative PPTX themes.
 
-**Give your agent an outline and get an offline HTML presentation plus an editable PPTX.** Compare **19 complete decks** built from the same [Chinese annual report](./assets/annual/review.md). Each has 12 slides and uses fictional retail data.
+Send your outline to your agent. **You can present the HTML offline and edit the text, charts and tables in PowerPoint.**
+
+We used the same [Chinese annual report](./assets/annual/review.md) for all **19 sample decks**. Each has 12 slides and uses fictional retail data.
 
 [Download an editable PPTX](./docs/showcase/consult.pptx?raw=true) · [Visual themes](#nine-visual-themes) · [Creative themes](#four-creative-themes) · [Try your own material](#make-your-own) · [Save a personal template](#personal-templates)
 
 ![Linen and Cobalt Field HTML playback from the cover to a key figure, a quarterly chart and a process](./docs/showcase/motion.gif)
 
-**Linen** on the left and **Cobalt Field** on the right use different compositions and animation sequences for the same figures. The animation shows HTML playback. The cover and interior previews below come from the exported PPTX files opened in WPS.
+Compare where the figures appear and when they come into view in **Linen** (left) and **Cobalt Field** (right). The animation above shows HTML playback. The screenshots below show the exported PPTX files in WPS.
 
 ## Six business themes
 
@@ -27,7 +29,7 @@ The lightweight edition includes all 19 themes with compressed illustrations. Ch
 
 ## Try changing one number
 
-On slide **3** of the [consulting deck](./docs/showcase/consult.pptx?raw=true), select the line chart and choose **Edit Data**. Change cell `C5` from `3600` to `3900`. Watch the last green point and its label. The left side illustrates the worksheet values. The right side shows the chart rendered by WPS before and after the edit.
+On slide **3** of the [consulting deck](./docs/showcase/consult.pptx?raw=true), select the line chart and choose **Edit Data**. Change cell `C5` from `3600` to `3900`. The last point on the green line moves up and its label changes. The animation shows the worksheet values on the left and the chart in WPS on the right.
 
 ![The Q4 forecast changes from 3,600 to 3,900 and the last point moves up with its label](./docs/showcase/edit-data.gif)
 
@@ -77,7 +79,7 @@ npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 
 [Install otto-slide](#quick-start--installation) in a compatible agent, attach your quarterly figures and KPI table, and try this prompt.
 
-> Use otto-slide to create a three-slide report with a cover, a quarterly line chart and a KPI table. Preserve the figures and units. Skip slide transitions and keep the element animations. Deliver offline HTML and an editable PPTX. Check that the chart includes a workbook and each table cell can be edited.
+> Use otto-slide to create a three-slide report with a cover, a quarterly line chart and a KPI table. Keep the original figures and units. Turn off slide transitions but keep the animations on each slide. Save an offline HTML version and an editable PPTX. Check that the chart has an embedded workbook and that I can edit each table cell.
 
 To try the same Chinese outline with the default branding, run these commands from the repository root with Python 3.10+. Chrome or Edge helps measure text. Install `python-pptx` in the same environment for native charts.
 

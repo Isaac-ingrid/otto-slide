@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f9f7f1">
-<title>otto-slide · 中文安装与三页试做</title>
-<meta name="description" content="把中文材料做成离线 HTML 和可编辑 PPTX。下载 1.46 MiB 轻量包，试做一份书店经营汇报。">
+<title>otto-slide · 安装指南和三页 PPT 示例</title>
+<meta name="description" content="用书店的销售数据做一份中文汇报，生成离线 HTML 和可编辑的 PPTX。轻量包只有 1.46 MiB。">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f9f7f1;color:#222821;font:16px/1.68 system-ui,"Microsoft YaHei",sans-serif;--green:#075d4f;--red:#a03d22;--rule:#d9dbd1}
 body,button{font-family:system-ui,"Microsoft YaHei",sans-serif}a{color:var(--green);text-underline-offset:4px}main,header,footer{width:min(1050px,90%);margin:auto}
@@ -39,10 +39,10 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 <main>
 <section class="intro"><div>
 <div class="eyebrow">中文 PPT 制作 · AGENT SKILL</div>
-<h1>先做三页，<br>再换成你的数据。</h1>
-<p class="lead">把大纲交给支持 Skills 的智能体，生成离线 HTML 和可编辑的 PPTX。用一份书店经营数据试试折线图和指标表。</p>
+<h1>用书店的销售数据<br>做三页 PPT</h1>
+<p class="lead">样稿里有封面、季度折线图和一张指标表。你也可以把自己的大纲发给支持 Skills 的智能体，让 otto-slide 生成离线 HTML 和可编辑的 PPTX。</p>
 <div class="actions"><a href="#install" class="btn wide">在电脑上安装 ↓</a><button class="phone" id="share">复制链接，发到电脑</button><a href="demo.pptx" download>下载三页样稿</a></div>
-<p class="note phone">手机可看样稿。请把链接发到电脑安装。微信内下载受限时，点右上角菜单，选择“在浏览器打开”。</p>
+<p class="note phone">手机上可以先看样稿，安装要在电脑上完成。微信里下载不了？点右上角菜单，选“在浏览器打开”。</p>
 <p class="note wide">轻量包 1.46 MiB · 适用 Python 3.10+ · 可离线生成</p>
 </div>
 <div class="deck">
@@ -59,30 +59,32 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 </div><div class="tabs"><button aria-controls="chart" aria-pressed="true">折线图示意</button><button aria-controls="table" aria-pressed="false">指标表示意</button></div>
 </div></section>
 <section class="step" id="install"><div><span class="num">01 / INSTALL</span><h2>安装到当前项目</h2></div><div>
-<p>在电脑上进入项目文件夹，打开终端，粘贴下方命令。按提示选择正在使用的智能体和当前项目。需要 Node.js、Git 和 Python 3.10 以上版本。</p>
+<p>在电脑上打开项目文件夹，启动终端，运行下面的命令。按提示选好智能体，把安装范围设为当前项目。命令需要 Node.js 和 Git，做 PPT 需要 Python 3.10 或更高版本。</p>
 <div class="bar"><code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code><button data-copy="cmd">复制命令</button></div>
 <div class="actions"><button id="fast" hidden>分段下载 · 1.46 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.46 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/codex/quick-start/docs/otto-slide.zip" download>备用下载 ↗</a></div>
-<p class="note" id="progress" role="status"></p><p class="note">网速慢、命令超时或没有 Node.js 和 Git？任选一个下载入口，解压后按下面的方法安装。两种方式选一种即可。</p>
+<p class="note" id="progress" role="status"></p><p class="note">安装命令超时了？可以改用 ZIP。电脑上没装 Node.js 或 Git 也能用这个办法。选一种方式安装就行。</p>
 <details id="manual"><summary>ZIP 安装方法 · 无需 Node.js 和 Git</summary>
-<p>解压后找到含 SKILL.md 的 otto-slide 文件夹。以 Codex 为例，把整个文件夹复制到当前项目的 <code>.agents/skills/</code> 下，缺少目录时先创建。确认文件路径如下，避免多套一层文件夹。</p>
+<p>解压后，找到里面有 SKILL.md 的 otto-slide 文件夹。用 Codex 的话，把这个文件夹整个复制到项目的 <code>.agents/skills/</code> 里。没有这个目录就先建一个。复制后检查一下路径，别多套一层文件夹。</p>
 <pre>.agents/skills/otto-slide/SKILL.md</pre>
-<p>重新打开项目并新建对话。其他智能体请使用其支持的 Skills 目录。已有同名技能时请先备份。</p>
+<p>重新打开项目，新建对话就能用了。其他智能体请用各自的 Skills 目录。已经装过同名技能的话，记得先备份。</p>
 <p>ZIP 的 SHA-256 校验值</p><code id="digest">85c854d9e9dc2bf9ecb349fbbc1332fe6f1efd32be030b5118a1ac3df961cd63</code></details>
 <details><summary>需要在 PPTX 里直接编辑图表数据？</summary>
-<p>在运行 Skill 的 Python 环境中执行下方命令。缺少依赖时，图表使用可编辑的形状和文字，无法打开数据工作簿。</p>
+<p>请在运行 Skill 的 Python 环境里执行下面的命令。没装 python-pptx 也能改图里的形状和文字，但没法打开工作簿改数据。</p>
 <div class="bar"><code id="pip">python -m pip install python-pptx</code><button data-copy="pip">复制命令</button></div>
-<p>如果默认源连接慢，可在允许使用阿里云 PyPI 镜像的环境中单次指定镜像，无需修改全局配置。</p>
+<p>如果下载慢，且你的环境允许用阿里云 PyPI 镜像，可以改用下面这条命令。它只对这次安装生效。</p>
 <div class="bar"><code id="mirror">python -m pip install -i https://mirrors.aliyun.com/pypi/simple python-pptx</code><button data-copy="mirror">复制命令</button></div>
 </details>
-<p class="note">轻量版含 19 套主题、压缩底图和示例缩略图。需要高清背景或 PPTX 循环光效时请用<a href="https://github.com/Isaac-ingrid/otto-slide">完整版</a>。</p>
+<p class="note">轻量版有 19 套主题，背景图做了压缩，示例图片用的是缩略图。如果想用高清背景，或在 PPTX 里看循环光效，请下载<a href="https://github.com/Isaac-ingrid/otto-slide">完整版</a>。</p>
 </div></section>
-<section class="step"><div><span class="num">02 / TRY IT</span><h2>发给智能体试做</h2></div><div>
-<p>在安装好的项目中新建对话，粘贴这段话。第一次试做无需准备材料。</p>
-<blockquote id="example">先检查运行环境中是否有 python-pptx，缺少时请提示我安装。用 otto-slide 做三页中文汇报。标题为「街区书店经营回顾」，请标明以下均为示例数据。
-第 1 页做封面。第 2 页用双折线比较一至四季度销售额，单位万元。2025 年为 102、115、133、152，2026 年为 118、136、158、186。
-第 3 页做原生指标表，依次列出目标和实际。销售额 580 和 598 万元，新会员 2,000 和 2,160 人，复购率 35% 和 38%，活动到场率 85% 和 82%。
-采用咨询风，保留原始数字和单位。不要转场，保留页内动画。交付离线 HTML 和可编辑 PPTX，核对图表工作簿及表格。</blockquote><button data-copy="example">复制试做提示词</button>
-<details><summary>怎么确认安装和导出成功？</summary><p>让智能体确认能读取项目内的 otto-slide/SKILL.md。打开生成的 index.html，用方向键翻页。打开 PPTX，第 2 页选中折线图，点“编辑数据”，把 186 改为 190。再试试修改第 3 页的表格。独立文本框里的解读和 HTML 需要另行更新。</p></details>
+<section class="step"><div><span class="num">02 / TRY IT</span><h2>试做一份汇报</h2></div><div>
+<p>在刚才的项目里新建对话，把下面这段话发过去。书店的数据已经写在里面了。</p>
+<blockquote id="example">请先看看有没有装 python-pptx。如果没装，提醒我安装。
+请用 otto-slide 做一份三页的中文汇报，标题是「街区书店经营回顾」。请注明下面用的都是示例数据。
+第 1 页放封面。
+第 2 页画两条折线，比较两年各季度的销售额，单位是万元。从一季度到四季度，2025 年为 102、115、133、152，2026 年为 118、136、158、186。
+第 3 页用 PPT 原生表格列出各项指标。每行先写目标，再写实际完成值。销售额 580 和 598 万元，新会员 2,000 和 2,160 人，复购率 35% 和 38%，活动到场率 85% 和 82%。
+用咨询公司的汇报风格，数字和单位照原稿。不要转场，保留页内动画。给我离线 HTML 和可编辑的 PPTX。做完请核对图表里的工作簿和表格数据。</blockquote><button data-copy="example">复制这段话</button>
+<details><summary>装好后，怎么试着改数据？</summary><p>先让智能体检查能不能读到项目里的 otto-slide/SKILL.md。打开 index.html，用方向键翻页。再打开书店样稿的 PPTX，在第 2 页选中折线图，点“编辑数据”，把 186 改成 190。看看折线最后一个点，再试着改改第 3 页的表格。图外的标题和说明要单独改，HTML 也要另行更新。</p></details>
 </div></section></main>
 <footer><span>otto-slide　/　MIT</span><a href="https://github.com/Isaac-ingrid/otto-slide/tree/codex/lite">轻量版源码 ↗</a><a href="https://github.com/Isaac-ingrid/otto-slide/issues">反馈问题 ↗</a></footer>
 <div id="msg" role="status"></div>
@@ -114,7 +116,7 @@ fast.onclick=async()=>{
  const bytes=1525912, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
  const sizes=Array(count).fill(0), stop=new AbortController();
  fast.disabled=true;
- statusLine.textContent='正在连接下载站…';
+ statusLine.textContent='正在连接…';
  // A slow HTTP/2 connection can pause one response while others are flowing.
  let timeout;
  function keepAlive(){
@@ -124,7 +126,7 @@ fast.onclick=async()=>{
  function update(){
   keepAlive();
   const pct=Math.floor(sizes.reduce((sum,n)=>sum+n,0)*100/bytes);
-  statusLine.textContent='已下载 '+pct+'%　完成后将自动校验文件。';
+  statusLine.textContent='已下载 '+pct+'%　下载完会自动校验。';
  }
  async function part(i){
   const start=i*block, end=Math.min(start+block,bytes)-1;
@@ -148,12 +150,12 @@ fast.onclick=async()=>{
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([buffer],{type:'application/zip'}));
   link.download='otto-slide.zip'; link.textContent='重新保存 ZIP';
-  statusLine.textContent='校验通过，已请求浏览器保存文件。';
+  statusLine.textContent='文件校验通过。没找到下载的文件？';
   statusLine.append(link);link.click();$('manual').open=true;
   setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},300000);
  }catch(error){
   stop.abort();
-  statusLine.textContent=error.message==='checksum'?'校验失败，已停止保存。请刷新页面重试。':'连接中断或当前网络不支持分段下载。请点普通下载或备用下载。';
+  statusLine.textContent=error.message==='checksum'?'校验失败，已停止保存。请刷新页面重试。':'连接中断，或网络不支持分段下载。请改用普通下载或备用下载。';
  }finally{clearTimeout(timeout);fast.disabled=false}
 };
 </script></body></html>
