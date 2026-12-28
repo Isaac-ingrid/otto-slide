@@ -1,6 +1,14 @@
 # 一份中文年报，19 套可编辑的 PPT
 
-[打开扫码引导页](https://isaac-ingrid.github.io/otto-slide/) · [下载独立二维码](./qr.png)
+[下载三平台发布包 · 5.46 MiB](./social-kit.zip?raw=true) · [打开扫码引导页](https://isaac-ingrid.github.io/otto-slide/) · [下载独立二维码](./qr.png)
+
+| 平台 | 发布稿 | 配图顺序 |
+| --- | --- | --- |
+| 小红书 | [同一份年终总结，我做了19版PPT](./xiaohongshu.md) | 四幕变奏版，按图号发四张 |
+| 朋友圈 | [一段近况和样稿链接](./moments.md) | 暖白书刊版，四张一起发 |
+| 技术社区 | [我改了 PPTX 里的图表数据，为什么标题还写着 28.6%？](./tech.md) | 改数动图、商务内页、放映对比动图 |
+
+点上表的标题可以直接看文案和配图。要用高清 PNG 或复制 Markdown，先解压发布包，再用浏览器打开 `打开预览.html`。每个平台也有单独的文件夹，图片已按发布顺序编号。
 
 [看完整样稿](../../../README.zh-CN.md) · [下载咨询版](../consult.pptx?raw=true) · [看改数演示](../edit-data.gif) · [看翻页演示](../motion.gif)
 
