@@ -12,17 +12,17 @@
 
 ## 快速开始
 
-需要 Python 3.10+。已装 Node.js 和 Git 的话，在终端运行这条命令。也可以[下载轻量版 ZIP 手动安装](https://isaac-ingrid.github.io/otto-slide/)。
+需要 Python 3.10+。在项目文件夹打开终端，用 Node.js 和 Git 安装。没有这两项也可以[下载 ZIP 手动安装](https://isaac-ingrid.github.io/otto-slide/)。
 
 ```sh
 npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-安装后新开一个对话，粘贴这段话。
+安装后，在同一个项目里新开对话，粘贴这段话。
 
-> 用 otto-slide 做三页中文汇报。第一页写「书店一季度客流」，第二页用折线图展示 1 至 3 月的客流量，分别是 180、312、468 人次，第三页用表格列出每月客流和比上月多了多少人次。用日系无印风格，给我 HTML 和可编辑的 PPTX。
+> 请用 otto-slide 检查安装，生成内置的《街区书店经营回顾》三页样稿。如果缺少 python-pptx，可以安装到当前 Python 环境。给我离线 HTML 和可编辑的 PPTX，确认第 2 页的折线图能改数据，第 3 页的表格能改数字。
 
-想直接改图表数据，可以让智能体先安装 `python-pptx`。没装时，图表会用可编辑的形状和文字绘制。
+不想安装依赖时，删去第二句。图表仍能改形状和文字。也可以[换成自己的数据](./docs/usage.zh-CN.md)。
 
 ## 试着改一个数字
 

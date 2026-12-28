@@ -18,11 +18,11 @@ You’ll need Python 3.10+. Install the lite edition with Node.js and Git, or fo
 npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-Try this in a new chat.
+Open a new chat in the same project and send this message.
 
-> Use otto-slide to make a three-slide report in Chinese. Title it “书店一季度客流”. On slide two, plot January to March bookstore visits as a line chart with 180, 312 and 468 visitors respectively. On slide three, show monthly visits and the change from the previous month in a table. Use the Linen theme and export both HTML and editable PPTX.
+> Use otto-slide to check the installation and generate the built-in three-slide Chinese bookstore demo, 《街区书店经营回顾》. You may install python-pptx in the current Python environment if missing. Export offline HTML and editable PPTX. Verify the chart workbook on slide 2 and the table on slide 3.
 
-For charts with embedded workbooks, ask your agent to install `python-pptx` first. Without it, charts use editable shapes and text.
+Omit the second sentence to skip dependency installation. Charts will use editable shapes and text if needed. [Use your own data](./docs/usage.md).
 
 ## Try editing a chart
 

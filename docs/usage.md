@@ -4,6 +4,12 @@
 
 Run the commands below from the root of the full repository with Python 3.10+. The lite edition includes all 19 themes with compressed images. Use the full version for high-resolution assets and looping light effects in creative PPTX themes.
 
+## Try three slides
+
+After a project-local Codex install, run `python .agents/skills/otto-slide/scripts/quick_start.py --demo` from the project root. It checks the installation and exports HTML and PPTX from the [bookstore data](../assets/annual/bookstore.md). Add `--install-charts` to allow pip to install python-pptx in the current Python environment if needed. No dependencies are downloaded by default.
+
+For a second run, try a three-slide Linen deck about bookstore visits. Ask for a monthly line chart on slide 2 with January to March values of 180, 312 and 468. On slide 3, ask for a table of monthly counts and changes. Check that the changes are 132 and 156.
+
 ## Reproduce the annual report
 
 ```sh

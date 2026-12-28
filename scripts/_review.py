@@ -142,6 +142,14 @@ def verify_charts(pkg, pages, *, require_native=False):
         from _quick_charts import chart_data
         chart=linked(part,ref)
         tree=ET.fromstring(pkg.read(chart))
+        expected_type = "lineChart" if page["layout"] == "trend" else "barChart"
+        element = tree.find(".//{*}" + expected_type)
+        if element is None or (expected_type == "barChart" and
+                (element.find("{*}grouping") is None or element.find("{*}grouping").get("val") !=
+                 ("stacked" if page["layout"] == "bridge" else "clustered"))):
+            raise ValueError(f"第 {i} 页图表类型不符合排版计划。")
+        if tree.find(".//{*}externalData") is None:
+            raise ValueError(f"第 {i} 页未找到图表工作簿。")
         labels,values,names,*_=chart_data(page,"consult",{"bg":"#FFFFFF","ink_muted":"#333333","accent":"#222222"})
         scale=100 if page["lines"][1][1].endswith("%") else 1
         series=tree.findall(".//{*}ser")
