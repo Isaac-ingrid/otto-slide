@@ -12,14 +12,12 @@ import base64
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import signal
 import socket
 import struct
 import subprocess
 import tempfile
-import threading
 import time
 from typing import Any
 import urllib.parse
@@ -27,7 +25,6 @@ import urllib.request
 
 import _runtime_utils as ru
 
-_WS_PORT_RE = re.compile(r"DevTools listening on ws://127\.0\.0\.1:(\d+)(/\S*)?")
 MAX_CDP_MESSAGE_BYTES = 32 * 1024 * 1024
 MAX_HANDSHAKE_BYTES = 65536
 
@@ -243,10 +240,13 @@ class CdpBrowserSession:
         if not candidates:
             raise RuntimeError("No local Chrome/Edge/Chromium binary found for CDP")
         last_err: Exception | None = None
+        deadline = time.monotonic() + 16.0
         for exe in candidates:
             if not exe:
                 continue
             for headless_flag in ("--headless=new", "--headless"):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"CDP browser startup timed out: {last_err}")
                 try:
                     self._start_once(exe, headless_flag)
                     return self
@@ -288,38 +288,26 @@ class CdpBrowserSession:
         cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if ru.is_windows() else 0
         popen_kw: dict[str, Any] = {
             "stdout": subprocess.DEVNULL,
-            "stderr": subprocess.PIPE,
+            "stderr": subprocess.DEVNULL,
             "creationflags": cflags,
         }
         if not ru.is_windows():
             popen_kw["start_new_session"] = True
         self._proc = subprocess.Popen(cmd, **popen_kw)
-        found_port: list[int] = []
 
-        def _drain_stderr(pipe: Any) -> None:
-            try:
-                for raw_line in iter(pipe.readline, b""):
-                    m = _WS_PORT_RE.search(raw_line.decode("utf-8", errors="replace"))
-                    if m and not found_port:
-                        found_port.append(int(m.group(1)))
-            except Exception:
-                pass
-
-        if self._proc.stderr is not None:
-            threading.Thread(target=_drain_stderr, args=(self._proc.stderr,), daemon=True).start()
-
+        # Chromium writes the ephemeral port in our private profile. Avoid a pipe:
+        # a lingering child can keep stderr open and block a reader at shutdown.
         port_file = Path(self._profile_dir) / "DevToolsActivePort"
         deadline = time.monotonic() + 7.5
         port = 0
         while time.monotonic() < deadline:
-            if found_port:
-                port = found_port[0]
-                break
-            if port_file.is_file():
+            try:
                 lines = port_file.read_text(encoding="utf-8", errors="replace").splitlines()
-                if lines and lines[0].strip().isdigit():
-                    port = int(lines[0].strip())
-                    break
+            except (FileNotFoundError, PermissionError):
+                lines = []
+            if lines and lines[0].strip().isdigit():
+                port = int(lines[0].strip())
+                break
             if self._proc.poll() is not None:
                 raise RuntimeError(f"Browser exited early with code {self._proc.returncode}")
             time.sleep(0.05)
@@ -394,43 +382,48 @@ class CdpBrowserSession:
             raise RuntimeError("Empty screenshot data from CDP")
         return base64.b64decode(b64)
 
+    def _force_stop(self, proc: subprocess.Popen[bytes]) -> None:
+        """Bound every fallback, including taskkill on unresponsive Windows hosts."""
+        if proc.poll() is not None:
+            return
+        try:
+            if ru.is_windows():
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=2.0, check=False,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            else:
+                os.killpg(proc.pid, signal.SIGKILL)
+        except (OSError, subprocess.SubprocessError) as exc:
+            self.cleanup_warnings.append(f"browser tree cleanup: {exc}")
+        try:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=1.0)
+        except (OSError, subprocess.SubprocessError) as exc:
+            self.cleanup_warnings.append(f"browser exit: {exc}")
+
     def _cleanup(self) -> None:
-        if self.ws is not None:
-            self.ws.close()
-            self.ws = None
+        ws, self.ws = self.ws, None
         proc, self._proc = self._proc, None
-        if proc is not None:
+        if ws is not None:
             try:
-                if proc.poll() is None:
-                    if ru.is_windows():
-                        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                        subprocess.run(
-                            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            timeout=4.0, check=False, creationflags=cflags,
-                        )
-                    else:
-                        try:
-                            os.killpg(proc.pid, signal.SIGTERM)
-                        except OSError:
-                            proc.terminate()
-                    try:
-                        proc.wait(timeout=2.0)
-                    except subprocess.TimeoutExpired:
-                        if not ru.is_windows():
-                            try:
-                                os.killpg(proc.pid, signal.SIGKILL)
-                            except OSError:
-                                pass
-                        proc.kill()
-                        proc.wait(timeout=2.0)
-            except (OSError, subprocess.SubprocessError) as exc:
-                self.cleanup_warnings.append(f"process cleanup error: {exc}")
-            if proc.stderr is not None:
-                try:
-                    proc.stderr.close()
-                except OSError:
-                    pass
+                if proc is not None and proc.poll() is None:
+                    ws.call("Browser.close", timeout=1.0)
+            except (OSError, RuntimeError, ValueError, EOFError):
+                # Chromium can close the socket before acknowledging the request.
+                pass
+            finally:
+                ws.close()
+        if proc is not None and proc.poll() is None:
+            try:
+                if ws is not None:
+                    proc.wait(timeout=1.5)
+                else:
+                    proc.terminate()
+                    proc.wait(timeout=1.0)
+            except (OSError, subprocess.SubprocessError):
+                self._force_stop(proc)
         prof_dir, self._profile_dir = self._profile_dir, None
         if prof_dir:
             last_rm_err: OSError | None = None

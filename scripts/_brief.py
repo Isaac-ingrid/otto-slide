@@ -200,6 +200,8 @@ def outline_lines(content):
 
 def paginate(brief, content, plan, images=None):
     from _review import review_pages, omitted
+    from _chart_requests import ChartRequests
+    requests = ChartRequests(re.split(r"(?:原文|素材|原始数据|以下数据|材料)[：:]", brief, maxsplit=1)[0])
     images = images or {}
     content = plain_outline(content)
     title, intro, sections = "", [], []
@@ -272,10 +274,17 @@ def paginate(brief, content, plan, images=None):
             from _quick_charts import chart_kind, simple_chart, chart_caption
             chart = chart_kind(rows) if note and units(heading)<=23 and sum(max(map(units,col)) for col in zip(*rows))<=43 else None
             reason=[]
-            if plan.get("auto_charts") and chart in ("trend","comparison") and not simple_chart(rows):
+            wanted = requests.for_table(len(pages)+1, heading, rows)
+            if (plan.get("auto_charts") or wanted) and chart in ("trend","comparison") and not simple_chart(rows):
                 chart=None
-            if not chart and plan.get("auto_charts") and units(heading)<=30:
-                kind=simple_chart(rows)
+            if wanted and wanted != chart:
+                chart = None
+            if not chart and wanted != "table" and (wanted or plan.get("auto_charts")) and units(heading)<=30:
+                kind = simple_chart(rows, prefer_line=wanted=="trend")
+                if wanted == "comparison" and kind == "trend":
+                    kind = "comparison"
+                if wanted and wanted != kind:
+                    kind = None
                 if kind:
                     pages.append(dict(layout=kind,title=heading,lines=rows,note=note or chart_caption(rows),automatic=True,original_note=note))
                     continue
@@ -355,4 +364,5 @@ def paginate(brief, content, plan, images=None):
         for i, page in enumerate(spreads):
             page["creative_spread"] = i
     plan["source_tables"]=verify_source_tables(sections,pages)
+    plan["request_warnings"] = list(requests.warnings(pages))
     return pages, scaffold
