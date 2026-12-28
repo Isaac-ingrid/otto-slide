@@ -115,29 +115,32 @@ fast.onclick=async()=>{
  const sizes=Array(count).fill(0), stop=new AbortController();
  fast.disabled=true;
  statusLine.textContent='正在连接下载站…';
+ // A slow HTTP/2 connection can pause one response while others are flowing.
+ let timeout;
+ function keepAlive(){
+  clearTimeout(timeout);
+  timeout=setTimeout(()=>stop.abort(),90000);
+ }
  function update(){
+  keepAlive();
   const pct=Math.floor(sizes.reduce((sum,n)=>sum+n,0)*100/bytes);
   statusLine.textContent='已下载 '+pct+'%　完成后将自动校验文件。';
  }
  async function part(i){
   const start=i*block, end=Math.min(start+block,bytes)-1;
-  let timeout;
-  const reset=()=>{clearTimeout(timeout);timeout=setTimeout(()=>stop.abort(),35000)};
-  reset();
-  try{
-   const r=await fetch($('normal').href,{headers:{Range:'bytes='+start+'-'+end},signal:stop.signal});
-   if(r.status!==206 || r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+bytes || !r.body)throw Error('range');
-   const stream=r.body.getReader();
-   while(true){
-    const {value,done}=await stream.read();
-    if(done)break;
-    if(start+sizes[i]+value.length>end+1)throw Error('size');
-    buffer.set(value,start+sizes[i]); sizes[i]+=value.length; update(); reset();
-   }
-   if(start+sizes[i]!==end+1)throw Error('incomplete');
-  }finally{clearTimeout(timeout)}
+  const r=await fetch($('normal').href,{headers:{Range:'bytes='+start+'-'+end},signal:stop.signal});
+  if(r.status!==206 || r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+bytes || !r.body)throw Error('range');
+  const stream=r.body.getReader();
+  while(true){
+   const {value,done}=await stream.read();
+   if(done)break;
+   if(start+sizes[i]+value.length>end+1)throw Error('size');
+   buffer.set(value,start+sizes[i]); sizes[i]+=value.length; update();
+  }
+  if(start+sizes[i]!==end+1)throw Error('incomplete');
  }
  try{
+  keepAlive();
   await Promise.all(sizes.map((_,i)=>part(i)));
   const digest=await crypto.subtle.digest('SHA-256',buffer);
   const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
@@ -151,6 +154,6 @@ fast.onclick=async()=>{
  }catch(error){
   stop.abort();
   statusLine.textContent=error.message==='checksum'?'校验失败，已停止保存。请刷新页面重试。':'连接中断或当前网络不支持分段下载。请点普通下载或备用下载。';
- }finally{fast.disabled=false}
+ }finally{clearTimeout(timeout);fast.disabled=false}
 };
 </script></body></html>
