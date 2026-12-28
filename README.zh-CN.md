@@ -4,7 +4,7 @@
 
 # otto-slide
 
-[中文安装指南](https://isaac-ingrid.github.io/otto-slide/) · [轻量包 · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [三页可编辑样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
+[中文安装指南](https://isaac-ingrid.github.io/otto-slide/) · [轻量包 · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [三页可编辑样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [三平台推广文案与配图](./docs/showcase/promo/)
 
 第一次用，装轻量版就可以。19 套主题、原生图表和页内动画都在，背景图和示例照片做了压缩。如果需要高清图片，或想在 PPTX 里看创意主题的循环光效，请下载完整版。
 
@@ -449,7 +449,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python ../otto-skill-creator/scripts/validate_skill.py . --public --strict --weak-model --universal --sibling-root ..
 ```
 
-[获取两套中文推广图和发帖文案](./docs/showcase/promo/)
+[小红书](./docs/showcase/promo/xiaohongshu.md) · [朋友圈](./docs/showcase/promo/moments.md) · [技术社区](./docs/showcase/promo/tech.md) · [下载三平台素材包](./docs/showcase/promo/social-kit.zip?raw=true)
 
 ## 开源许可与致谢
 

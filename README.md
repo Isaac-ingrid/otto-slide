@@ -4,7 +4,7 @@
 
 # otto-slide
 
-[Quick start in Chinese](https://isaac-ingrid.github.io/otto-slide/) · [Lightweight ZIP · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [Editable three-slide demo](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
+[Quick start in Chinese](https://isaac-ingrid.github.io/otto-slide/) · [Lightweight ZIP · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [Editable three-slide demo](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [Chinese social media kit](./docs/showcase/promo/)
 
 The lightweight download includes all 19 themes and uses compressed images. Download the full repository if you need high-resolution images or looping GIFs in the creative PPTX themes.
 
@@ -99,7 +99,7 @@ Open `report/slides.pptx` or `report/index.html`. Keep `media/` beside the HTML 
   <a href="#verification">Verification</a>
 </p>
 
-[Chinese social cards and copy](./docs/showcase/promo/)
+[Xiaohongshu](./docs/showcase/promo/xiaohongshu.md) · [WeChat Moments](./docs/showcase/promo/moments.md) · [Technical post](./docs/showcase/promo/tech.md) · [Download the Chinese media kit](./docs/showcase/promo/social-kit.zip?raw=true)
 
 ## Personal templates
 
