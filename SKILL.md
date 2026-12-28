@@ -95,3 +95,9 @@ metadata:
 - **参考规范**：[叙事选型、中文排版与版式规范](references/story-cjk-and-layouts.md) ｜ [Track A 矢量图谱规范](references/track-a-editorial-svg.md) ｜ [渐变风格与 2.5D 技术版式](references/visual-styles.md) ｜ [Track B 艺术生图规范](references/track-b-art-direction.md) ｜ [阶段二还原与 PPTX 协议](references/restore-and-pptx.md) ｜ [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md)
 - **Tier 0 纯标准库脚本**：`scripts/doctor.py`、`scripts/verify_contrast.py`、`scripts/extract_pptx_lite.py`、`scripts/preview_styles.py`、`scripts/gen_image_api.py`、`scripts/deck_shell.py`、`scripts/lint_deck.py`、`scripts/html_to_pptx.py`、`scripts/verify_deck.py`
 - **Tier 1 媒体增强脚本（`Pillow`）**：`scripts/media_tools.py`、`scripts/measure_slide_layout.py`
+
+## 轻量版
+
+内置 19 套主题的压缩底图，支持用户提供的图片。高清底图、原尺寸摄影示例和 PPTX 循环光效 GIF 可从
+[完整版](https://github.com/Isaac-ingrid/otto-slide) 获取。创意主题保留 HTML 动效、PPTX 静态底图和原生入场动画。
+使用原生图表前，在运行脚本的 Python 环境执行 python -m pip install python-pptx。
