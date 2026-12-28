@@ -59,15 +59,15 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 </div><div class="tabs"><button aria-controls="chart" aria-pressed="true">折线图示意</button><button aria-controls="table" aria-pressed="false">指标表示意</button></div>
 </div></section>
 <section class="step" id="install"><div><span class="num">01 / INSTALL</span><h2>安装到当前项目</h2></div><div>
-<p>在电脑上打开项目文件夹，启动终端，运行下面的命令。按提示选好智能体，把安装范围设为当前项目。命令需要 Node.js 和 Git，做 PPT 需要 Python 3.10 或更高版本。</p>
+<p>需要 Python 3.10 或更高版本。已装 Node.js 和 Git 的话，在项目文件夹打开终端，运行下面的命令。如果提示选择安装范围，选当前项目。</p>
 <div class="bar"><code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code><button data-copy="cmd">复制命令</button></div>
-<div class="actions"><button id="fast" hidden>分段下载 · 1.46 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.46 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/codex/quick-start/docs/otto-slide.zip" download>备用下载 ↗</a></div>
-<p class="note" id="progress" role="status"></p><p class="note">安装命令超时了？可以改用 ZIP。电脑上没装 Node.js 或 Git 也能用这个办法。选一种方式安装就行。</p>
+<div class="actions"><button id="fast" hidden>分段下载 · 1.46 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.46 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a></div>
+<p class="note" id="progress" role="status"></p><p class="note">命令和 ZIP 任选一种。没有 Node.js、Git 或安装命令超时时，下载 ZIP。</p>
 <details id="manual"><summary>ZIP 安装方法 · 无需 Node.js 和 Git</summary>
 <p>解压后，找到里面有 SKILL.md 的 otto-slide 文件夹。用 Codex 的话，把这个文件夹整个复制到项目的 <code>.agents/skills/</code> 里。没有这个目录就先建一个。复制后检查一下路径，别多套一层文件夹。</p>
 <pre>.agents/skills/otto-slide/SKILL.md</pre>
 <p>重新打开项目，新建对话就能用了。其他智能体请用各自的 Skills 目录。已经装过同名技能的话，记得先备份。</p>
-<p>ZIP 的 SHA-256 校验值</p><code id="digest">85c854d9e9dc2bf9ecb349fbbc1332fe6f1efd32be030b5118a1ac3df961cd63</code></details>
+<p>ZIP 的 SHA-256 校验值</p><code id="digest">adda80aa910b6995aea435aba757b06314cb44495271dea8bdcfe8349d7a80a8</code></details>
 <details><summary>需要在 PPTX 里直接编辑图表数据？</summary>
 <p>请在运行 Skill 的 Python 环境里执行下面的命令。没装 python-pptx 也能改图里的形状和文字，但没法打开工作簿改数据。</p>
 <div class="bar"><code id="pip">python -m pip install python-pptx</code><button data-copy="pip">复制命令</button></div>
@@ -77,14 +77,14 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 <p class="note">轻量版有 19 套主题，背景图做了压缩，示例图片用的是缩略图。如果想用高清背景，或在 PPTX 里看循环光效，请下载<a href="https://github.com/Isaac-ingrid/otto-slide">完整版</a>。</p>
 </div></section>
 <section class="step"><div><span class="num">02 / TRY IT</span><h2>试做一份汇报</h2></div><div>
-<p>在刚才的项目里新建对话，把下面这段话发过去。书店的数据已经写在里面了。</p>
-<blockquote id="example">请先看看有没有装 python-pptx。如果没装，提醒我安装。
-请用 otto-slide 做一份三页的中文汇报，标题是「街区书店经营回顾」。请注明下面用的都是示例数据。
-第 1 页放封面。
-第 2 页画两条折线，比较两年各季度的销售额，单位是万元。从一季度到四季度，2025 年为 102、115、133、152，2026 年为 118、136、158、186。
-第 3 页用 PPT 原生表格列出各项指标。每行先写目标，再写实际完成值。销售额 580 和 598 万元，新会员 2,000 和 2,160 人，复购率 35% 和 38%，活动到场率 85% 和 82%。
-用咨询公司的汇报风格，数字和单位照原稿。不要转场，保留页内动画。给我离线 HTML 和可编辑的 PPTX。做完请核对图表里的工作簿和表格数据。</blockquote><button data-copy="example">复制这段话</button>
-<details><summary>装好后，怎么试着改数据？</summary><p>先让智能体检查能不能读到项目里的 otto-slide/SKILL.md。打开 index.html，用方向键翻页。再打开书店样稿的 PPTX，在第 2 页选中折线图，点“编辑数据”，把 186 改成 190。看看折线最后一个点，再试着改改第 3 页的表格。图外的标题和说明要单独改，HTML 也要另行更新。</p></details>
+<p>在刚才的项目里新建对话，复制这段话。书店的示例数据已经随包安装。</p>
+<blockquote id="example">请用 otto-slide 检查安装，生成内置的《街区书店经营回顾》三页样稿。如果缺少 python-pptx，可以安装到当前 Python 环境。给我离线 HTML 和可编辑的 PPTX，确认第 2 页的折线图能改数据，第 3 页的表格能改数字。</blockquote><button data-copy="example">复制这段话</button>
+<p class="note">不想安装依赖，可以删去第二句。没装 python-pptx 时，折线图由可编辑的形状和文字组成。</p>
+<details><summary>智能体找不到 Skill，或想用终端直接试？</summary>
+<p>用 Codex 的话，在项目根目录运行下面的命令。它会检查安装，按需安装 python-pptx 并导出样稿。只想离线试用时，去掉最后的 --install-charts。</p>
+<div class="bar"><code id="demo">python .agents/skills/otto-slide/scripts/quick_start.py --demo --install-charts</code><button data-copy="demo">复制命令</button></div>
+<p>如果提示找不到文件，检查解压后是否多了一层文件夹。生成后打开命令打印的目录，里面有 index.html 和 slides.pptx。</p></details>
+<details><summary>装好后，怎么试着改数据？</summary><p>打开 index.html，用方向键翻页。再打开书店样稿的 PPTX，在第 2 页选中折线图，点“编辑数据”，把 186 改成 190。看看折线最后一个点，再试着改改第 3 页的表格。图外的标题和说明要单独改，HTML 也要另行更新。</p></details>
 </div></section></main>
 <footer><span>otto-slide　/　MIT</span><a href="https://github.com/Isaac-ingrid/otto-slide/tree/codex/lite">轻量版源码 ↗</a><a href="https://github.com/Isaac-ingrid/otto-slide/issues">反馈问题 ↗</a></footer>
 <div id="msg" role="status"></div>
@@ -113,7 +113,7 @@ if (window.isSecureContext && window.crypto?.subtle && window.ReadableStream &&
  $('normal').classList.remove('btn');
 }
 fast.onclick=async()=>{
- const bytes=1525912, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
+ const bytes=1533372, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
  const sizes=Array(count).fill(0), stop=new AbortController();
  fast.disabled=true;
  statusLine.textContent='正在连接…';
