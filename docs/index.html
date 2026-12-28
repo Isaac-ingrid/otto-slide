@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f9f7f1">
+<title>otto-slide · 中文安装与三页试做</title>
+<meta name="description" content="把中文材料做成离线 HTML 和可编辑 PPTX。下载 1.46 MiB 轻量包，试做一份书店经营汇报。">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9f7f1;color:#222821;font:16px/1.68 system-ui,"Microsoft YaHei",sans-serif;--green:#075d4f;--red:#a03d22;--rule:#d9dbd1}
+body,button{font-family:system-ui,"Microsoft YaHei",sans-serif}a{color:var(--green);text-underline-offset:4px}main,header,footer{width:min(1050px,90%);margin:auto}
+header,footer,.bar,.tabs,.actions,.between{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:20px 0;border-bottom:1px solid var(--rule);font-size:14px}.logo{font-size:21px;letter-spacing:-.7px;display:flex;align-items:center;gap:8px}.logo svg{width:26px;color:var(--red)}
+.intro{display:grid;grid-template-columns:.89fr 1.11fr;gap:6%;align-items:center;padding:58px 0}
+h1,h2,p{margin:0}h1{font:700 clamp(36px,4.2vw,59px)/1.24 "Songti SC",STSong,SimSun,serif;letter-spacing:-.04em;margin:14px 0 18px}
+.eyebrow,.num{font:bold 13px/1.4 ui-monospace,monospace;color:var(--red);letter-spacing:1px}.lead{max-width:34em;color:#52584f}
+.btn,button{border:0;cursor:pointer;font-size:15px;font-weight:650;display:inline-block;line-height:1.4;padding:13px 18px;background:var(--green);color:white;border-radius:6px;text-decoration:none;text-align:center}
+.btn:hover,button:hover{background:#04483e}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #c96c37;outline-offset:3px}
+.actions{justify-content:flex-start;margin-top:22px;flex-wrap:wrap}.note,small,footer{font-size:14px;color:#5f625b}.note{margin-top:10px}.phone{display:none}
+.deck{min-width:0}.paper{aspect-ratio:16/9;background:white;position:relative;box-shadow:0 15px 36px #3a372915,0 1px 5px #3a37290c;overflow:hidden;container-type:inline-size;color:#153047}
+.slide{padding:6%;position:absolute;inset:0;font-size:2.45cqw;line-height:1.45}
+.slide b{display:block;font-size:4.45cqw;margin-bottom:4cqw;letter-spacing:-.025em}
+.slide small{font:bold 1.9cqw/1.4 system-ui;display:block;border-bottom:1px solid #c8d3d3;padding-bottom:1.4cqw;margin-bottom:2.8cqw;color:#23435b}
+.slide small span{float:right}.slide svg{width:62%;vertical-align:middle;overflow:visible}
+.stat{display:inline-grid;vertical-align:middle;background:#e7f3f0;padding:3cqw;width:32%;margin-left:4%;font-size:2.5cqw}.stat strong{font-size:8cqw;color:#04786b}
+.tabs{justify-content:center;margin-top:15px;gap:6px}.tabs button{background:none;color:#666b61;font-size:14px;padding:7px 12px;border-radius:4px}
+.tabs button[aria-pressed=true]{background:#e1eae3;color:#075d4f}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:1.25cqw}td:first-child,th:first-child{text-align:left}th{background:#153047;color:white}tr:nth-child(odd){background:#f1f4f4}
+.step{display:grid;grid-template-columns:26% 1fr;gap:4%;padding:36px 0;border-top:1px solid var(--rule)}.step>div{min-width:0}h2{font-size:25px;letter-spacing:-.04em;margin:5px 0 0}
+code,pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font:14px/1.55 ui-monospace,Consolas,monospace}
+.bar{background:#eeefe8;padding:11px 12px 11px 16px;border-radius:7px;margin:15px 0;gap:12px}.bar button{flex:none;font-size:14px;padding:10px 13px}summary{cursor:pointer;color:var(--green);font-weight:600;padding:10px 0}details{margin-top:9px;border-top:1px solid var(--rule)}details p{margin:6px 0 12px}
+blockquote{margin:15px 0;background:white;border-left:3px solid #bd693e;padding:18px 22px;white-space:pre-line;font-size:15px}
+footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
+#msg{background:#143d33;color:white;font-size:14px;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;border-radius:7px;padding:10px 18px;z-index:2}#msg:empty{display:none}
+@media(max-width:760px){header{padding:12px 0}.intro,.step{grid-template-columns:1fr;gap:18px;padding:25px 0}.intro{gap:24px}h1{font-size:clamp(29px,8.5vw,40px);margin:9px 0 12px}.wide{display:none}.phone{display:block}.actions{margin-top:15px}.actions .btn{flex:1}.bar{align-items:flex-start;flex-direction:column}.bar button{width:100%}.tabs{margin-top:9px}h2{font-size:23px;margin-top:0}.logo{font-size:19px}blockquote{padding:14px}.step{gap:12px}.note{margin-top:7px}}
+</style>
+</head>
+<body>
+<header><strong class="logo"><svg viewBox="0 0 50 44" fill="currentColor" aria-hidden="true"><path d="M0 12 25 1l25 11-25 11Z M0 21l6-3 19 9 19-9 6 3-25 12Z M0 31l6-3 19 9 19-9 6 3-25 12Z"/></svg>otto-slide</strong><a href="https://github.com/Isaac-ingrid/otto-slide/blob/main/README.zh-CN.md">看 19 套样稿 ↗</a></header>
+<main>
+<section class="intro"><div>
+<div class="eyebrow">中文 PPT 制作 · AGENT SKILL</div>
+<h1>先做三页，<br>再换成你的数据。</h1>
+<p class="lead">把大纲交给支持 Skills 的智能体，生成离线 HTML 和可编辑的 PPTX。用一份书店经营数据试试折线图和指标表。</p>
+<div class="actions"><a href="#install" class="btn wide">在电脑上安装 ↓</a><button class="phone" id="share">复制链接，发到电脑</button><a href="demo.pptx" download>下载三页样稿</a></div>
+<p class="note phone">手机可看样稿。请把链接发到电脑安装。微信内下载受限时，点右上角菜单，选择“在浏览器打开”。</p>
+<p class="note wide">轻量包 1.46 MiB · 适用 Python 3.10+ · 可离线生成</p>
+</div>
+<div class="deck">
+<div class="paper" aria-live="polite">
+<div class="slide" id="chart"><small>工作汇报 · 示例数据<span>02 / 03</span></small><b>四季度销售额达到 186 万元</b>
+<svg viewBox="0 0 270 121" role="img" aria-label="双折线图。2026 年一至四季度销售额为 118、136、158、186 万元。">
+<path d="M12 92H251" stroke="#dae1e4"/><path d="M16 82L92 74L168 58L244 42" fill="none" stroke="#899ba6" stroke-width="2"/>
+<path d="M16 70L92 55L168 36L244 13" stroke="#08786a" stroke-width="2.6" fill="none"/>
+<g fill="#08786a"><circle cx="16" cy="70" r="3"/><circle cx="92" cy="55" r="3"/><circle cx="168" cy="36" r="3"/><circle cx="244" cy="13" r="3"/></g>
+<g text-anchor="middle" font-size="12"><g fill="#08786a" font-weight="bold"><text x="16" y="61">118</text><text x="92" y="46">136</text><text x="168" y="27">158</text><text x="244" y="4">186</text></g><g fill="#153047"><text x="16" y="110">一季度</text><text x="92" y="110">二季度</text><text x="168" y="110">三季度</text><text x="244" y="110">四季度</text></g></g></svg><div class="stat">四季度 / 万元<strong>186</strong>环比增长 17.7%</div>
+<div style="font-size:2cqw;color:#647680;margin-top:1cqw">━━ 2025 年　　 <span style="color:#08786a">━━ 2026 年</span></div></div>
+<div class="slide" id="table" hidden><small>工作汇报 · 示例数据<span>03 / 03</span></small><b>三项指标达标，到场率还差 3 个百分点</b>
+<table><tr><th>年度指标</th><th>目标</th><th>实际</th><th>与目标差额</th></tr><tr><td>销售额（万元）</td><td>580</td><td>598</td><td>+18</td></tr><tr><td>新会员（人）</td><td>2,000</td><td>2,160</td><td>+160</td></tr><tr><td>会员复购率</td><td>35%</td><td>38%</td><td>+3 个百分点</td></tr><tr><td>活动到场率</td><td>85%</td><td>82%</td><td style="color:#a03d22">−3 个百分点</td></tr></table></div>
+</div><div class="tabs"><button aria-controls="chart" aria-pressed="true">折线图示意</button><button aria-controls="table" aria-pressed="false">指标表示意</button></div>
+</div></section>
+<section class="step" id="install"><div><span class="num">01 / INSTALL</span><h2>安装到当前项目</h2></div><div>
+<p>在电脑上进入项目文件夹，打开终端，粘贴下方命令。按提示选择正在使用的智能体和当前项目。需要 Node.js、Git 和 Python 3.10 以上版本。</p>
+<div class="bar"><code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code><button data-copy="cmd">复制命令</button></div>
+<div class="actions"><a class="btn" href="otto-slide.zip" download>下载 ZIP · 1.46 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/codex/quick-start/docs/otto-slide.zip" download>备用下载 ↗</a></div>
+<p class="note">网速慢、命令超时或没有 Node.js 和 Git？任选一个下载入口，解压后按下面的方法安装。两种方式选一种即可。</p>
+<details id="manual"><summary>ZIP 安装方法 · 无需 Node.js 和 Git</summary>
+<p>解压后找到含 SKILL.md 的 otto-slide 文件夹。以 Codex 为例，把整个文件夹复制到当前项目的 <code>.agents/skills/</code> 下，缺少目录时先创建。确认文件路径如下，避免多套一层文件夹。</p>
+<pre>.agents/skills/otto-slide/SKILL.md</pre>
+<p>重新打开项目并新建对话。其他智能体请使用其支持的 Skills 目录。已有同名技能时请先备份。</p>
+<p>ZIP 的 SHA-256 校验值</p><code>85c854d9e9dc2bf9ecb349fbbc1332fe6f1efd32be030b5118a1ac3df961cd63</code></details>
+<details><summary>需要在 PPTX 里直接编辑图表数据？</summary>
+<p>在运行 Skill 的 Python 环境中执行下方命令。缺少依赖时，图表使用可编辑的形状和文字，无法打开数据工作簿。</p>
+<div class="bar"><code id="pip">python -m pip install python-pptx</code><button data-copy="pip">复制命令</button></div>
+<p>如果默认源连接慢，可在允许使用阿里云 PyPI 镜像的环境中单次指定镜像，无需修改全局配置。</p>
+<div class="bar"><code id="mirror">python -m pip install -i https://mirrors.aliyun.com/pypi/simple python-pptx</code><button data-copy="mirror">复制命令</button></div>
+</details>
+<p class="note">轻量版含 19 套主题、压缩底图和示例缩略图。需要高清背景或 PPTX 循环光效时请用<a href="https://github.com/Isaac-ingrid/otto-slide">完整版</a>。</p>
+</div></section>
+<section class="step"><div><span class="num">02 / TRY IT</span><h2>发给智能体试做</h2></div><div>
+<p>在安装好的项目中新建对话，粘贴这段话。第一次试做无需准备材料。</p>
+<blockquote id="example">先检查运行环境中是否有 python-pptx，缺少时请提示我安装。用 otto-slide 做三页中文汇报。标题为「街区书店经营回顾」，请标明以下均为示例数据。
+第 1 页做封面。第 2 页用双折线比较一至四季度销售额，单位万元。2025 年为 102、115、133、152，2026 年为 118、136、158、186。
+第 3 页做原生指标表，依次列出目标和实际。销售额 580 和 598 万元，新会员 2,000 和 2,160 人，复购率 35% 和 38%，活动到场率 85% 和 82%。
+采用咨询风，保留原始数字和单位。不要转场，保留页内动画。交付离线 HTML 和可编辑 PPTX，核对图表工作簿及表格。</blockquote><button data-copy="example">复制试做提示词</button>
+<details><summary>怎么确认安装和导出成功？</summary><p>让智能体确认能读取项目内的 otto-slide/SKILL.md。打开生成的 index.html，用方向键翻页。打开 PPTX，第 2 页选中折线图，点“编辑数据”，把 186 改为 190。再试试修改第 3 页的表格。独立文本框里的解读和 HTML 需要另行更新。</p></details>
+</div></section></main>
+<footer><span>otto-slide　/　MIT</span><a href="https://github.com/Isaac-ingrid/otto-slide/tree/codex/lite">轻量版源码 ↗</a><a href="https://github.com/Isaac-ingrid/otto-slide/issues">反馈问题 ↗</a></footer>
+<div id="msg" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+let timer;
+function tip(text){$('msg').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3500)}
+async function copy(value,el){
+ try{await navigator.clipboard.writeText(value);tip('已复制')}catch{
+ if(el){const sel=getSelection();sel.removeAllRanges();sel.selectAllChildren(el);tip('已选中内容，请手动复制')}
+ else window.prompt('请复制链接，发到电脑打开',value)
+ }}
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const target=$(b.dataset.copy);copy(target.textContent,target)});
+$('share').onclick=()=>copy(location.href.split('#')[0]);
+document.querySelectorAll('.tabs button').forEach(btn=>btn.onclick=()=>document.querySelectorAll('.tabs button').forEach(b=>{
+ b.setAttribute('aria-pressed',String(b===btn));$(b.getAttribute('aria-controls')).hidden=b!==btn
+}));
+document.querySelectorAll('a[download]').forEach(a=>a.addEventListener('click',()=>{if(a.href.includes('.zip'))$('manual').open=true}));
+</script></body></html>
