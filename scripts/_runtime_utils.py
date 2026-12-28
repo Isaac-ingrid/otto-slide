@@ -9,12 +9,28 @@ Pure Python 3.10+ standard library. Provides:
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import sys
 from pathlib import Path
 from typing import Any
+
+
+def load_json_file(path: Path, *, label: str = "JSON file") -> Any:
+    """Load a UTF-8 (with or without BOM) JSON file with consistent CLI-friendly errors."""
+    target = Path(path)
+    if not target.is_file():
+        raise FileNotFoundError(f"{label} not found: {target}")
+    try:
+        raw = target.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise ValueError(f"Cannot read {label} ({target}): {exc}") from exc
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid {label} ({target}): {exc}") from exc
 
 
 def configure_utf8_stdio() -> None:

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同稿对比 · Otto Slide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#142e2a;font:15px "Microsoft YaHei",sans-serif}
+main{width:94%;margin:4vh auto;max-width:1920px}
+header,nav,footer,.controls,.titlebar,.player{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header{padding-bottom:22px;border-bottom:1px solid #d8e0db}header small{font:700 17px Arial;letter-spacing:2px}
+h1{font-size:clamp(18px,1.7vw,32px);margin:28px 0}h2{margin:6px 0;font-size:22px}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25vw;margin:22px 0}
+article{min-width:0;border:1px solid #dce3df;background:white;padding:18px;border-radius:14px}
+small,a{color:#086150;font-weight:bold;text-decoration:none}a:hover{text-decoration:underline}
+p{font-size:14px;color:#50635e;margin:0 0 20px}
+iframe,img[data-wps]{width:100%;aspect-ratio:16/9;border:0;display:block;pointer-events:none;box-shadow:0 2px 12px #142d2816}
+img[data-wps],.wps iframe{display:none}.wps img[data-wps]{display:block}
+button,select{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid #cbd8d2;background:white;color:inherit;cursor:pointer}
+button:hover:not(:disabled){border-color:#086150}button:disabled{opacity:.45;cursor:default}
+select{width:min(36vw,420px);text-overflow:ellipsis}
+.controls{justify-content:start;overflow-x:auto;padding-block:3px;gap:6px}
+.controls button{white-space:nowrap;border:none;padding:9px 12px;font-size:14px}
+.controls .active,#play{background:#116b59;color:white}
+footer{margin-top:20px;font-size:14px}footer button{padding:6px 11px}
+.player{justify-content:center;flex-wrap:wrap}
+.hint{text-align:center;margin-top:15px;font-size:13px}
+section.single{display:block;margin:12px auto;max-width:min(100%,116vh)}
+.single article:not(.selected){display:none}.single article{padding:10px}.single h2,.single small,.single p{display:none}
+.single footer{margin:9px 3px 0}main:has(.single){margin-top:12px}
+main:has(.single) header, main:has(.single) .hint{display:none}
+main:has(.single) h1{font-size:18px;margin:8px 0}
+@media(max-width:1100px){header,.titlebar{flex-wrap:wrap}nav{flex:1}select{width:160px;flex:1}article{padding:12px}footer{gap:5px}}
+@media(max-width:930px){section{grid-template-columns:1fr;gap:16px}main{margin:15px auto}h1{margin:12px 0}.titlebar{margin:12px 0}.controls{position:sticky;top:0;background:#f4f6f5;z-index:1}nav{min-width:100%}button{padding:8px}.hint{display:none}}
+@media(min-width:931px){
+ main:has(article:nth-child(4)){margin:12px auto;max-width:1530px}
+ main:has(article:nth-child(4)) header{padding-bottom:8px}
+ main:has(article:nth-child(4)) h1{margin:10px 0;font-size:22px}
+ section:has(article:nth-child(4)):not(.single){grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:12px auto;max-width:clamp(810px,calc(177vh - 525px),1490px)}
+ section:has(article:nth-child(4)):not(.single) article{display:grid;grid-template-columns:auto 1fr;align-items:center;padding:9px 11px;border-radius:8px}
+ section:has(article:nth-child(4)):not(.single) :is(p,small){display:none}
+ section:has(article:nth-child(4)) h2{font-size:17px;margin:0}
+ section:has(article:nth-child(4)) footer{grid-column:2;grid-row:1;margin:0 0 6px;justify-content:end;gap:15px;font-size:13px}
+ section:has(article:nth-child(4)) footer button{padding:3px 10px}
+ section:has(article:nth-child(4)) :is(iframe,img){grid-column:1/-1;grid-row:2}
+}
+</style>
+<main><header><small>OTTO SLIDE　 /　 同稿对比</small><button hidden id="source">PPTX 静态预览</button></header>
+<div class="titlebar"><h1><!--title--></h1><nav><button id="prev">上一页</button><select aria-label="同步切换页码"><!--pages--></select><button id="next">下一页</button></nav></div>
+<div class="controls"><!--jumps--></div><section><!--cards--></section>
+<div class="player"><button id="start">回到封面</button><button id="play">连续播放</button><button id="replay">同步重播</button></div>
+<p class="hint">← → 翻页　 ·　 空格播放或暂停　 ·　 1 / 2 / 3 放大　 ·　 Esc 返回对比</p>
+</main>
+<script>
+const pages=document.querySelector('select'),prev=document.querySelector('#prev'),next=document.querySelector('#next');
+const source=document.querySelector('#source'),shots=[...document.querySelectorAll('img[data-wps]')];
+const previews=/*preview-data*/{};
+source.hidden=!shots.every(img=>previews[img.dataset.wps]?.length===pages.length);
+const grid=document.querySelector('section'),replay=document.querySelector('#replay'), jumps=[...document.querySelectorAll('[data-jump]')];
+const player=document.querySelector('#play'),buttons=[...document.querySelectorAll('.zoom')];
+let timer=0,playing=false;
+function pause(){
+ clearTimeout(timer);playing=false;player.textContent='连续播放';
+}
+function send(type){
+ document.querySelectorAll('iframe').forEach(f=>f.contentWindow.postMessage({type,slide:Number(pages.value)},'*'));
+}
+function advance(){
+ clearTimeout(timer);
+ if(!playing)return;
+ const active=jumps.find(btn=>btn.dataset.jump===pages.value);
+ const ms=active?.dataset.kind==='table'?6000:active?.dataset.kind==='cover'?3300:4400;
+ timer=setTimeout(()=>{if(next.disabled)return pause();show(1)},ms);
+}
+function show(step=0,repeat=false){
+ pages.selectedIndex=Math.max(0,Math.min(pages.length-1,pages.selectedIndex+step));
+ jumps.forEach(btn=>btn.classList.toggle('active',btn.dataset.jump===pages.value));
+ const current=jumps.find(btn=>btn.classList.contains('active'));
+ if(current)current.parentElement.scrollLeft=current.offsetLeft-current.parentElement.offsetLeft-40;
+ replay.hidden=document.body.classList.contains('wps');
+ source.textContent=replay.hidden?'返回 HTML':'PPTX 静态预览';
+ if(replay.hidden)shots.forEach(img=>{img.src=previews[img.dataset.wps][pages.selectedIndex]});
+ prev.disabled=pages.selectedIndex===0;
+ next.disabled=pages.selectedIndex===pages.length-1;
+ send(repeat?'otto-deck:replay':'otto-deck:go');
+ advance();
+}
+function jump(index){pause();const repeat=pages.selectedIndex===index;pages.selectedIndex=index;show(0,repeat)}
+function zoom(idx){
+ const selected=buttons[idx]?.closest('article');
+ const opening=selected&&!selected.classList.contains('selected');
+ grid.classList.toggle('single',!!opening);
+ buttons.forEach((btn,i)=>{
+  const on=opening&&i===idx;
+  btn.closest('article').classList.toggle('selected',!!on);
+  btn.textContent=on?'返回对比':'放大';
+ });
+}
+source.onclick=()=>{pause();document.body.classList.toggle('wps');show(0,true)};
+replay.onclick=()=>{pause();show(0,true)};
+player.onclick=()=>{
+ if(playing)return pause();
+ if(next.disabled)pages.selectedIndex=0;
+ playing=true;player.textContent='暂停连播';show(0,true);
+};
+document.querySelector('#start').onclick=()=>jump(0);
+jumps.forEach(btn=>btn.onclick=()=>jump(Number(btn.dataset.jump)-1));
+prev.onclick=()=>{pause();show(-1)};next.onclick=()=>{pause();show(1)};pages.onchange=()=>{pause();show()};
+buttons.forEach((btn,i)=>btn.onclick=()=>zoom(i));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('load',()=>{
+ const first=jumps.find(btn=>location.hash==='#reading'?['table','process','timeline'].includes(btn.dataset.kind):
+    location.hash==='#charts' && ['trend','comparison','bridge'].includes(btn.dataset.kind));
+ if(first)pages.value=first.dataset.jump;
+ show(0,true);
+});
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){pause();zoom(-1);return}
+ if(e.target===pages||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft')prev.click();
+ if(e.key==='ArrowRight')next.click();
+ if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();player.click()}
+ if(/^[1-4]$/.test(e.key)&&Number(e.key)<=buttons.length)zoom(Number(e.key)-1);
+});
+</script></html>

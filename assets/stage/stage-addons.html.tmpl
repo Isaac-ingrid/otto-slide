@@ -1,0 +1,54 @@
+  <div class="deck-progress" id="deck-progress" aria-hidden="true">
+    <div class="deck-progress-fill" id="deck-progress-fill"></div>
+  </div>
+
+  <div class="deck-proofbar" id="deck-proofbar" role="region" aria-label="Inline proofreading toolbar">
+    <span>PROOFREAD (E)</span>
+    <span class="deck-proof-count" id="deck-proof-count">0 处修改</span>
+    <button type="button" class="deck-presenter-btn" id="deck-proof-export">导出已校对 HTML</button>
+    <button type="button" class="deck-presenter-btn" id="deck-proof-close">退出 (Esc)</button>
+  </div>
+
+  <div class="deck-lightbox" id="deck-lightbox" role="dialog" aria-modal="true" aria-label="Expanded diagram view">
+    <div class="deck-lightbox-bar">
+      <span id="deck-lightbox-caption"></span>
+      <button type="button" class="deck-lightbox-close" id="deck-lightbox-close">Close (Esc)</button>
+    </div>
+    <div class="deck-lightbox-frame" id="deck-lightbox-content"></div>
+  </div>
+
+  <div class="deck-blackout" id="deck-blackout" aria-hidden="true"></div>
+
+  <div class="deck-presenter" id="deck-presenter" role="region" aria-label="Presenter console">
+    <div class="deck-presenter-bar">
+      <div class="deck-presenter-status">
+        <strong>{escaped_title}</strong>
+        <span class="deck-presenter-badge" id="presenter-counter">01 / {total_slides:02d}</span>
+        <span class="deck-presenter-badge" id="presenter-blackout-badge">LIVE STAGE</span>
+      </div>
+      <div class="deck-presenter-actions">
+        <span class="deck-presenter-timer" id="presenter-timer">00:00</span>
+        <button type="button" class="deck-presenter-btn" id="presenter-timer-toggle">Pause</button>
+        <button type="button" class="deck-presenter-btn" id="presenter-timer-reset">Reset</button>
+        <button type="button" class="deck-presenter-btn" id="presenter-prev">&#8592; Prev</button>
+        <button type="button" class="deck-presenter-btn" id="presenter-next">Next &#8594;</button>
+        <button type="button" class="deck-presenter-btn" id="presenter-blackout-btn">Blackout (B)</button>
+      </div>
+    </div>
+    <div class="deck-presenter-grid">
+      <div class="deck-presenter-col">
+        <div class="deck-presenter-label" id="presenter-cur-label">Current Slide</div>
+        <div class="deck-presenter-vp" id="presenter-current-vp">
+          <div class="deck-presenter-vp-inner" id="presenter-current-inner"></div>
+        </div>
+      </div>
+      <div class="deck-presenter-col">
+        <div class="deck-presenter-label" id="presenter-next-label">Next Slide</div>
+        <div class="deck-presenter-vp deck-presenter-vp--next" id="presenter-next-vp">
+          <div class="deck-presenter-vp-inner" id="presenter-next-inner"></div>
+        </div>
+        <div class="deck-presenter-label">Speaker Notes</div>
+        <div class="deck-presenter-notes" id="presenter-notes"></div>
+      </div>
+    </div>
+  </div>

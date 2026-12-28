@@ -1,0 +1,18 @@
+<!-- slide: {"slide_number": 8, "ambient": "none", "pointer_glow": false, "visual_role": "reading"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; VERIFIED HANDOFF</p>
+<h2 class="vs-title">离线核验，<em class="vs-text-shine" style="font-style:normal">交付两份文件。</em></h2>
+<p class="vs-note">HTML 用于现场演示，PowerPoint 留给团队继续编辑。</p>
+
+<div class="vs-terminal-col vs-panel">
+  <div class="vs-terminal-bar"><span>POWERSHELL &middot; LOCAL VERIFICATION GATE</span><span>EXIT 0</span></div>
+  <pre class="vs-terminal-pre"><span class="vs-code-line">$ python scripts/lint_deck.py web/index.html --offline --strict-svg</span><span class="vs-code-line" data-code-focus="true">OK web/index.html (errors=0, warnings=0, wcag_accent2=PASS)</span><span class="vs-code-line">$ python scripts/html_to_pptx.py --html web/index.html --out dist/deck.pptx --text-grouping block --audit</span><span class="vs-code-line" data-code-focus="true">html_to_pptx: mode=dom-cdp published=True surfaces=preserved issues=0</span><span class="vs-code-line">$ python scripts/verify_deck.py --html web/index.html --pptx dist/deck.pptx --skip-render</span><span class="vs-code-line" data-code-focus="true">verify_deck: verification_ok=True missing=0 premature=0</span></pre>
+</div>
+
+<div class="vs-qr-col vs-panel">
+  <svg data-qr="https://github.com/Isaac-ingrid/otto-slide" class="vs-qr-box" data-qr-title="扫码查看 otto-slide 仓库"></svg>
+  <h3>扫码查看项目仓库</h3>
+  <p>纯 Python 3.10+ 标准库零依赖运行，同时交付离线网页舞台与原生可编辑 PPTX。</p>
+  <div class="vs-metric" style="margin:0"><span class="vs-metric-pill">PRESS E TO PROOFREAD</span></div>
+</div>
+
+<p class="vs-rail">08 &nbsp;/&nbsp; ZERO-DEPENDENCY HTML STAGE + NATIVE OOXML PPTX</p>

@@ -1,0 +1,168 @@
+/* Tech editorial & optical craft primitives: opt-in class names, deterministic 1920x1080 coordinates. */
+.vs-mast, .vs-rail { position:absolute; left:5.8%; width:88.4%; padding-top:14px; border-top:1px solid var(--border); margin:0; font:600 23px/1.2 var(--font-mono,monospace); letter-spacing:.1em }
+.vs-mast { top:8%; color:var(--accent) }
+.vs-rail { bottom:6%; color:var(--ink-muted) }
+
+/* Optional full-bleed hero chrome suppression (<!-- slide: {"chrome": "minimal"} --> or .vs-chrome-minimal) */
+.slide[data-chrome="minimal"] .vs-mast, .slide[data-chrome="minimal"] .vs-rail,
+.slide.vs-chrome-minimal .vs-mast, .slide.vs-chrome-minimal .vs-rail,
+.vs-chrome-minimal .vs-mast, .vs-chrome-minimal .vs-rail { display:none !important }
+
+/* Light-seam divider (.vs-seam): dual-spectrum accent -> accent-2 -> muted border -> transparent fade + 6px beacon dot */
+.vs-seam { position:relative; border-top:none !important; padding-top:18px }
+.vs-mast.vs-seam, .vs-rail.vs-seam, .vs-evidence.vs-seam { position:absolute }
+.vs-seam::before { content:""; position:absolute; left:0; top:0; width:100%; height:1.5px; background:linear-gradient(90deg, var(--accent) 0%, var(--accent-2, var(--accent)) 28%, var(--border) 62%, transparent 100%); pointer-events:none }
+.vs-seam::after { content:""; position:absolute; left:0; top:-2.25px; width:6px; height:6px; border-radius:999px; background:var(--accent); box-shadow:0 0 10px var(--accent); pointer-events:none }
+.vs-mast.vs-seam, .vs-evidence.vs-seam { padding-left:16px }
+
+/* Display & CJK precision typography */
+.vs-display, .vs-title, .vs-thesis { position:absolute; left:5.8%; margin:0; color:var(--ink); font-weight:760; letter-spacing:-.025em; text-wrap:balance }
+.vs-display { width:58%; top:25%; font-size:98px; line-height:1.10 }
+.vs-title { width:88%; top:15.5%; font-size:72px; line-height:1.12 }
+.vs-thesis { width:82%; top:18.5%; font-size:82px; line-height:1.17 }
+.vs-lede, .vs-note { position:absolute; left:5.8%; margin:0; color:var(--ink-muted); line-height:1.45; text-wrap:pretty }
+.vs-lede { width:56%; top:56.5%; font-size:34px }
+.vs-note { width:86%; top:27%; font-size:30px }
+:lang(zh) .vs-display, :lang(zh) .vs-title, :lang(zh) .vs-thesis,
+:lang(zh-CN) .vs-display, :lang(zh-CN) .vs-title, :lang(zh-CN) .vs-thesis { letter-spacing:0; line-height:1.18; font-feature-settings:"halt" 1 }
+:lang(zh) .vs-lede, :lang(zh) .vs-note, :lang(zh) .vs-lane p, :lang(zh) .vs-evidence p, :lang(zh) .vs-compare-col p,
+:lang(zh-CN) .vs-lede, :lang(zh-CN) .vs-note, :lang(zh-CN) .vs-lane p, :lang(zh-CN) .vs-evidence p, :lang(zh-CN) .vs-compare-col p { font-feature-settings:"halt" 1 }
+
+/* Dual-spectrum specular gradient text (.vs-text-shine): browser paints gradient, PPTX reads color:var(--accent) */
+.vs-accent { color:var(--accent) }
+.vs-accent-2 { color:var(--accent-2, var(--accent)) }
+.vs-text-shine {
+  color:var(--accent);
+  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 44%, var(--accent-2, var(--accent)) 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.slide[data-polarity="dark"] .vs-text-shine, [data-polarity="dark"] .vs-text-shine {
+  background-image:linear-gradient(108deg, #FFFFFF 0%, var(--accent) 48%, var(--accent-2, var(--accent)) 100%);
+}
+.slide[data-polarity="light"] .vs-text-shine, [data-polarity="light"] .vs-text-shine {
+  background-image:linear-gradient(108deg, var(--ink) 0%, var(--accent) 44%, var(--accent-2, var(--accent)) 100%);
+}
+@media print {
+  .vs-text-shine,
+  .slide[data-polarity="dark"] .vs-text-shine,
+  .slide[data-polarity="light"] .vs-text-shine {
+    background:none !important;
+    -webkit-text-fill-color:currentColor !important;
+  }
+}
+
+/* 3-part KPI numeric lockup (.vs-metric = val + unit + pill) */
+.vs-metric { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px 12px; margin:0 0 24px }
+.vs-metric-hero { position:absolute; left:5.8%; top:73%; margin:0 }
+.vs-metric-val { font-family:var(--font-num,var(--font-mono,monospace)); font-size:74px; font-weight:800; line-height:1.06; letter-spacing:.02em; font-variant-numeric:tabular-nums; color:var(--ink) }
+.vs-metric-unit { font-family:var(--font-mono,monospace); font-size:26px; font-weight:700; line-height:1.1; color:var(--accent); letter-spacing:.02em }
+.vs-metric-pill { display:inline-block; align-self:center; padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:rgba(127,140,160,0.10); font-family:var(--font-mono,monospace); font-size:20px; font-weight:600; line-height:1.25; color:var(--accent); letter-spacing:.03em; white-space:nowrap }
+.slide[data-polarity="dark"] .vs-metric-pill, [data-polarity="dark"] .vs-metric-pill { background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.16) }
+.slide[data-polarity="light"] .vs-metric-pill, [data-polarity="light"] .vs-metric-pill { background:rgba(255,255,255,0.72); border-color:var(--border) }
+
+/* Specular top-rim panel (.vs-panel): zero heavy blur, WCAG >= 4.5:1 across dark & light polarities */
+.vs-panel {
+  position:relative;
+  border-radius:20px;
+  padding:34px 32px 32px;
+  border:1px solid var(--border);
+  background:rgba(255,255,255,0.66);
+  overflow:hidden;
+}
+.vs-lane.vs-panel { position:absolute }
+.vs-panel::before {
+  content:"";
+  position:absolute;
+  left:8%;
+  right:8%;
+  top:0;
+  height:1.5px;
+  background:linear-gradient(90deg, transparent 0%, var(--accent) 34%, var(--accent-2, rgba(255,255,255,0.86)) 68%, transparent 100%);
+  pointer-events:none;
+}
+.slide[data-polarity="dark"] .vs-panel, [data-polarity="dark"] .vs-panel {
+  background:rgba(255,255,255,0.042);
+  border-color:rgba(255,255,255,0.13);
+}
+.slide[data-polarity="light"] .vs-panel, [data-polarity="light"] .vs-panel {
+  background:rgba(255,255,255,0.72);
+  border-color:var(--border);
+}
+.slide[data-polarity="light"] .vs-panel::before, [data-polarity="light"] .vs-panel::before {
+  background:linear-gradient(90deg, transparent 0%, var(--accent) 36%, var(--accent-2, var(--accent)) 68%, transparent 100%);
+}
+
+/* Cover-only motion. Static geometry remains visible in print and capture. */
+.vs-orbit-title { font-size:116px; top:22%; width:49% }
+.vs-orbits { transform-origin:250px 280px }
+@keyframes otto-orbit-turn { to { transform:rotate(360deg) } }
+@media screen and (prefers-reduced-motion:no-preference) {
+  body[data-motion="cinematic"]:not(.capture-mode) .slide.is-active .vs-orbits {
+    animation:otto-orbit-turn 48s linear infinite;
+  }
+}
+
+/* Spatial slots for 16:9 starter layouts (s01..s08) & controlled signal pulse */
+.vs-emblem { position:absolute; left:54%; top:10%; width:41%; height:80%; color:var(--accent) }
+.vs-lane { position:absolute; top:39.5%; width:24.8% }
+.vs-lane.vs-panel { min-height:380px; padding:36px }
+.vs-lane h3 { margin:0 0 12px; font-size:36px; color:var(--ink); text-wrap:balance }
+.vs-lane p { margin:0; font-size:27px; line-height:1.44; color:var(--ink-muted); text-wrap:pretty }
+.vs-lane .vs-symbol { display:block; width:108px; height:108px; margin:0 0 24px; color:var(--accent) }
+.vs-link { position:absolute; top:55%; width:5.8%; height:30px; color:var(--accent) }
+.vs-evidence { position:absolute; top:49%; width:26%; border-top:2px solid var(--border); padding-top:20px }
+.vs-evidence .vs-metric { gap:8px 10px; margin:0 0 24px }
+.vs-evidence .vs-metric-val { font-size:76px; line-height:1.08 }
+.vs-evidence .vs-metric-unit { font-size:22px }
+.vs-evidence .vs-metric-pill { font-size:19px; padding:4px 10px }
+.vs-evidence h3 { margin:0 0 12px; color:var(--ink); font-size:34px; text-wrap:balance }
+.vs-evidence p { margin:0; color:var(--ink-muted); font-size:25px; line-height:1.48; text-wrap:pretty }
+.vs-spatial { position:absolute; left:5.8%; top:34.5%; width:88.4%; height:55.5%; color:var(--accent) }
+.vs-compare-col { position:absolute; top:38.5%; width:39.5% }
+.vs-compare-col.vs-panel { position:absolute }
+.vs-compare-base { padding:34px 12px 28px }
+.vs-compare-tag { margin:0 0 16px; font:700 21px/1.2 var(--font-mono,monospace); letter-spacing:.09em; color:var(--ink-muted) }
+.vs-compare-tag.is-after { color:var(--accent) }
+.vs-compare-col h3 { margin:0 0 14px; font-size:35px; color:var(--ink); text-wrap:balance }
+.vs-compare-col p.vs-compare-item { margin:0 0 12px; font-size:24px; line-height:1.46; color:var(--ink-muted); text-wrap:pretty }
+.vs-vseam { position:absolute; left:47.9%; top:38.5%; width:4.2%; height:49%; color:var(--accent) }
+
+/* s06..s08 high-order diagram, direct callout & terminal+QR closing primitives */
+.vs-telemetry { position:absolute; left:5.8%; top:35.5%; width:88.4%; height:53.5%; color:var(--accent) }
+.vs-callout-badge { font:600 19px/1.25 var(--font-mono,monospace) }
+.vs-chart-col { position:absolute; top:37.5%; width:42.2%; height:50.5%; padding:26px 26px 22px }
+.vs-chart-col.vs-panel { position:absolute }
+.vs-chart-kicker { margin:0 0 10px; font:700 20px/1.2 var(--font-mono,monospace); letter-spacing:.08em; color:var(--accent) }
+.vs-chart-svg { display:block; width:100%; height:412px; color:var(--accent) }
+.vs-terminal-col { position:absolute; left:5.8%; top:37.5%; width:53.5%; min-height:476px; padding:28px 30px 26px }
+.vs-terminal-col.vs-panel { position:absolute }
+.vs-terminal-bar { display:flex; justify-content:space-between; align-items:center; margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid var(--border); font:600 19px/1.2 var(--font-mono,monospace); color:var(--ink-muted) }
+.vs-terminal-pre { margin:0; font:500 22px/1.62 var(--font-mono,monospace); color:var(--ink); white-space:pre-wrap }
+.vs-code-line { display:block; padding:2px 10px; margin:0 -10px; border-radius:6px }
+.vs-code-line[data-code-focus="true"] { background:rgba(127,155,190,0.14); color:var(--accent); font-weight:700 }
+.vs-qr-col { position:absolute; left:62.2%; top:37.5%; width:32.0%; min-height:476px; padding:28px 30px 26px }
+.vs-qr-col.vs-panel { position:absolute }
+.vs-qr-box { display:block; width:212px; height:212px; margin:4px 0 18px; color:var(--ink) }
+.vs-qr-col h3 { margin:0 0 10px; font-size:32px; color:var(--ink) }
+.vs-qr-col p { margin:0 0 14px; font-size:23px; line-height:1.44; color:var(--ink-muted) }
+
+@keyframes otto-signal-pulse {
+  from { stroke-dashoffset:68 }
+  to { stroke-dashoffset:0 }
+}
+[data-signal-pulse] { stroke-dasharray:none; stroke-dashoffset:0; animation:none }
+body[data-motion="refined"]:not(.capture-mode) [data-signal-pulse],
+body[data-motion="cinematic"]:not(.capture-mode) [data-signal-pulse] {
+  stroke-dasharray:12 22;
+  stroke-dashoffset:0;
+  animation:otto-signal-pulse 2.8s linear infinite;
+}
+body.capture-mode [data-signal-pulse] { stroke-dasharray:none !important; stroke-dashoffset:0 !important; animation:none !important }
+@media (prefers-reduced-motion: reduce) {
+  [data-signal-pulse] { stroke-dasharray:none !important; stroke-dashoffset:0 !important; animation:none !important }
+}
+@media print {
+  [data-signal-pulse] { stroke-dasharray:none !important; stroke-dashoffset:0 !important; animation:none !important }
+}

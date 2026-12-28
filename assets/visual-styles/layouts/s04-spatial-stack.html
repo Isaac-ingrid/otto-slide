@@ -1,0 +1,89 @@
+<!-- slide: {"slide_number": 4, "visual_role": "diagram"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; SPATIAL ARCHITECTURE</p>
+<h2 class="vs-title">云端规划，<em class="vs-text-shine" style="font-style:normal">本机执行。</em></h2>
+<p class="vs-note">从上到下依次是任务规划、身份验证和文件操作。</p>
+<svg class="vs-spatial" data-signature="spatial-explode" viewBox="0 0 1696 600" role="img" aria-labelledby="vs04-stack-t vs04-stack-d">
+  <title id="vs04-stack-t">三层悬浮空间架构图</title>
+  <desc id="vs04-stack-d">透视工程底网之上，L1 云端推理层、L2 受控隧道鉴权层与 L3 本机白名单执行层呈 2.5D 等距悬浮展开，折线直标各层职责并支持三步聚光高亮。</desc>
+
+  <!-- Perspective Engineering Floor Grid -->
+  <g data-stack-part="plane" fill="none" stroke="var(--border)" stroke-opacity="0.36" stroke-width="1.4">
+    <path d="M64 566 L936 566 M112 586 L888 586 M180 546 L820 546"/>
+    <path d="M490 520 L130 594 M490 520 L310 594 M490 520 L490 594 M490 520 L670 594 M490 520 L850 594"/>
+  </g>
+
+  <!-- Layer 1 (Top): Cloud Intent Plane -->
+  <g data-focus-step="1" data-explode-layer="1">
+    <g data-stack-part="plane">
+      <polygon data-layer-face="top" points="460,26 900,84 520,158 80,100" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.46" stroke-width="2.2"/>
+      <polygon points="80,100 520,158 520,168 80,110" fill="var(--ink)" fill-opacity="0.10" stroke="none"/>
+      <polygon points="520,158 900,84 900,94 520,168" fill="var(--ink)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="173,105 234,93 287,100 226,112" fill="var(--accent-2, currentColor)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="693,84 754,72 807,79 746,91" fill="currentColor" fill-opacity="0.15" stroke="none"/>
+      <text x="490" y="99" text-anchor="middle" fill="var(--ink)" font-size="25" font-weight="700">L1 · 云端推理与意图规划</text>
+    </g>
+    <g data-stack-part="wire">
+      <circle data-layer-dot="true" cx="908" cy="84" r="5" fill="currentColor"/>
+      <polyline data-layer-wire="true" points="914,84 974,56 1046,56" fill="none" stroke="var(--border)" stroke-width="2.2"/>
+    </g>
+    <g data-stack-part="legend">
+      <text data-layer-title="true" x="1064" y="64" fill="var(--ink)" font-size="27" font-weight="700">01 / 云端推理层 · Gemini App</text>
+      <text x="1064" y="104" fill="var(--ink-muted)" font-size="22">解析用户意图与工具调用计划，不直接持久化本地代码仓</text>
+    </g>
+  </g>
+
+  <!-- Conduit L1 -> L2 -->
+  <g data-stack-part="plane" data-focus-step="1 2">
+    <path d="M490 164 V240" fill="none" stroke="currentColor" stroke-width="12" stroke-opacity="0.16" stroke-linecap="round"/>
+    <path d="M490 164 V240" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="490" cy="240" r="6" fill="currentColor"/>
+  </g>
+
+  <!-- Layer 2 (Middle): Guarded Bridge & Policy Gate -->
+  <g data-focus-step="2" data-explode-layer="2">
+    <g data-stack-part="plane">
+      <polygon data-layer-face="top" points="460,216 900,274 520,348 80,290" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.46" stroke-width="2.2"/>
+      <polygon points="80,290 520,348 520,358 80,300" fill="var(--ink)" fill-opacity="0.10" stroke="none"/>
+      <polygon points="520,348 900,274 900,284 520,358" fill="var(--ink)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="173,295 234,283 287,290 226,302" fill="var(--accent-2, currentColor)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="693,274 754,262 807,269 746,281" fill="currentColor" fill-opacity="0.15" stroke="none"/>
+      <text x="490" y="289" text-anchor="middle" fill="var(--ink)" font-size="25" font-weight="700">L2 · 受控隧道与 OAuth 2.1 闸门</text>
+    </g>
+    <g data-stack-part="wire">
+      <circle data-layer-dot="true" cx="908" cy="274" r="5" fill="currentColor"/>
+      <polyline data-layer-wire="true" points="914,274 974,246 1046,246" fill="none" stroke="var(--border)" stroke-width="2.2"/>
+    </g>
+    <g data-stack-part="legend">
+      <text data-layer-title="true" x="1064" y="254" fill="var(--ink)" font-size="27" font-weight="700">02 / 受控接入层 · 出站隧道 + PKCE</text>
+      <text x="1064" y="294" fill="var(--ink-muted)" font-size="22">零入站端口暴露，每次工具请求均经授权令牌与目录边界核验</text>
+    </g>
+  </g>
+
+  <!-- Conduit L2 -> L3 -->
+  <g data-stack-part="plane" data-focus-step="2 3">
+    <path d="M490 356 V430" fill="none" stroke="currentColor" stroke-width="12" stroke-opacity="0.16" stroke-linecap="round"/>
+    <path d="M490 356 V430" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="490" cy="430" r="6" fill="currentColor"/>
+  </g>
+
+  <!-- Layer 3 (Bottom): Local Windows Sandbox -->
+  <g data-focus-step="3" data-explode-layer="3">
+    <g data-stack-part="plane">
+      <polygon data-layer-face="top" points="460,406 900,464 520,538 80,480" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.46" stroke-width="2.2"/>
+      <polygon points="80,480 520,538 520,548 80,490" fill="var(--ink)" fill-opacity="0.10" stroke="none"/>
+      <polygon points="520,538 900,464 900,474 520,548" fill="var(--ink)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="173,485 234,473 287,480 226,492" fill="var(--accent-2, currentColor)" fill-opacity="0.16" stroke="none"/>
+      <polygon points="693,464 754,452 807,459 746,471" fill="currentColor" fill-opacity="0.15" stroke="none"/>
+      <text x="490" y="479" text-anchor="middle" fill="var(--ink)" font-size="25" font-weight="700">L3 · Windows 白名单与原子沙箱</text>
+    </g>
+    <g data-stack-part="wire">
+      <circle data-layer-dot="true" cx="908" cy="464" r="5" fill="currentColor"/>
+      <polyline data-layer-wire="true" points="914,464 974,436 1046,436" fill="none" stroke="var(--border)" stroke-width="2.2"/>
+    </g>
+    <g data-stack-part="legend">
+      <text data-layer-title="true" x="1064" y="444" fill="var(--ink)" font-size="27" font-weight="700">03 / 本机执行层 · 乐观锁与回收站</text>
+      <text x="1064" y="484" fill="var(--ink-muted)" font-size="22">限定授权目录，SHA-256 精准补丁与两步确认安全删除</text>
+    </g>
+  </g>
+</svg>
+<p class="vs-rail">04 &nbsp;/&nbsp; L1 CLOUD INTENT → L2 GUARDED BRIDGE → L3 LOCAL SANDBOX</p>

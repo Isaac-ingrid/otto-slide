@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import platform
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -49,18 +50,23 @@ def collect_environment_report() -> dict[str, Any]:
     pw_cached = ru.find_playwright_cached_chromium()
     soffice_bin = ru.find_soffice_binary()
     pdftoppm_bin = ru.find_pdftoppm_binary()
+    uv_bin = shutil.which("uv")
 
     gemini_key_present = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
     openai_key_present = bool((os.environ.get("OPENAI_API_KEY") or os.environ.get("OTTO_IMAGE_API_KEY") or "").strip())
     custom_base_present = bool((os.environ.get("OTTO_IMAGE_BASE_URL") or os.environ.get("OPENAI_BASE_URL") or "").strip())
 
-    has_pptx_stack = pkgs["pillow"]["installed"] and pkgs["python_pptx"]["installed"] and pkgs["lxml"]["installed"]
-    has_dom_pptx = has_pptx_stack and pkgs["playwright"]["installed"] and bool(browser_bin)
+    has_builtin_pptx = py_ok
+    has_pw_dom = py_ok and pkgs["playwright"]["installed"] and bool(browser_bin)
+    has_cdp_dom = py_ok and bool(browser_bin)
+    has_dom_pptx = has_pw_dom or has_cdp_dom
 
-    if has_dom_pptx:
+    if has_pw_dom:
         pptx_mode = "dom-playwright"
-    elif has_pptx_stack:
-        pptx_mode = "manifest-fallback"
+    elif has_cdp_dom:
+        pptx_mode = "dom-cdp"
+    elif has_builtin_pptx:
+        pptx_mode = "static-ooxml"
     else:
         pptx_mode = "html-print-pdf"
 
@@ -69,21 +75,39 @@ def collect_environment_report() -> dict[str, Any]:
     else:
         image_api_status = "unconfigured"
 
+    has_pillow = pkgs["pillow"]["installed"]
     return {
         "ok": py_ok,
         "python_version": platform.python_version(),
         "platform": sys.platform,
+        "probe_level": "static-discovery (live browser launch verified at compile/verify time)",
         "tier0_ready": py_ok,
-        "tier1_media_ready": pkgs["pillow"]["installed"],
-        "tier1_pptx_ready": has_pptx_stack,
+        "tier1_media_ready": has_pillow,
+        "tier1_pptx_ready": has_builtin_pptx,
         "tier1_dom_pptx_ready": has_dom_pptx,
         "pptx_mode": pptx_mode,
+        "predicted_pptx_mode": pptx_mode,
+        "deliverable_routes": {
+            "track_a_html_and_pdf": {"ready": py_ok, "requires_pillow": False, "requires_browser": "optional_for_print_pdf"},
+            "track_a_native_pptx": {"ready": has_builtin_pptx, "predicted_mode": pptx_mode, "requires_pillow": False},
+            "track_b_image_pack_export": {
+                "ready": py_ok and has_pillow,
+                "requires_pillow": True,
+                "note": "media_tools.py export-images requires Pillow and ratio-matched s1..sN images (or Track A HTML/PDF portrait cards when Pillow is absent).",
+            },
+            "track_b_editable_restore": {
+                "ready": py_ok and has_pillow,
+                "requires_pillow": True,
+                "note": "Stage-2 measure_slide_layout.py + crop/sheet-slice require Pillow; fall back to Track A SVG/HTML when Pillow is absent.",
+            },
+        },
         "packages": pkgs,
         "binaries": {
             "browser": browser_bin,
             "playwright_chromium": pw_cached,
             "soffice": soffice_bin,
             "pdftoppm": pdftoppm_bin,
+            "uv": uv_bin,
         },
         "image_api": {
             "status": image_api_status,

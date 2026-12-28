@@ -21,7 +21,7 @@
       "expected_output": "识别为 3:4（1080x1440）竖版社交图文需求且路由至 Track B“只要图片”交付路径：先执行品牌先行门禁核实 Otto Prompt UI 真实定位与配色，遵循“宿主原生生图优先 -> gen_image_api.py 可选环境变量接口 -> 无生图回退确认”机制，选定有名字的艺术流派并附上 design-baseline.txt 先出封面候选定母图 s1.png，星型换镜头派生 s2..s5.png 后调用 media_tools.py export-images 导出 1080x1440 图片包与 images.zip。",
       "files": [],
       "expectations": [
-        "正确映射画幅为 3:4（画布 1080x1440，生图 1104x1472 或 1024x1536）并默认走 export-images 图片包交付而不强行冗余转 PPTX",
+        "正确映射画幅为 3:4（画布 1080x1440，生图采用精确 3:4 的 1104x1472 或 1080x1440，核对 Pillow 就绪后走 export-images 图片包交付，不强行冗余转 PPTX）",
         "执行品牌先行门禁，拒绝紫蓝发光球、毛毡黏土娃娃等显土陈词滥调，采用有名字的艺术流派与正向 6 段 Brief + design-baseline.txt",
         "后续页严格以定稿封面 s1.png 作唯一母图星型换镜头派生，拒绝 s1->s2->s3 链式接力导致画风漂移",
         "生图工具选择严格遵循宿主原生优先、gen_image_api.py 次之的宿主中立策略，零私有云积分平台绑定"
@@ -49,6 +49,30 @@
         "明确区分单张独立技术图谱与多页演示文稿边界，将独立 SVG 状态机图移交 otto-diagram-studio",
         "将可交互 React 后台表单 UI 源码重构移交 otto-ui-craft",
         "将 README 文稿去 AI 味自然表达编辑移交 otto-humanize"
+      ]
+    },
+    {
+      "id": "5",
+      "name": "cjk-long-title-three-directions-select-and-single-page-edit",
+      "prompt": "我有一组 2022—2024 年全球电动汽车销量数据（标题要完整保留“2022—2024 年全球电动汽车销量增长趋势与区域市场分析展望”）。先给我看三种设计方向，每种展示封面、核心证据页和结论页；等我选定研究简报方向（封面改用编辑版的留白并沿用公司蓝 #1D4ED8）后导出可编辑 PPTX，之后如果我只改结论页的一句话，不要动前两页。",
+      "expected_output": "识别为“先看方案”模式且需严格保护中文长标题原文（copy_policy='strict'）：先构造 story.json 运行 preview_styles.py --story 完成中文避头尾断行与多视口行框量测，展示三套完整可读候选并停下等待选择；用户拍板后调用 deck_shell.py --from-story-preview --select option-b --page-override cover-01=option-a --brand-color '#1D4ED8' 共用渲染落盘分片与 story-lock.json，编译核验可编辑 .pptx；后续仅改结论页时通过 --update-page conclusion-01 增量重排并保持前两页分片哈希与图表不变。",
+      "files": [],
+      "expectations": [
+        "首轮严格停在三方向选样环节，长中文标题及“近”“超”限定词逐字保留且经行框检查无静默裁切",
+        "选样后通过 --from-story-preview 与 --page-override 复用同一套 1920x1080 页面渲染器，保留研究版共同零基线横条、高亮项与 OKLCH 校准公司蓝",
+        "单页改稿时按稳定页 ID（--update-page conclusion-01）只重排重检受影响页，保持封面与证据页分片及来源索引不变"
+      ]
+    },
+    {
+      "id": "6",
+      "name": "direct-finish-process-and-missing-asset-narrative-honesty",
+      "prompt": "直接帮我把这套四步乐观锁补丁流水线做成 16:9 演示稿和可编辑 PPTX，不要等我选颜色；另外我们还有一页桌面旋钮的品牌介绍目前没有实拍照片，也别调生图接口。",
+      "expected_output": "识别为“直接完成”模式且无生图/无实拍图约束：先运行 doctor.py --json 探测环境，不中断追问配色，直接记录 Engineering / Editorial 版式假设；技术流程采用无数值有序路径（不捏造吞吐百分比或跑分倍率），缺实拍图的品牌页采用纯文字排印回退（如 s12-magazine-spread 或 narrative 无图回退，不虚构产品图或失真 Logo），跑通 lint_deck.py、html_to_pptx.py --audit 与 verify_deck.py 并如实披露验证层级。",
+      "files": [],
+      "expectations": [
+        "遵循“直接完成”模式直接推进交付并在摘要注明选型假设，不强迫用户停下选色",
+        "无数值技术流程严格保持步骤顺序而不编造指标，缺实拍图页面干净切换纯文字构图且零虚构产品图/Logo",
+        "交付时如实区分 HTML 舞台检查、OOXML 结构文字对账与未执行的原生 Office 放映层级"
       ]
     }
   ]

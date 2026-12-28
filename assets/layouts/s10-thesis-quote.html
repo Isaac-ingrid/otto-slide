@@ -1,0 +1,81 @@
+<!-- slide: {"slide_number": 10} -->
+<style>
+.thesis-slide {
+  box-sizing: border-box;
+  position: relative;
+  padding: 136px 164px 88px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+.thesis-mark {
+  position: absolute;
+  top: 118px;
+  right: 164px;
+  width: 148px;
+  height: 112px;
+  pointer-events: none;
+  opacity: 0.14;
+}
+.thesis-kicker {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent, #1d4ed8);
+  margin: 0;
+}
+.thesis-body {
+  max-width: 1420px;
+  border-left: 4px solid var(--accent, #1d4ed8);
+  padding-left: 48px;
+  margin: 24px 0;
+}
+.thesis-quote {
+  font-family: Georgia, 'Songti SC', SimSun, serif;
+  font-size: 86px;
+  text-wrap: balance;
+  font-weight: 500;
+  line-height: var(--lh-display, 1.14);
+  letter-spacing: var(--ls-display, -0.015em);
+  margin: 0;
+  color: var(--ink, #1e293b);
+}
+.thesis-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1.5px solid var(--ink, #1e293b);
+  padding-top: 24px;
+}
+.thesis-author {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink, #1e293b);
+}
+.thesis-proof {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 21px;
+  color: var(--ink-muted, #475569);
+}
+</style>
+<div class="thesis-slide">
+  <svg class="thesis-mark" viewBox="0 0 160 120" aria-hidden="true">
+    <path d="M18 74 C18 36, 42 14, 72 10 L72 28 C52 32, 44 46, 44 62 L70 62 L70 108 L18 108 Z" fill="var(--accent, #1d4ed8)"/>
+    <path d="M96 74 C96 36, 120 14, 150 10 L150 28 C130 32, 122 46, 122 62 L148 62 L148 108 L96 108 Z" fill="var(--accent, #1d4ed8)"/>
+  </svg>
+  <p class="thesis-kicker">DESIGN PRINCIPLES   /   04</p>
+  <div class="thesis-body">
+    <h2 class="thesis-quote">A check is only useful when it can stop a bad release.</h2>
+  </div>
+  <div class="thesis-foot">
+    <span class="thesis-author">OTTO PRINCIPLE 04 &middot; FAIL-CLOSED DELIVERY</span>
+    <span class="thesis-proof">Engineering notes</span>
+  </div>
+</div>

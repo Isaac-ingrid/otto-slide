@@ -23,6 +23,7 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import _color_oklch as okc
 import _runtime_utils as ru
 
 THEMES: dict[str, dict[str, str]] = {
@@ -241,7 +242,13 @@ def contrast_ratio(fg: str, bg: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-def resolve_slide_theme(skin_key: str, palette_key: str = "observable") -> dict[str, Any]:
+def resolve_slide_theme(
+    skin_key: str,
+    palette_key: str = "observable",
+    *,
+    variant: str = "default",
+    brand_color: str | None = None,
+) -> dict[str, Any]:
     """Resolve a 16x8 skin + categorical palette into a ready-to-use slide theme dictionary."""
     sk = (skin_key or "corporate").strip().lower()
     pk = (palette_key or "observable").strip().lower()
@@ -252,18 +259,28 @@ def resolve_slide_theme(skin_key: str, palette_key: str = "observable") -> dict[
     if pk not in PALETTES:
         raise ValueError(f"Unknown palette {pk!r}. Available: {', '.join(sorted(PALETTES))}")
 
+    is_inverse = str(variant or "default").strip().lower() in ("inverse", "invert", "chapter")
+    base_skin = sk
+    if is_inverse:
+        sk = okc.resolve_inverse_skin(sk)
+
     t = THEMES[sk]
     wpol = t["wpol"]
     swatches = PALETTES[pk][wpol]
-    on_accent = "#14191f" if wpol == "dark" else "#ffffff"
+    accent_hex = t["wacc"]
+    if brand_color and str(brand_color).strip():
+        accent_hex, _, _ = okc.calibrate_brand_accent_oklch(str(brand_color).strip(), t["wbg"], t["wacc"])
+    on_accent = "#14191f" if okc.relative_luminance(accent_hex) > 0.34 else "#ffffff"
+    semantic_tokens = okc.derive_semantic_tokens(t["wbg"], t["wcard"], t["wink"], accent_hex, wpol)
 
     tokens: dict[str, str] = {
+        **semantic_tokens,
         "--paper": t["wbg"],
-        "--paper-2": t["b2"] if t["pol"] == wpol else t["wcard"],
+        "--paper-2": t["b2"] if t["pol"] == wpol else semantic_tokens["--paper-2"],
         "--well-card": t["wcard"],
         "--well-ink": t["wink"],
         "--well-muted": t["wmut"],
-        "--well-accent": t["wacc"],
+        "--well-accent": accent_hex,
         "--well-on-accent": on_accent,
         "--well-link": t["wlnk"],
         "--well-rule": t["wrule"],
@@ -273,6 +290,9 @@ def resolve_slide_theme(skin_key: str, palette_key: str = "observable") -> dict[
 
     return {
         "skin": sk,
+        "base_skin": base_skin,
+        "inverse_skin": okc.resolve_inverse_skin(sk),
+        "variant": "inverse" if is_inverse else "default",
         "skin_name": t["name"],
         "palette": pk,
         "palette_name": PALETTES[pk]["name"],
@@ -280,7 +300,7 @@ def resolve_slide_theme(skin_key: str, palette_key: str = "observable") -> dict[
         "bg": t["wbg"],
         "ink": t["wink"],
         "ink_muted": t["wmut"],
-        "accent": t["wacc"],
+        "accent": accent_hex,
         "surface": t["wcard"],
         "border": t["wrule"],
         "tokens": tokens,
@@ -292,9 +312,13 @@ def audit_matrix(min_ratio: float = 4.5) -> dict[str, Any]:
     min_cr = 21.0
     total_pairs = 0
     role_checks = 0
+    semantic_checks = 0
 
     for tkey, theme in THEMES.items():
         wbg = theme["wbg"]
+        inv_key = okc.resolve_inverse_skin(tkey)
+        if inv_key not in THEMES or THEMES[inv_key]["wpol"] == theme["wpol"]:
+            failures.append({"scope": f"{tkey}:inverse_skin", "fg": inv_key, "bg": wbg, "ratio": 0.0})
         on_acc = "#14191f" if theme["wpol"] == "dark" else "#ffffff"
         for role_name, fg in (
             ("well-ink", theme["wink"]),
@@ -313,6 +337,16 @@ def audit_matrix(min_ratio: float = 4.5) -> dict[str, Any]:
         if on_acc_ratio < min_ratio:
             failures.append({"scope": f"{tkey}:on-accent", "fg": on_acc, "bg": theme["wacc"], "ratio": round(on_acc_ratio, 2)})
 
+        sem_toks = okc.derive_semantic_tokens(wbg, theme["wcard"], theme["wink"], theme["wacc"], theme["wpol"])
+        for s_role in ("--status-ok", "--status-warn", "--status-danger", "--status-info"):
+            s_hex = sem_toks[s_role]
+            for surf_label, surf_hex in (("wbg", wbg), ("wcard", theme["wcard"])):
+                s_ratio = contrast_ratio(s_hex, surf_hex)
+                semantic_checks += 1
+                min_cr = min(min_cr, s_ratio)
+                if s_ratio < min_ratio:
+                    failures.append({"scope": f"{tkey}:{s_role}@{surf_label}", "fg": s_hex, "bg": surf_hex, "ratio": round(s_ratio, 2)})
+
         for pkey, pal in PALETTES.items():
             for idx, swatch in enumerate(pal[theme["wpol"]], 1):
                 total_pairs += 1
@@ -327,6 +361,7 @@ def audit_matrix(min_ratio: float = 4.5) -> dict[str, Any]:
         "palettes": len(PALETTES),
         "palette_pairs_checked": total_pairs,
         "role_checks": role_checks,
+        "semantic_checks": semantic_checks,
         "min_ratio": round(min_cr, 2),
         "threshold": min_ratio,
         "failures": failures,
@@ -379,13 +414,15 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--pair", nargs=2, metavar=("FG_HEX", "BG_HEX"), help="Verify one foreground/background hex pair")
     group.add_argument("--profile", type=Path, help="Verify light & dark role contrast in a Client Profile .md file")
     group.add_argument("--export-theme", metavar="SKIN[:PALETTE]", help="Export calibrated theme.json object (e.g. flexoki:observable)")
+    parser.add_argument("--variant", choices=("default", "inverse"), default="default", help="Theme polarity variant for --export-theme")
+    parser.add_argument("--brand-color", type=str, default=None, help="Optional brand hex to OKLCH-calibrate for --export-theme")
     parser.add_argument("--min-ratio", type=float, default=4.5, help="Minimum WCAG ratio (default: 4.5)")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args(argv)
 
     if args.export_theme:
         try:
-            theme_obj = resolve_slide_theme(args.export_theme)
+            theme_obj = resolve_slide_theme(args.export_theme, variant=args.variant, brand_color=args.brand_color)
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2

@@ -32,15 +32,29 @@ from typing import Any
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+from _deck_css import STAGE_CHROME_IDS, find_scoped_slide_bg_css_slides
 import _layout_guards as lg
+from _pptx_svg_path import tokenize_svg_path_checked
+from _qr_svg import expand_data_qrs
 import _runtime_utils as ru
-import verify_contrast as vc
+from _visual_styles import audit_deck_token_contrast
 
 MAX_SVG_TITLE_LEN = 60
 MAX_SLIDE_CJK_CHARS = 360
 MAX_SLIDE_LATIN_WORDS = 200
+MIN_SLIDE_TEXT_PX = 18.0
+_INLINE_FS_PX_RE = re.compile(r"(?:^|;)\s*font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\b", re.IGNORECASE)
+_SCOPED_RULE_FS_RE = re.compile(
+    r'\.slide\[data-slide="(\d+)"\][^{]*\{[^}]*?\bfont-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\b',
+    re.IGNORECASE | re.DOTALL,
+)
 
 REMOTE_URL_RE = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
+CSS_URL_FUNC_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)""", re.IGNORECASE)
+CSS_IMPORT_RE = re.compile(
+    r"""@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)|"([^"]*)"|'([^']*)')""",
+    re.IGNORECASE,
+)
 JS_URL_RE = re.compile(r"^\s*javascript\s*:", re.IGNORECASE)
 BAKED_REF_RE = re.compile(
     r"assets/reference/(?:s\d+|deck-2x2|overview[^\s\"'()]*)\.(?:png|jpe?g|webp)",
@@ -51,8 +65,6 @@ FORM_SLOP_TAGS = frozenset({"input", "select", "textarea"})
 HEADING_TAGS = frozenset({"h1", "h2", "h3"})
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 LATIN_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*")
-ROOT_BLOCK_RE = re.compile(r":root\s*\{([^}]+)\}", re.DOTALL)
-TOKEN_HEX_RE = re.compile(r"(--[a-zA-Z0-9_-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\b")
 
 
 def parse_viewbox(raw: str | None) -> str | None:
@@ -90,6 +102,10 @@ class DeckInspector(HTMLParser):
         self.capture_svg_id: str | None = None
 
         self.in_style_or_script = 0
+        self.in_inert_tag = 0
+        self.in_style_tag = 0
+        self.style_blocks: list[str] = []
+        self._cur_style_buf: list[str] = []
         self.in_notes_aside = 0
         self.in_overview = 0
 
@@ -103,7 +119,7 @@ class DeckInspector(HTMLParser):
         attr_map = {k.lower(): (v or "") for k, v in attrs}
         cls_tokens = set(attr_map.get("class", "").split())
 
-        if "deck-overview" in cls_tokens or attr_map.get("id") == "deck-overview":
+        if "deck-overview" in cls_tokens or attr_map.get("id") in STAGE_CHROME_IDS:
             self.in_overview += 1
         elif self.in_overview > 0 and tag_l in ("div", "section", "nav", "aside"):
             self.in_overview += 1
@@ -120,9 +136,14 @@ class DeckInspector(HTMLParser):
             if k in {"href", "xlink:href", "src", "action"} and JS_URL_RE.match(v):
                 self.errors.append(f"javascript: URL in {k!r} on <{tag_l}> is forbidden")
 
+        if tag_l in ("template", "noscript"):
+            self.in_inert_tag += 1
         if tag_l in ("style", "script"):
             self.in_style_or_script += 1
-            if tag_l == "script":
+            if tag_l == "style":
+                self.in_style_tag += 1
+                self._cur_style_buf = []
+            elif tag_l == "script":
                 src = attr_map.get("src", "")
                 if src and REMOTE_URL_RE.match(src):
                     self.errors.append(f"remote <script src={src!r}> is forbidden in standalone slides")
@@ -130,22 +151,45 @@ class DeckInspector(HTMLParser):
         if self.offline:
             if tag_l == "link" and REMOTE_URL_RE.match(attr_map.get("href", "")):
                 self.errors.append(f"offline mode forbids external <link href={attr_map['href']!r}>")
-            if tag_l in {"img", "source", "iframe"} and REMOTE_URL_RE.match(attr_map.get("src", "")):
+            if tag_l in {"img", "source", "iframe", "video", "audio", "embed", "track", "input"} and REMOTE_URL_RE.match(attr_map.get("src", "")):
                 self.errors.append(f"offline mode forbids external <{tag_l} src={attr_map['src']!r}>")
+            if tag_l == "video" and REMOTE_URL_RE.match(attr_map.get("poster", "")):
+                self.errors.append(f"offline mode forbids external <video poster={attr_map['poster']!r}>")
+            if tag_l == "object" and REMOTE_URL_RE.match(attr_map.get("data", "")):
+                self.errors.append(f"offline mode forbids external <object data={attr_map['data']!r}>")
+            for ss_attr in ("srcset", "imagesrcset"):
+                if ss_val := attr_map.get(ss_attr, "").strip():
+                    for cand in ss_val.split(","):
+                        u_tok = cand.strip().split()[0] if cand.strip() else ""
+                        if u_tok and REMOTE_URL_RE.match(u_tok):
+                            self.errors.append(f"offline mode forbids external {ss_attr} URL {u_tok!r} on <{tag_l}>")
+            if tag_l in {"image", "use", "feimage", "mpath"}:
+                for h_attr in ("href", "xlink:href"):
+                    if REMOTE_URL_RE.match(attr_map.get(h_attr, "")):
+                        self.errors.append(f"offline mode forbids external <{tag_l} {h_attr}={attr_map[h_attr]!r}>")
+            if st_inline := attr_map.get("style", ""):
+                for m_u in CSS_URL_FUNC_RE.finditer(st_inline):
+                    u_val = (m_u.group(1) or m_u.group(2) or m_u.group(3) or "").strip()
+                    if REMOTE_URL_RE.match(u_val):
+                        self.errors.append(f"offline mode forbids external CSS url({u_val!r}) in inline style on <{tag_l}>")
 
         if tag_l in EXPENSIVE_FILTER_TAGS:
             self.errors.append(f"expensive SVG filter <{tag_l}> is forbidden (use clean plates or CSS gradients)")
 
-        if tag_l == "section" and ("slide" in cls_tokens or "data-slide" in attr_map):
+        if self.current_slide is None and self.in_overview == 0 and self.in_style_or_script == 0 and self.in_inert_tag == 0 and tag_l == "section" and ("slide" in cls_tokens or "data-slide" in attr_map):
             s_num = attr_map.get("data-slide") or str(len(self.slides_stats) + 1)
             self.current_slide = {
                 "slide": s_num,
+                "data_bg": attr_map.get("data-bg", "").strip(),
                 "density_mode": attr_map.get("data-density", "").strip().lower(),
+                "section_depth": 1,
                 "text_chunks": [],
                 "headings": [],
             }
+        elif self.current_slide is not None and self.in_overview == 0 and self.in_inert_tag == 0 and tag_l == "section":
+            self.current_slide["section_depth"] = int(self.current_slide.get("section_depth", 1)) + 1
 
-        if self.current_slide is not None and self.in_overview == 0:
+        if self.current_slide is not None and self.in_overview == 0 and self.in_inert_tag == 0:
             if tag_l in FORM_SLOP_TAGS:
                 self.errors.append(
                     f"slide {self.current_slide['slide']}: interactive form element <{tag_l}> is forbidden in slides"
@@ -153,6 +197,23 @@ class DeckInspector(HTMLParser):
             if tag_l in HEADING_TAGS:
                 self.heading_tag = tag_l
                 self.heading_buf = []
+            is_hidden_el = (
+                "hidden" in attr_map
+                or attr_map.get("aria-hidden", "").strip().lower() == "true"
+                or attr_map.get("data-allow-micro", "").strip().lower() == "true"
+                or (bool(self.svg_stack) and self.svg_stack[0]["attrs"].get("aria-hidden", "").strip().lower() == "true")
+            )
+            if not is_hidden_el and self.in_notes_aside == 0 and self.in_style_or_script == 0:
+                m_fs = _INLINE_FS_PX_RE.search(attr_map.get("style", ""))
+                raw_fs = float(m_fs.group(1)) if m_fs else None
+                if raw_fs is None and tag_l in ("text", "tspan") and attr_map.get("font-size"):
+                    m_num = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(?:px)?\s*$", attr_map["font-size"], re.I)
+                    if m_num:
+                        raw_fs = float(m_num.group(1))
+                if raw_fs is not None and 0.0 < raw_fs < MIN_SLIDE_TEXT_PX:
+                    self.warnings.append(
+                        f"slide {self.current_slide['slide']}: micro-text font-size {raw_fs:g}px (< {MIN_SLIDE_TEXT_PX:g}px projector floor) on <{tag_l}>"
+                    )
 
         if tag_l == "svg":
             track_ov = (
@@ -169,7 +230,7 @@ class DeckInspector(HTMLParser):
                 "desc_id": None,
                 "desc_text": None,
                 "track_overlap": track_ov,
-                "text_boxes": [],
+                "svg_geom": None,
             }
             self.svg_stack.append(entry)
             if track_ov:
@@ -177,6 +238,11 @@ class DeckInspector(HTMLParser):
             return
 
         if self.svg_stack:
+            if tag_l == "path" and "d" in attr_map:
+                _, path_err = tokenize_svg_path_checked(attr_map.get("d", ""))
+                if path_err:
+                    s_lbl = f"slide {self.current_slide['slide']}: " if self.current_slide else ""
+                    self.errors.append(f"{s_lbl}malformed SVG <path> d attribute ({path_err})")
             if self.svg_stack[0].get("track_overlap"):
                 self.svg_text_tracker.on_starttag(tag_l, attr_map)
             top = self.svg_stack[-1]
@@ -189,9 +255,11 @@ class DeckInspector(HTMLParser):
                     self.capture_svg_id = attr_map.get("id", "").strip() or None
 
     def handle_data(self, data: str) -> None:
+        if self.in_style_tag > 0:
+            self._cur_style_buf.append(data)
         if self.capture_svg_tag is not None:
             self.capture_svg_buf.append(data)
-        if self.in_style_or_script > 0 or self.in_notes_aside > 0 or self.in_overview > 0:
+        if self.in_style_or_script > 0 or self.in_inert_tag > 0 or self.in_notes_aside > 0 or self.in_overview > 0:
             return
         if self.svg_stack and self.svg_stack[0].get("track_overlap") and self.capture_svg_tag is None:
             self.svg_text_tracker.on_data(data)
@@ -202,8 +270,15 @@ class DeckInspector(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         tag_l = tag.lower()
+        if tag_l == "style" and self.in_style_tag > 0:
+            self.in_style_tag -= 1
+            if self.in_style_tag == 0 and self._cur_style_buf:
+                self.style_blocks.append("".join(self._cur_style_buf))
+                self._cur_style_buf = []
         if tag_l in ("style", "script") and self.in_style_or_script > 0:
             self.in_style_or_script -= 1
+        if tag_l in ("template", "noscript") and self.in_inert_tag > 0:
+            self.in_inert_tag -= 1
         if tag_l == "aside" and self.in_notes_aside > 0:
             self.in_notes_aside -= 1
         if self.in_overview > 0 and tag_l in ("div", "section", "nav", "aside"):
@@ -240,13 +315,15 @@ class DeckInspector(HTMLParser):
             done = self.svg_stack.pop()
             if done["depth"] == 0:
                 if done.get("track_overlap") and self.svg_text_tracker.completed_svgs:
-                    done["text_boxes"] = self.svg_text_tracker.completed_svgs.pop(0)
+                    done["svg_geom"] = self.svg_text_tracker.completed_svgs.pop(0)
                 self.root_svgs.append(done)
 
-        if tag_l == "section" and self.current_slide is not None:
-            self._flush_unclosed_svgs(f"end of slide {self.current_slide['slide']}")
-            self.slides_stats.append(self.current_slide)
-            self.current_slide = None
+        if tag_l == "section" and self.current_slide is not None and self.in_overview == 0 and self.in_inert_tag == 0:
+            self.current_slide["section_depth"] = int(self.current_slide.get("section_depth", 1)) - 1
+            if self.current_slide["section_depth"] <= 0:
+                self._flush_unclosed_svgs(f"end of slide {self.current_slide['slide']}")
+                self.slides_stats.append(self.current_slide)
+                self.current_slide = None
 
     def _flush_unclosed_svgs(self, boundary: str) -> None:
         if not self.svg_stack:
@@ -255,7 +332,7 @@ class DeckInspector(HTMLParser):
         s_tag = f"slide {root_entry['slide']}: " if root_entry.get("slide") else ""
         self.errors.append(f"{s_tag}unclosed <svg> element before {boundary}")
         if root_entry.get("track_overlap"):
-            root_entry["text_boxes"] = self.svg_text_tracker.force_close_all()
+            root_entry["svg_geom"] = self.svg_text_tracker.force_close_all()
         self.root_svgs.append(root_entry)
         self.svg_stack.clear()
         self.capture_svg_tag = None
@@ -267,37 +344,13 @@ class DeckInspector(HTMLParser):
         self._flush_unclosed_svgs("end of document")
 
 
-def _audit_root_token_contrast(html_text: str) -> tuple[list[str], list[str]]:
-    errors: list[str] = []
-    warnings: list[str] = []
-    m_root = ROOT_BLOCK_RE.search(html_text)
-    if not m_root:
-        return errors, warnings
-    tokens = {k.lower(): v for k, v in TOKEN_HEX_RE.findall(m_root.group(1))}
-    bg = tokens.get("--bg") or tokens.get("--paper")
-    if not bg:
-        return errors, warnings
-
-    ink = tokens.get("--ink") or tokens.get("--well-ink")
-    if ink:
-        ratio = vc.contrast_ratio(ink, bg)
-        if ratio < 4.5:
-            errors.append(f"WCAG contrast failure: --ink ({ink}) on --bg ({bg}) is {ratio:.2f}:1 (< 4.5:1)")
-
-    muted = tokens.get("--ink-muted") or tokens.get("--well-muted")
-    if muted:
-        ratio = vc.contrast_ratio(muted, bg)
-        if ratio < 3.5:
-            errors.append(f"WCAG contrast failure: --ink-muted ({muted}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.5:1)")
-        elif ratio < 4.5:
-            warnings.append(f"low muted contrast: --ink-muted ({muted}) on --bg ({bg}) is {ratio:.2f}:1 (< 4.5:1)")
-
-    accent = tokens.get("--accent") or tokens.get("--well-accent")
-    if accent:
-        ratio = vc.contrast_ratio(accent, bg)
-        if ratio < 3.0:
-            errors.append(f"WCAG contrast failure: --accent ({accent}) on --bg ({bg}) is {ratio:.2f}:1 (< 3.0:1)")
-    return errors, warnings
+def _audit_root_token_contrast(
+    html_text: str,
+    *,
+    slides_stats: list[dict[str, Any]] | None = None,
+    style_blocks: list[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    return audit_deck_token_contrast(html_text, slides_stats=slides_stats, style_blocks=style_blocks)
 
 
 def lint_deck_file(
@@ -308,12 +361,29 @@ def lint_deck_file(
     check_contrast: bool = True,
 ) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8", errors="replace")
+    qr_errors: list[str] = []
+    if "data-qr" in text.lower():
+        try:
+            text = expand_data_qrs(text)
+        except ValueError as exc:
+            qr_errors.append(str(exc))
     inspector = DeckInspector(offline=offline, strict_svg=strict_svg)
     inspector.feed(text)
     inspector.close()
 
-    errors = list(inspector.errors)
+    errors = qr_errors + list(inspector.errors)
     warnings = list(inspector.warnings)
+
+    if offline and inspector.style_blocks:
+        clean_css = re.sub(r"/\*.*?\*/", "", "\n".join(inspector.style_blocks), flags=re.DOTALL)
+        for m_imp in CSS_IMPORT_RE.finditer(clean_css):
+            imp_url = next((g.strip() for g in m_imp.groups() if g is not None), "")
+            if imp_url:
+                errors.append(f"offline mode forbids CSS @import {imp_url!r}")
+        for m_url in CSS_URL_FUNC_RE.finditer(clean_css):
+            u_val = (m_url.group(1) or m_url.group(2) or m_url.group(3) or "").strip()
+            if REMOTE_URL_RE.match(u_val):
+                errors.append(f"offline mode forbids external CSS url({u_val!r})")
 
     baked = sorted(set(BAKED_REF_RE.findall(text)))
     if baked:
@@ -329,9 +399,21 @@ def lint_deck_file(
             warnings.append("detected calc(100vw/100vh) in CSS; rely on fitStage() scaling instead")
 
     if check_contrast:
-        c_errs, c_warns = _audit_root_token_contrast(text)
+        c_errs, c_warns = _audit_root_token_contrast(
+            text, slides_stats=inspector.slides_stats, style_blocks=inspector.style_blocks
+        )
         errors.extend(c_errs)
         warnings.extend(c_warns)
+
+    for m_sc in _SCOPED_RULE_FS_RE.finditer(text):
+        s_id, px_s = m_sc.group(1), float(m_sc.group(2))
+        if 0.0 < px_s < MIN_SLIDE_TEXT_PX:
+            warnings.append(f"slide {s_id}: micro-text CSS rule font-size {px_s:g}px (< {MIN_SLIDE_TEXT_PX:g}px projector floor)")
+    if inspector.style_blocks:
+        for s_id in find_scoped_slide_bg_css_slides("\n".join(inspector.style_blocks)):
+            warnings.append(
+                f"slide {s_id}: per-slide CSS sets .slide background directly; prefer slide metadata 'bg' or 'bg_image' so screen, print, ambient stage, and PPTX stay aligned"
+            )
 
     # SVG checks
     for idx, svg in enumerate(inspector.root_svgs, start=1):
@@ -358,8 +440,8 @@ def lint_deck_file(
             expected = [x for x in (svg["title_id"], svg["desc_id"]) if x]
             if not labelledby or not expected or any(x not in labelledby for x in expected):
                 errors.append(prefix + "aria-labelledby must reference <title> and <desc> IDs")
-        if not is_hidden:
-            for ov_err in lg.find_svg_text_overlaps(svg.get("text_boxes") or []):
+        if not is_hidden and svg.get("svg_geom") is not None:
+            for ov_err in lg.find_svg_geometry_issues(svg["svg_geom"]):
                 errors.append(prefix + ov_err)
 
     # Slide text density checks

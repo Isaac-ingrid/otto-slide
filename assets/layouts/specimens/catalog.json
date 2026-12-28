@@ -1,0 +1,99 @@
+{
+  "schema_version": "0.6.0",
+  "layouts": [
+    {
+      "id": "s12-magazine-spread",
+      "title_zh": "杂志双栏",
+      "title_en": "Editorial Magazine Spread",
+      "direction": "editorial",
+      "supported_ratios": ["16:9", "3:4"],
+      "copy_capacity": {
+        "headline_cjk_max": 30,
+        "body_cjk_max": 220,
+        "min_font_px": 21
+      },
+      "editable_regions": ["kicker", "headline", "pull_thesis", "column_items", "source_caption"],
+      "subject_safe_zone": {
+        "mode": "typographic_columns",
+        "rule": "Left column holds primary thesis; right column holds 2–3 ruled factual notes or optional figure + caption."
+      },
+      "fallback_layout": "s12-magazine-spread",
+      "specimens": {
+        "short": "s12-magazine-spread/s01-short.html",
+        "long": "s12-magazine-spread/s02-long.html",
+        "missing_asset": "s12-magazine-spread/s03-no-asset.html"
+      }
+    },
+    {
+      "id": "s13-product-spotlight",
+      "title_zh": "产品特写",
+      "title_en": "Product Minimal Spotlight",
+      "direction": "product-minimal",
+      "supported_ratios": ["16:9", "1:1"],
+      "copy_capacity": {
+        "headline_cjk_max": 26,
+        "body_cjk_max": 160,
+        "min_font_px": 21
+      },
+      "editable_regions": ["kicker", "headline", "lead_copy", "spec_callout", "product_image", "figure_caption"],
+      "subject_safe_zone": {
+        "mode": "contain_frame",
+        "box_px_16x9": [1072, 156, 736, 624],
+        "rule": "Never crop product edges or overlay text across subject; fall back to s12-magazine-spread or typographic spec when real product imagery is absent."
+      },
+      "fallback_layout": "s12-magazine-spread",
+      "specimens": {
+        "short": "s13-product-spotlight/s01-short.html",
+        "long": "s13-product-spotlight/s02-long.html",
+        "missing_asset": "s13-product-spotlight/s03-no-asset.html"
+      }
+    },
+    {
+      "id": "s14-full-bleed-photo",
+      "title_zh": "全幅摄影",
+      "title_en": "Full-Bleed Photography Quiet Zone",
+      "direction": "cinematic",
+      "supported_ratios": ["16:9", "3:4", "9:16"],
+      "copy_capacity": {
+        "headline_cjk_max": 28,
+        "body_cjk_max": 90,
+        "min_font_px": 21
+      },
+      "editable_regions": ["slide_bg_image", "kicker", "quiet_zone_headline", "caption"],
+      "subject_safe_zone": {
+        "mode": "quiet_zone_placement",
+        "quiet_zone_px_16x9": [112, 616, 1220, 360],
+        "rule": "Place concise copy strictly inside low-detail quiet zone; when photography is unavailable, switch to s15-minimal-thesis dark/light solid canvas."
+      },
+      "fallback_layout": "s15-minimal-thesis",
+      "specimens": {
+        "short": "s14-full-bleed-photo/s01-short.html",
+        "long": "s14-full-bleed-photo/s02-long.html",
+        "missing_asset": "s14-full-bleed-photo/s03-no-asset.html"
+      }
+    },
+    {
+      "id": "s15-minimal-thesis",
+      "title_zh": "极简观点",
+      "title_en": "Minimal Single-Entry Thesis",
+      "direction": "swiss-research",
+      "supported_ratios": ["16:9", "3:4", "9:16", "1:1"],
+      "copy_capacity": {
+        "headline_cjk_max": 32,
+        "body_cjk_max": 110,
+        "min_font_px": 21
+      },
+      "editable_regions": ["kicker", "thesis_headline", "supporting_condition", "footer_context"],
+      "subject_safe_zone": {
+        "mode": "negative_space",
+        "rule": "Single focal thesis statement with >= 45% open canvas breathing room; acts as universal zero-asset fallback."
+      },
+      "fallback_layout": "s15-minimal-thesis",
+      "specimens": {
+        "short": "s15-minimal-thesis/s01-short.html",
+        "long": "s15-minimal-thesis/s02-long.html",
+        "missing_asset": "s15-minimal-thesis/s03-no-asset.html"
+      }
+    }
+  ]
+}

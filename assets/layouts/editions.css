@@ -1,0 +1,71 @@
+/* Chinese print, object and photographic variants for the 1920 × 1080 canvas.
+   Shared folio, type scale and safe area. Images remain independent objects. */
+.folio, .edition-index, .edition-label, .plate-note { position:absolute; margin:0; font:500 23px/1.4 var(--font-sans); letter-spacing:.08em; color:var(--ink-muted) }
+.folio { left:108px; bottom:56px }
+.edition-index { right:108px; bottom:56px; font-family:var(--font-mono) }
+.edition-label { top:82px; left:108px; color:var(--accent); font-weight:700 }
+.plate-note { font-size:22px; letter-spacing:.02em }
+.plate { display:block; position:absolute; object-fit:contain; padding:0; border:0 }
+.edition-heading { font-family:var(--font-display); font-size:86px; line-height:1.24; font-weight:600; margin:0; text-wrap:balance }
+.edition-prose { font:400 34px/1.72 var(--font-sans); color:var(--ink-muted); margin:0; text-wrap:pretty }
+.edition-rule { height:2px; width:84px; background:var(--accent); margin:42px 0 }
+.edition-copy { position:absolute; left:108px; top:294px; width:700px }
+.edition-copy h3 { font:700 32px/1.5 var(--font-sans); margin:48px 0 8px }
+.edition-copy p { max-width:660px }
+.ed-cover .ed-title { font-size:170px; font-weight:500; letter-spacing:.04em; line-height:1.2 }
+.ed-cover .ed-sub { font-size:36px; max-width:680px }
+.ed-cover .ed-topbar { width:800px }
+.ed-cover .edition-copy { top:350px; width:840px }
+.ed-cover .plate { right:0; top:0; height:1080px; width:810px }
+.rail-head h2, .quad-head h2, .topo-head h2, .term-slide h2, .ledger-slide h2, .delta-slide h2 { font-size:76px; margin-bottom:24px; letter-spacing:0 }
+.rail-slide, .quad-slide, .topo-slide, .term-slide, .ledger-slide, .delta-slide { padding:175px 108px 128px }
+.rail-canvas svg, .quad-frame svg, .topo-frame svg { max-height:590px }
+.ledger-lead { margin-bottom:60px }
+.swiss-table th { font-size:26px; color:var(--accent) }
+.swiss-table td { font-size:32px; padding:38px 20px }
+.term-box { background:var(--ink); border:0; border-radius:0; padding:62px 46px }
+.term-code { font:400 32px/1.6 var(--font-sans); margin:0 0 20px; color:var(--bg) }
+.term-bar { font-size:25px; color:#ffbf8c; margin-bottom:40px }
+.annot-item h3 { font-size:35px }
+.annot-item p { font-size:30px; line-height:1.55 }
+.annot-item { margin-bottom:42px }
+.chap-slide { padding:95px 108px 134px }
+.chap-title { font-size:96px; font-weight:500 }
+.chap-step { font-size:27px }
+.chap-num { font-weight:400; letter-spacing:0 }
+.delta-cols { grid-template-columns:1fr 1fr; gap:44px; padding-top:38px }
+.delta-cols img { display:block; width:830px; height:467px; object-fit:contain }
+.delta-cols p { font-size:29px; margin:20px 0 0; color:var(--ink-muted) }
+.card-slide { padding:0; position:relative }
+.card-slide .card-title { font-size:88px; line-height:1.28; font-weight:500; margin-bottom:36px }
+.card-slide .card-sub { font-size:34px; line-height:1.75 }
+.thesis-body { margin:auto 0; padding-left:0; border:0 }
+.thesis-quote { font-family:var(--font-display); font-size:96px; line-height:1.45; font-weight:500; letter-spacing:.02em }
+.thesis-slide { padding:94px 108px 140px }
+.thesis-foot { max-width:1704px }
+.thesis-author, .thesis-proof { font:500 25px/1.5 var(--font-sans); letter-spacing:.03em }
+.mag-slide { position:relative; padding:0 }
+.mag-title { font-family:var(--font-display); font-size:82px; line-height:1.32; font-weight:500; margin-bottom:34px }
+.mag-body { font-size:32px; line-height:1.72; margin-bottom:26px }
+.spot-title { font-size:98px; line-height:1.18; margin-bottom:36px }
+.spot-copy { top:228px; width:648px; left:108px }
+.spot-lead { font-size:33px; line-height:1.6; margin-bottom:60px }
+.spot-spec-title { font-size:30px; padding-top:26px; border-top:1px solid var(--border) }
+.spot-spec-note { font-size:28px; line-height:1.6 }
+.spot-media { left:805px; top:180px; width:1008px; height:672px }
+.spot-caption { left:805px; top:874px; width:1008px; font-size:23px }
+.bleed-quiet-zone { left:108px; top:auto; bottom:148px; width:1120px }
+.bleed-title { font-size:116px; font-weight:500; line-height:1.24; letter-spacing:.025em; margin:0 0 24px }
+.bleed-caption { font-size:33px; line-height:1.55 }
+.bleed-kicker { font-family:var(--font-sans); font-size:24px; margin-bottom:32px }
+.bleed-slide .edition-index, .bleed-slide .folio { color:#fff }
+.bleed-slide.day :is(.bleed-title,.bleed-caption,.bleed-kicker,.edition-index,.folio) { color:#272126 }
+.min-slide { padding:100px 108px 144px }
+.min-headline { font-size:112px; font-weight:500; line-height:1.32; letter-spacing:.01em }
+.min-note { font-size:34px; line-height:1.6 }
+.min-foot { font:500 24px/1.5 var(--font-sans); letter-spacing:.05em }
+.kpi-split { padding:164px 108px 140px; grid-template-columns:470px 1fr; gap:62px }
+.kpi-num { font-size:230px; font-weight:400 }
+.kpi-headline { font-size:56px; font-weight:500 }
+.kpi-note { font-size:31px; line-height:1.65 }
+.kpi-split img { width:1170px; height:658px; object-fit:contain }

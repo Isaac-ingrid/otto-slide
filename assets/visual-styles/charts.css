@@ -1,0 +1,186 @@
+/* Slides 04–08. Keep the same margins and baseline as the opening sequence.
+   All geometry is final before playback; capture and print need no animation. */
+[data-design] .vs-title:has(~ :is(.vs-spatial,.vs-telemetry,.vs-chart-col,.vs-compare-col,.vs-terminal-col)) {
+  font-size:var(--study-heading,76px); top:16%; line-height:1.15
+}
+[data-design] .vs-note:has(~ :is(.vs-spatial,.vs-telemetry,.vs-chart-col,.vs-compare-col,.vs-terminal-col)) { top:26.5% }
+[data-design] .vs-spatial { top:32.2%; height:56% }
+[data-design] .vs-telemetry { top:31%; height:58% }
+[data-design] [data-layer-face] { fill-opacity:var(--plane-tint,.12); stroke-opacity:.72 }
+[data-design] [data-layer-title] { fill:var(--accent) }
+[data-design] .vs-compare-col { top:35%; padding:34px; min-height:510px }
+[data-design] .vs-compare-base { padding-left:0 }
+[data-design] .vs-vseam { top:34%; height:51% }
+[data-design] .vs-compare-col .vs-metric-val { font-size:92px; white-space:nowrap; letter-spacing:.02em; min-width:1.65em }
+[data-design] [data-seam-after] .vs-metric-val { color:var(--accent) }
+[data-design] .vs-compare-col p.vs-compare-item { font-size:26px; line-height:1.5 }
+[data-design] .vs-chart-col { top:33%; height:55%; padding:26px 24px 14px }
+[data-design] .vs-chart-svg { height:calc(100% - 48px) }
+[data-design] .vs-chart-kicker { font-size:24px; letter-spacing:.02em }
+[data-design] [data-chart="conflict"] { left:5.8% !important; width:39.5% }
+[data-design] [data-chart="latency"] { left:47.4% !important; width:46.8% }
+[data-design] [data-chart="latency"] rect:last-of-type { fill-opacity:.58 }
+[data-design] .vs-terminal-col, [data-design] .vs-qr-col { top:35%; min-height:536px; padding:36px 32px }
+[data-design] .vs-terminal-pre { font-size:21px; line-height:1.7; overflow-wrap:anywhere }
+[data-design] .vs-qr-box { width:220px; height:220px; margin-bottom:24px }
+[data-design] .vs-qr-col h3 { font-size:36px }
+[data-design] .vs-qr-col p { max-width:540px }
+
+/* Paired headings let large illustrations occupy a full-width horizontal band. */
+:is([data-design="ice-fog"],[data-design="titanium"],[data-design="cobalt"],[data-design="rose"])
+.vs-note:has(~ :is(.vs-spatial,.vs-telemetry,.vs-compare-col)) {
+  top:17%; left:56%; width:38%; font-size:27px; border-left:2px solid var(--border); padding-left:28px
+}
+:is([data-design="ice-fog"],[data-design="titanium"],[data-design="cobalt"],[data-design="rose"])
+.vs-title:has(~ :is(.vs-spatial,.vs-telemetry,.vs-compare-col)) { width:49% }
+:is([data-design="ice-fog"],[data-design="titanium"],[data-design="cobalt"],[data-design="rose"])
+:is(.vs-spatial,.vs-telemetry) { top:27%; height:61% }
+
+/* Centered families return to the cover axis at each change of subject. */
+:is([data-design="mint-glass"],[data-design="orchid"])
+:is(.vs-title,.vs-note):has(~ :is(.vs-spatial,.vs-telemetry,.vs-compare-col,.vs-terminal-col,.vs-chart-col)) {
+  text-align:center; left:5.8%; width:88.4%
+}
+:is([data-design="orchid"],[data-design="mint-glass"]) .vs-qr-col { text-align:center }
+:is([data-design="orchid"],[data-design="mint-glass"]) .vs-qr-box { margin-inline:auto }
+:is([data-design="orchid"],[data-design="mint-glass"]) .vs-qr-col .vs-metric { justify-content:center }
+
+/* Waterfall first when the direction opens with a figure on the left. */
+:is([data-design="ice-fog"],[data-design="amber"],[data-design="mint-glass"],[data-design="rose"])
+[data-chart="latency"] { left:5.8% !important; width:47.4% }
+:is([data-design="ice-fog"],[data-design="amber"],[data-design="mint-glass"],[data-design="rose"])
+[data-chart="conflict"] { left:55% !important; width:39.2% }
+:is([data-design="ice-fog"],[data-design="amber"],[data-design="orchid"])
+.vs-qr-col { left:5.8% }
+:is([data-design="ice-fog"],[data-design="amber"],[data-design="orchid"])
+.vs-terminal-col { left:40.7% }
+
+[data-design] .vs-terminal-pre .vs-code-line { margin-inline:0; padding-inline:6px }
+[data-design] .vs-title:has(~ .vs-chart-col) em { white-space:nowrap }
+:is([data-design="amber"],[data-design="deep-aurora"],[data-design="cobalt"]) .vs-title:has(~ .vs-chart-col) {
+  display:flex; align-items:baseline; justify-content:space-between; width:88.4%; top:13.5%; font-size:62px
+}
+:is([data-design="amber"],[data-design="deep-aurora"],[data-design="cobalt"]) .vs-title:has(~ .vs-chart-col) em {
+  font-size:124px; font-variant-numeric:tabular-nums; letter-spacing:-.03em
+}
+:is([data-design="amber"],[data-design="deep-aurora"],[data-design="cobalt"]) .vs-note:has(~ .vs-chart-col) {
+  width:53%; font-size:28px
+}
+:is([data-design="ice-fog"],[data-design="rose"],[data-design="titanium"]) .vs-title:has(~ .vs-chart-col) {
+  width:56%; font-size:64px
+}
+:is([data-design="ice-fog"],[data-design="rose"],[data-design="titanium"]) .vs-note:has(~ .vs-chart-col) {
+  left:63%; top:17%; width:31%; font-size:27px
+}
+:is([data-design="ice-fog"],[data-design="rose"],[data-design="titanium"]) .vs-chart-col {
+  top:29%; height:58%
+}
+:is([data-design="cobalt"],[data-design="aurora-silk"],[data-design="deep-aurora"]) .vs-qr-col {
+  top:17%; padding-top:28px; min-height:70%; width:32%; text-align:center
+}
+:is([data-design="cobalt"],[data-design="aurora-silk"],[data-design="deep-aurora"]) .vs-qr-box {
+  width:350px; height:350px; margin:40px auto 44px
+}
+:is([data-design="cobalt"],[data-design="aurora-silk"],[data-design="deep-aurora"]) .vs-qr-col .vs-metric { justify-content:center }
+:is([data-design="cobalt"],[data-design="aurora-silk"],[data-design="deep-aurora"]) .vs-title:has(~ .vs-terminal-col) {
+  width:55%; font-size:62px; top:17%
+}
+:is([data-design="cobalt"],[data-design="aurora-silk"],[data-design="deep-aurora"]) .vs-note:has(~ .vs-terminal-col) {
+  width:54%; font-size:30px
+}
+
+/* Ice: open drafting planes and ruled columns. */
+[data-design="ice-fog"] { --plane-tint:.055; --study-heading:70px }
+[data-design="ice-fog"] :is(.vs-chart-col,.vs-compare-col,.vs-qr-col,.vs-terminal-col) {
+  border:0; border-top:3px solid var(--accent); border-radius:0; background:transparent; padding-inline:0
+}
+[data-design="ice-fog"] .vs-compare-col .vs-metric-val { font-weight:500; font-size:106px }
+[data-design="ice-fog"] .vs-telemetry rect { rx:2px; stroke-width:1.6 }
+[data-design="ice-fog"] .vs-qr-col { padding-left:28px }
+
+/* Mint: soft corners and a matched pair at the comparison beat. */
+[data-design="mint-glass"] { --plane-tint:.14; --study-heading:70px }
+[data-design="mint-glass"] :is(.vs-chart-col,.vs-qr-col,.vs-compare-col) { border-radius:60px 8px }
+[data-design="mint-glass"] .vs-compare-base { background:rgba(255,255,255,.55); padding-left:34px; border:1px solid var(--border) }
+[data-design="mint-glass"] .vs-telemetry rect { rx:32px }
+[data-design="mint-glass"] .vs-chart-kicker { padding-left:18px }
+
+/* Aurora: focus on the outcome and keep the left half quiet. */
+[data-design="deep-aurora"] { --plane-tint:.18; --study-heading:82px }
+[data-design="deep-aurora"] [data-seam-after] { border-top:3px solid var(--accent) }
+[data-design="deep-aurora"] [data-chart="conflict"] { background:none; border-color:transparent }
+[data-design="deep-aurora"] .vs-qr-col { background:none; border:none; border-left:2px solid var(--border); border-radius:0 }
+[data-design="deep-aurora"] [data-gauge-part="dial"] circle { fill-opacity:.12 }
+
+/* Titanium: hard edges, short labels, and a compact console. */
+[data-design="titanium"] { --plane-tint:.19; --study-heading:68px }
+[data-design="titanium"] :is(.vs-telemetry,.vs-chart-svg) rect { rx:0 }
+[data-design="titanium"] :is(.vs-chart-col,.vs-compare-col,.vs-terminal-col,.vs-qr-col) { border-top:2px solid var(--accent) }
+[data-design="titanium"] :is(.vs-compare-col,.vs-vseam) { top:31% }
+[data-design="titanium"] .vs-compare-col .vs-metric-val { font-family:var(--font-num); font-size:76px }
+[data-design="titanium"] .vs-terminal-col { width:56% }
+[data-design="titanium"] .vs-qr-col { left:63.8%; width:30.4% }
+[data-design="titanium"] .vs-chart-kicker { font-family:var(--font-mono) }
+
+/* Amber: rising before/after steps, then a steady baseline for quantities. */
+[data-design="amber"] { --plane-tint:.1 }
+[data-design="amber"] [data-seam-before] { top:40% }
+[data-design="amber"] [data-seam-after] { top:30.5%; border-radius:0; border-left:4px solid var(--accent); background:none }
+[data-design="amber"] .vs-compare-col { padding-top:20px; min-height:0 }
+[data-design="amber"] .vs-note:has(~ .vs-compare-col) { width:48%; font-size:27px }
+[data-design="amber"] .vs-chart-col { border-radius:0; border:0; border-top:2px solid var(--accent); background:none }
+[data-design="amber"] .vs-qr-col { border:none; background:none; padding-left:0 }
+[data-design="amber"] .vs-terminal-col { border-left:3px solid var(--accent); border-radius:0 }
+
+/* Cobalt: large figures, saturated base rules and square corners. */
+[data-design="cobalt"] { --plane-tint:.22; --study-heading:84px }
+[data-design="cobalt"] :is(.vs-chart-col,.vs-terminal-col,.vs-qr-col,.vs-compare-col) {
+  border-radius:0; border-bottom:5px solid var(--accent)
+}
+[data-design="cobalt"] :is(.vs-telemetry,.vs-chart-svg) rect { rx:2px }
+[data-design="cobalt"] .vs-compare-col { top:31% }
+[data-design="cobalt"] .vs-compare-col .vs-metric-val { font-size:110px }
+[data-design="cobalt"] [data-chart="latency"] rect { fill-opacity:.44 }
+
+/* Orchid: a central fold echoes the two-part cover. */
+[data-design="orchid"] { --plane-tint:.09; --study-heading:74px }
+[data-design="orchid"] :is(.vs-chart-col,.vs-compare-col) { border-radius:52px 52px 8px 8px; padding-inline:30px }
+[data-design="orchid"] .vs-compare-base { background:rgba(255,255,255,.5); border:1px solid var(--border) }
+[data-design="orchid"] .vs-compare-col .vs-metric { justify-content:center }
+[data-design="orchid"] .vs-compare-col :is(h3,.vs-compare-tag) { text-align:center }
+[data-design="orchid"] .vs-qr-col { border-radius:136px 136px 12px 12px }
+[data-design="orchid"] .vs-telemetry rect { rx:42px }
+
+/* Rose: editorial spread with open margins and a hairline rule. */
+[data-design="rose"] { --plane-tint:.065; --study-heading:76px }
+[data-design="rose"] :is(.vs-chart-col,.vs-compare-col,.vs-qr-col,.vs-terminal-col) {
+  background:none; border:0; border-top:1px solid var(--accent); border-radius:0; padding-inline:0
+}
+[data-design="rose"] :is(.vs-compare-col h3,.vs-chart-kicker,.vs-qr-col h3,.vs-compare-col .vs-metric-val) {
+  font-family:Georgia,'Songti SC',SimSun,serif; font-weight:500
+}
+[data-design="rose"] .vs-compare-col .vs-metric-val { font-size:110px }
+[data-design="rose"] .vs-chart-kicker { font-size:30px }
+[data-design="rose"] .vs-telemetry rect { rx:0; stroke-width:1.5 }
+[data-design="rose"] .vs-qr-col { padding-inline:24px }
+
+/* Silk: a wide title beat, followed by a restrained final frame. */
+[data-design="aurora-silk"] { --plane-tint:.16; --study-heading:86px }
+[data-design="aurora-silk"] :is(.vs-chart-col,.vs-qr-col,.vs-compare-col) { border:0; border-radius:0; background:none }
+[data-design="aurora-silk"] :is(.vs-compare-col,.vs-chart-col) { border-top:1px solid var(--accent) }
+[data-design="aurora-silk"] .vs-terminal-col { border:0; background:rgba(12,12,20,.5) }
+[data-design="aurora-silk"] .vs-qr-col { text-align:center }
+[data-design="aurora-silk"] .vs-qr-box { margin-inline:auto }
+[data-design="aurora-silk"] .vs-qr-col .vs-metric { justify-content:center }
+
+/* Reuse the opening cadence. Do not animate the QR code or the scale of any data. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  /* The stage moves a layer or a card as a unit. A second animation on
+     its text would make labels lag behind the rest of the card. */
+  .zoom-modal.is-open .vs-stage-canvas :is([data-explode-layer],.vs-chart-col,.vs-terminal-col) {
+    animation:var(--read-motion) .6s ease-out backwards; transform-box:fill-box; transform-origin:center
+  }
+  .zoom-modal.is-open :is([data-seam-after],[data-step-callout]) { animation:var(--read-motion) .7s ease-out backwards }
+  .zoom-modal.is-open [data-step-callout="2"] { animation-delay:.25s }
+  .zoom-modal.is-open [data-step-callout="3"] { animation-delay:.5s }
+}

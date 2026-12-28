@@ -1,0 +1,15 @@
+{
+  "title": "Paper / Editorial",
+  "bg": "#F8F6F0",
+  "ink": "#222621",
+  "ink_muted": "#53574F",
+  "surface": "#F8F6F0",
+  "border": "#C9C7BD",
+  "accent": "#A23824",
+  "font_style": "editorial",
+  "motion": "none",
+  "tokens": {
+    "--font-display": "Georgia, 'Songti SC', SimSun, serif",
+    "--font-num": "Georgia, serif"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema": "otto-slide/template-1",
+  "theme": "keynote",
+  "motion": "轻量",
+  "density": "标准",
+  "background": "#FAF7EF",
+  "accent": "#075944",
+  "cover": "linen",
+  "chart": "consult",
+  "table": "finance",
+  "photo": "right",
+  "name": "松墨年报"
+}

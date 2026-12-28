@@ -1,0 +1,204 @@
+"""Portable, versioned personal styles. No material, file paths or executable fields."""
+import base64
+import json
+from pathlib import Path
+import re
+from tempfile import NamedTemporaryFile
+
+from _brief import MOTIONS, TRANSITIONS, DENSITIES
+from _quick_profile import profile_path, validate_brand
+from _template_styles import BASES
+
+ROLES = ("cover","metric","chart","table","process","closing","picture")
+ROLE = dict(cover="cover",metric="metric",trend="chart",comparison="chart",bridge="chart",
+            photo="picture",table="table",ledger="process",process="process",timeline="closing")
+OPTIONS = {"theme":BASES, **{k:BASES for k in ROLES}, "motion":MOTIONS, "transition":TRANSITIONS, "density":DENSITIES,
+           "photo":("auto","left","right")}
+VERSION="otto-slide/template-1"
+
+
+def location(name):
+    if (not isinstance(name,str) or not re.fullmatch(r"[\w -]{1,48}",name)
+            or name!=name.strip() or re.fullmatch(r"(?i:CON|PRN|AUX|NUL|COM\d|LPT\d)",name)):
+        raise ValueError("模板名限 1–48 个汉字、字母、数字、空格、下划线或短横线")
+    return profile_path().parent/"templates"/(name+".json")
+
+
+def logo_bytes(data):
+    raw=base64.b64decode(data,validate=True)
+    if len(raw)>5_000_000 or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("模板标志必须为不超过 5 MB 的 PNG")
+    return raw
+
+
+def validate(spec):
+    if not isinstance(spec,dict) or spec.get("schema")!=VERSION:
+        raise ValueError("请使用 otto-slide 模板文件")
+    location(spec.get("name"))
+    if not all(isinstance(v,str) for v in spec.values()):
+        raise ValueError("模板字段必须是文本")
+    if not all(k in spec for k in ("theme","motion","density")):
+        raise ValueError("模板缺少主题、动效或密度")
+    for key,val in spec.items():
+        if key in OPTIONS:
+            if val not in OPTIONS[key]:
+                raise ValueError("无效模板选项 "+key)
+        elif key in ("accent","background","ink"):
+            if not re.fullmatch("#[0-9a-fA-F]{6}",val):
+                raise ValueError("颜色须为 #RRGGBB")
+        elif key in ("font","company","footer"):
+            validate_brand({"name" if key=="company" else key:val})
+        elif key=="logo_png":
+            logo_bytes(val)
+        elif key not in ("schema","name"):
+            raise ValueError("未知模板字段 "+key)
+    return spec
+
+
+def read_file(path):
+    path=Path(path)
+    if path.stat().st_size>7_000_000:
+        raise ValueError("模板文件过大")
+    return validate(json.loads(path.read_text("utf-8-sig")))
+
+
+def load(name):
+    if name.lower().endswith(".json"):
+        return read_file(name)
+    path=location(name)
+    if not path.is_file():
+        raise ValueError("未找到模板 "+name+"，可运行 templates.py list")
+    return read_file(path)
+
+
+def write(spec, path=None, replace=False):
+    validate(spec)
+    path=Path(path) if path else location(spec["name"])
+    if path.suffix.lower()!=".json":
+        raise ValueError("模板请导出为 .json")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with NamedTemporaryFile(mode="w",encoding="utf8",dir=path.parent,delete=False) as f:
+        json.dump(spec,f,ensure_ascii=False,indent=2)
+    tmp=Path(f.name)
+    try:
+        if replace:
+            tmp.replace(path)
+        else:
+            try:
+                path.hardlink_to(tmp)
+            except FileExistsError:
+                raise ValueError("模板已存在，另取名称或明确使用 --replace") from None
+    finally:
+        tmp.unlink(missing_ok=True)
+    return path
+
+
+IDENTITY = ("company","footer","logo_png")
+
+
+def unbranded(spec):
+    return {k:v for k,v in spec.items() if k not in IDENTITY}
+
+
+def attach_brand(spec,brand):
+    # An explicit brand document replaces the previous identity as a whole.
+    for key in IDENTITY:
+        spec.pop(key,None)
+    for k,v in brand.items():
+        if k=="logo":
+            spec["logo_png"]=base64.b64encode(Path(v).read_bytes()).decode("ascii")
+        else:
+            spec["company" if k=="name" else k]=v
+
+
+def brand_of(spec):
+    return {"name" if k=="company" else k:v for k,v in spec.items() if k in ("company","footer","accent","font")}
+
+
+def role_theme(spec,role):
+    """Single source of truth for preview, mixing and export."""
+    if role=="closing":
+        return spec.get("closing",spec.get("cover",spec["theme"]))
+    return spec.get(role,spec["theme"])
+
+
+def presentation(spec, plan, brand=None):
+    """Specify per-page layout families after pagination, without retaining company assets in plan.json."""
+    plan["template"]=unbranded(spec)
+    for page in plan["pages"]:
+        role=ROLE.get(page["layout"])
+        if role:
+            page["template_theme"]=role_theme(spec,role)
+        if page["layout"]=="photo" and spec.get("photo","auto")!="auto":
+            page["reverse"]=spec["photo"]=="right"
+    if brand is None:
+        return brand_of(spec)
+    return {**brand_of(unbranded(spec)),**brand}
+
+
+def images(content,parent):
+    """Markdown images are explicit, local and relative to the user's outline."""
+    sources={}
+    records={}
+    for match in re.finditer(r"(?m)^!\[[^\]\n]*\]\(([^()\r\n]+)\)\s*$",content):
+        token=match[0].strip()
+        path=(parent/match[1]).resolve()
+        if (not path.is_relative_to(parent.resolve()) or path.suffix.lower() not in (".png",".jpg",".jpeg")
+                or not path.is_file() or path.stat().st_size>20_000_000):
+            raise ValueError("图片应为大纲目录下不超过 20 MB 的本地 PNG 或 JPEG")
+        try:
+            from PIL import Image
+        except ImportError as exc:
+            raise ValueError("读取图文稿需要安装 Pillow") from exc
+        with Image.open(path) as im:
+            if im.format not in ("PNG","JPEG") or im.width*im.height>32_000_000:
+                raise ValueError("图片格式或分辨率不支持")
+            filename="figure-"+str(len(sources)+1)+path.suffix.lower()
+            records[token]=dict(file=filename,ratio=im.width/im.height)
+            im.verify()
+        sources[filename]=path
+    return records,sources
+
+
+def photo_layout(page,key,picture,label,rect):
+    """Short captions admit three different compositions. Longer text uses measured flow."""
+    from _brief import units
+    from _visual_report import fit
+    from _theme_direction import DIRECTIONS
+    title,lines=page["title"],page["lines"]
+    image=page["image"]
+    if (page.get("compact") or page.get("alternate") or page.get("note") or units(title)>17
+            or len(lines)>2 or any(units(s)>27 for s in lines) or image["ratio"]>1.32):
+        return False
+    right=page.get("reverse",False)
+    centered=DIRECTIONS[key].sequence=="center" or key in ("deep-aurora","titanium")
+    quiet=key in ("linen","rose","orchid","ice-fog","amber")
+    x=128 if right else 920
+    frame=1104 if right else 128
+    image_h=795 if centered else 735 if quiet else 620
+    w=min(688,round(image_h*image["ratio"]))
+    h=round(w/image["ratio"])
+    top=(550 if centered or quiet else 619)-h//2
+    left=frame+(688-w)//2
+    if quiet:
+        rect(frame-8,182,704,732,"tint")
+    picture(image,left,top,w,h,"visual")
+    if centered:
+        label(title,x,351 if lines else 414,872,fit(title,872,101,2),bold=True,align="center",tag="h2",group="heading")
+        for i,line in enumerate(lines):
+            label(line,x,648+i*102,872,fit(line,872,39,2),"ink_muted",align="center",group=f"part-{i}")
+    elif quiet:
+        rect(x,233,102,4,"accent",group="heading")
+        label(title,x,288,872,fit(title,872,79,2),tag="h2",group="heading")
+        for i,line in enumerate(lines):
+            label(line,x,614+i*127,857,fit(line,857,43,2),"ink_muted" if i else "ink",group=f"part-{i}")
+    else:
+        label(title,128,153,1664,fit(title,1664,75),bold=True,tag="h2",group="heading")
+        rect(128,272,1664,4,"accent",group="heading")
+        for i,line in enumerate(lines):
+            y=(406 if len(lines)==2 else 520)+i*249
+            if i:
+                rect(x,y-44,862,2,"rule",group=f"part-{i}")
+            label(line,x,y,866,fit(line,866,56 if not i else 44,3),"ink" if not i else "ink_muted",
+                  bold=not i,group=f"part-{i}")
+    return True

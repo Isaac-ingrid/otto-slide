@@ -1,0 +1,89 @@
+    /* === Opt-in Compact Pointer Glow (Screen Only; Zero-Cost When Disabled) === */
+    #deck-pointer-glow {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--pg-size, 370px);
+      height: var(--pg-size, 370px);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0;
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform, opacity;
+      transition: opacity 220ms ease;
+      mix-blend-mode: screen;
+      background: radial-gradient(
+        circle closest-side,
+        rgba(var(--pg-rgb, 250, 138, 0), 0.145) 0%,
+        rgba(var(--pg-rgb2, 186, 51, 154), 0.115) 22%,
+        rgba(var(--pg-rgb2, 186, 51, 154), 0.068) 44%,
+        rgba(var(--pg-rgb2, 186, 51, 154), 0.028) 66%,
+        rgba(var(--pg-rgb2, 186, 51, 154), 0.008) 84%,
+        transparent 100%
+      );
+    }
+
+    #deck-pointer-glow[data-polarity="light"] {
+      mix-blend-mode: multiply;
+      background: radial-gradient(
+        circle closest-side,
+        rgba(var(--pg-rgb, 29, 78, 216), 0.09) 0%,
+        rgba(var(--pg-rgb, 29, 78, 216), 0.048) 26%,
+        rgba(var(--pg-rgb2, 29, 78, 216), 0.016) 54%,
+        rgba(var(--pg-rgb2, 29, 78, 216), 0.003) 78%,
+        transparent 100%
+      );
+    }
+
+    #deck-pointer-glow.is-visible {
+      opacity: 1;
+    }
+
+    @media screen and (hover: hover) and (pointer: fine) {
+      body[data-pointer-glow="on"]:not(.capture-mode):not(.presenter-mode):not(.edit-mode)
+        #deck-stage > .slide:not([data-pointer-glow="off"]) .vs-panel::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 180ms ease;
+        background: radial-gradient(
+          circle var(--pg-panel-r, 162px) at var(--pg-lx, 50%) var(--pg-ly, 50%),
+          rgba(var(--pg-rgb, 250, 138, 0), 0.14) 0%,
+          rgba(var(--pg-rgb2, 186, 51, 154), 0.06) 34%,
+          rgba(var(--pg-rgb2, 186, 51, 154), 0.014) 62%,
+          transparent 84%
+        );
+      }
+
+      body[data-pointer-glow="on"]:not(.capture-mode):not(.presenter-mode):not(.edit-mode)
+        #deck-stage > .slide:not([data-pointer-glow="off"]) .vs-panel.is-pg-hover {
+        border-color: rgba(var(--pg-rgb, 250, 138, 0), 0.40);
+      }
+
+      body[data-pointer-glow="on"]:not(.capture-mode):not(.presenter-mode):not(.edit-mode)
+        #deck-stage > .slide:not([data-pointer-glow="off"]) .vs-panel.is-pg-hover::after {
+        opacity: 1;
+      }
+    }
+
+    body.capture-mode #deck-pointer-glow,
+    body.presenter-mode #deck-pointer-glow,
+    body.edit-mode #deck-pointer-glow,
+    body.overview-open #deck-pointer-glow {
+      display: none !important;
+      opacity: 0 !important;
+    }
+
+    @media print, (prefers-reduced-motion: reduce), (hover: none) {
+      #deck-pointer-glow {
+        display: none !important;
+        opacity: 0 !important;
+      }
+      .vs-panel::after {
+        display: none !important;
+      }
+    }

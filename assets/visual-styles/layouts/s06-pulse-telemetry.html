@@ -1,0 +1,81 @@
+<!-- slide: {"slide_number": 6, "ambient": "none", "pointer_glow": false, "visual_role": "diagram"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; PULSE TELEMETRY</p>
+<h2 class="vs-title">一次检索，<em class="vs-text-shine" style="font-style:normal">三次检查。</em></h2>
+<p class="vs-note">先剥离凭证，再检索许可目录，写回前核对文件版本。图中数据为示例。</p>
+<svg class="vs-telemetry" data-signature="pulse-packet" viewBox="0 0 1696 576" role="img" aria-labelledby="vs06-tel-t vs06-tel-d">
+  <title id="vs06-tel-t">环形遥测仪表与三跳检索管线</title>
+  <desc id="vs06-tel-d">环形仪表盘展示 99.4% 检查通过率，三跳服务节点由光弹路径串联并附带每步因果批注。</desc>
+
+  <!-- Left Radial Gauge -->
+  <g data-gauge-part="dial">
+    <circle cx="218" cy="246" r="154" fill="currentColor" fill-opacity="0.05" stroke="var(--border)" stroke-width="14"/>
+    <path d="M218 92 A154 154 0 1 1 212.196 92.109" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="butt"/>
+    <!-- gauge-graduations -->
+    <text x="218" y="236" text-anchor="middle" fill="var(--ink)" font-size="54" font-weight="800">99.4%</text>
+    <text x="218" y="278" text-anchor="middle" fill="currentColor" font-size="20" font-weight="700">GUARD PASS</text>
+    <text x="218" y="452" text-anchor="middle" fill="var(--ink-muted)" font-size="21">P95 本机往返 85ms</text>
+  </g>
+
+  <g data-gauge-part="pipeline">
+  <!-- Hop 1 Node -->
+  <g data-focus-step="1">
+    <rect x="466" y="132" width="320" height="162" rx="18" fill="var(--bg)" stroke="currentColor" stroke-width="2.6"/>
+    <text x="496" y="184" fill="currentColor" font-size="20" font-weight="700">HOP 01 / SANITIZE</text>
+    <text x="496" y="226" fill="var(--ink)" font-size="27" font-weight="700">凭证剥离网关</text>
+    <text x="496" y="264" fill="var(--ink-muted)" font-size="20">只读拦截 .env 与密钥目录</text>
+  </g>
+
+  <!-- Hop 1 -> 2 Packet Link -->
+  <g data-focus-step="1 2">
+    <path id="vs06-hop12" d="M786 213 H882" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="882" cy="213" r="14" data-pulse-ring="true" fill="var(--accent-2, currentColor)" fill-opacity="0.22"/>
+    <circle cx="882" cy="213" r="6" fill="var(--accent-2, currentColor)" data-pulse-dot="vs06-hop12"/>
+  </g>
+
+  <!-- Hop 2 Node -->
+  <g data-focus-step="2">
+    <rect x="888" y="132" width="320" height="162" rx="18" fill="var(--bg)" stroke="currentColor" stroke-width="2.6"/>
+    <text x="918" y="184" fill="currentColor" font-size="20" font-weight="700">HOP 02 / LOCAL RAG</text>
+    <text x="918" y="226" fill="var(--ink)" font-size="27" font-weight="700">白名单切片索引</text>
+    <text x="918" y="264" fill="var(--ink-muted)" font-size="20">按需读取 AST 与行级片段</text>
+  </g>
+
+  <!-- Hop 2 -> 3 Packet Link -->
+  <g data-focus-step="2 3">
+    <path id="vs06-hop23" d="M1208 213 H1304" data-signal-pulse="true" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="1304" cy="213" r="14" data-pulse-ring="true" fill="var(--accent-2, currentColor)" fill-opacity="0.22"/>
+    <circle cx="1304" cy="213" r="6" fill="var(--accent-2, currentColor)" data-pulse-dot="vs06-hop23"/>
+  </g>
+
+  <!-- Hop 3 Node -->
+  <g data-focus-step="3">
+    <rect x="1310" y="132" width="330" height="162" rx="18" fill="var(--bg)" stroke="var(--accent-2, currentColor)" stroke-width="2.8"/>
+    <text x="1340" y="184" fill="var(--accent-2, currentColor)" font-size="20" font-weight="700">HOP 03 / COMMIT</text>
+    <text x="1340" y="226" fill="var(--ink)" font-size="27" font-weight="700">乐观锁原子写回</text>
+    <text x="1340" y="264" fill="var(--ink-muted)" font-size="20">SHA-256 校验通过才落盘</text>
+  </g>
+
+  <!-- Causal Step Callouts (non-overlapping slots, synced with focus-step & --expand-click-steps) -->
+  <g data-step-callout="1">
+    <line x1="626" y1="294" x2="626" y2="358" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+    <rect x="466" y="358" width="320" height="106" rx="14" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.8"/>
+    <text x="490" y="398" fill="currentColor" font-size="19" font-weight="700">因果批注 01</text>
+    <text x="490" y="434" fill="var(--ink)" font-size="19">阻断私密配置混入检索上下文</text>
+  </g>
+
+  <g data-step-callout="2">
+    <line x1="1048" y1="294" x2="1048" y2="358" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+    <rect x="888" y="358" width="320" height="106" rx="14" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-width="1.8"/>
+    <text x="912" y="398" fill="currentColor" font-size="19" font-weight="700">因果批注 02</text>
+    <text x="912" y="434" fill="var(--ink)" font-size="19">避免源码整仓上传第三方云端</text>
+  </g>
+
+  <g data-step-callout="3">
+    <line x1="1475" y1="294" x2="1475" y2="358" stroke="var(--accent-2, currentColor)" stroke-width="2" stroke-dasharray="4 4"/>
+    <rect x="1310" y="358" width="330" height="106" rx="14" fill="var(--accent-2, currentColor)" fill-opacity="0.11" stroke="var(--accent-2, currentColor)" stroke-width="1.8"/>
+    <text x="1334" y="398" fill="var(--accent-2, currentColor)" font-size="19" font-weight="700">因果批注 03</text>
+    <text x="1334" y="434" fill="var(--ink)" font-size="19">失配即刻中止，零静默覆盖代码</text>
+  </g>
+  </g>
+</svg>
+<p class="vs-rail">06 &nbsp;/&nbsp; RADIAL TELEMETRY &amp; CAUSAL STEP CALLOUTS</p>

@@ -1,0 +1,86 @@
+<!-- slide: {"slide_number": 9} -->
+<style>
+.card-slide {
+  box-sizing: border-box;
+  padding: var(--pad-y, 88px) var(--pad-x, 112px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+.card-eyebrow {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent, #1d4ed8);
+  margin: 0 0 14px;
+}
+.card-title {
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: var(--lh-heading, 1.15);
+  margin: 0 0 14px;
+  color: var(--ink, #1e293b);
+}
+.card-sub {
+  font-size: 26px;
+  line-height: var(--lh-body, 1.45);
+  color: var(--ink-muted, #475569);
+  margin: 0;
+}
+.card-chart {
+  margin: 22px 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.card-chart svg {
+  width: 100%;
+  height: auto;
+  max-height: 490px;
+  display: block;
+}
+.card-takeaway {
+  border-top: 1px solid var(--border, #cbd5e1);
+  padding: 24px 0;
+}
+.card-takeaway p {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: var(--lh-body, 1.45);
+  margin: 0;
+  color: var(--ink, #1e293b);
+}
+</style>
+<div class="card-slide">
+  <div>
+    <p class="card-eyebrow">COLOR STUDY &middot; 01</p>
+    <h2 class="card-title">Keeping the brand hue</h2>
+    <p class="card-sub">Lightness adapts to dark or paper backdrops while preserving original brand chroma and hue angle.</p>
+  </div>
+  <div class="card-chart">
+    <svg viewBox="0 0 920 340" role="img" aria-labelledby="s09-card-t s09-card-d">
+      <title id="s09-card-t">Hue drift comparison between sRGB mix and OKLCH lock</title>
+      <desc id="s09-card-d">Strokeless end-rounded horizontal bar comparison showing Legacy sRGB Mix at 18.4 degrees hue drift versus Otto OKLCH Lock at 1.2 degrees hue drift.</desc>
+      <text x="24" y="42" fill="var(--ink-muted, #475569)" font-size="22" font-weight="700">Hue Drift Under Contrast Calibration (lower is better)</text>
+      <!-- Row 1: Legacy sRGB (Right-only rounded slab flush on x=290) -->
+      <text x="24" y="132" fill="var(--ink, #1e293b)" font-size="26" font-weight="700">Legacy sRGB Mix</text>
+      <path d="M 290 100 L 742 100 Q 750 100 750 108 L 750 138 Q 750 146 742 146 L 290 146 Z" fill="var(--ink-muted, #475569)" opacity="0.22"/>
+      <text x="770" y="132" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="26" font-weight="700">18.4 deg</text>
+      <!-- Row 2: OKLCH Lock (Solid focal slab flush on x=290) -->
+      <text x="24" y="236" fill="var(--accent, #1d4ed8)" font-size="27" font-weight="800">Otto OKLCH Lock</text>
+      <path d="M 290 204 L 330 204 Q 338 204 338 212 L 338 242 Q 338 250 330 250 L 290 250 Z" fill="var(--accent, #1d4ed8)"/>
+      <text x="358" y="236" fill="var(--accent, #1d4ed8)" font-family="var(--font-mono, monospace)" font-size="28" font-weight="800">1.2 deg</text>
+      <!-- Crisp Origin Spine -->
+      <line x1="290" y1="84" x2="290" y2="268" stroke="var(--ink, #1e293b)" stroke-width="2"/>
+    </svg>
+  </div>
+  <div class="card-takeaway">
+    <p>Takeaway: Calibrate lightness along OKLCH L so every slide meets <span class="nowrap-metric">WCAG 4.5:1</span> without pastel washout.</p>
+  </div>
+</div>

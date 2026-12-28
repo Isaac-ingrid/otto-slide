@@ -1,77 +1,137 @@
 <!-- slide: {"slide_number": 1, "include_header": false} -->
 <style>
 .ed-cover {
+  box-sizing: border-box;
+  position: relative;
   padding: 92px 112px 84px;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+.ed-bg-grid {
+  position: absolute;
+  left: 112px;
+  top: 184px;
+  width: 1696px;
+  height: 420px;
+  pointer-events: none;
+  opacity: 0.74;
 }
 .ed-topbar {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink, #1e293b);
   padding-bottom: 22px;
 }
 .ed-kicker {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent, #1d4ed8);
+}
+.ed-kicker::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent, #1d4ed8);
+  margin-right: 12px;
+  vertical-align: 0.08em;
 }
 .ed-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 22px;
-  color: var(--ink-muted);
+  color: var(--ink-muted, #475569);
 }
 .ed-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1.45fr 0.85fr;
   gap: 72px;
   align-items: end;
   flex: 1;
-  padding-top: 64px;
+  padding-top: 60px;
 }
 .ed-title {
-  font-family: var(--font-display);
-  font-size: 108px;
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-size: var(--ts-h1, 102px);
   font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  line-height: var(--lh-display, 1.08);
+  letter-spacing: var(--ls-display, -0.02em);
   margin: 0 0 36px;
-  color: var(--ink);
+  color: var(--ink, #1e293b);
 }
 .ed-sub {
-  font-size: 32px;
-  line-height: 1.45;
-  color: var(--ink-muted);
+  font-size: 31px;
+  line-height: var(--lh-body, 1.48);
+  color: var(--ink-muted, #475569);
   margin: 0;
   padding-top: 28px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border, #cbd5e1);
 }
 .ed-stat {
-  border-left: 1px solid var(--border);
+  border-left: 1.5px solid var(--border, #cbd5e1);
   padding-left: 56px;
 }
 .ed-kpi {
-  font-family: var(--font-num);
-  font-size: 176px;
+  font-family: var(--font-num, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  font-size: 172px;
   font-weight: 800;
   line-height: 0.95;
-  color: var(--accent);
+  color: var(--accent, #1d4ed8);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .ed-kpi-label {
   font-size: 28px;
   font-weight: 700;
   margin-top: 18px;
-  color: var(--ink);
+  color: var(--ink, #1e293b);
 }
 </style>
 <div class="ed-cover">
+  <svg class="ed-bg-grid" viewBox="0 0 1696 420" fill="none" stroke="var(--accent, #1d4ed8)" stroke-width="2" aria-hidden="true">
+    <path d="M0 250 C420 250 540 18 860 180 S1320 470 1696 32"/>
+    <path d="M0 254 C420 241 540 36 860 185 S1320 451 1696 45"/>
+    <path d="M0 258 C420 232 540 54 860 190 S1320 432 1696 58"/>
+    <path d="M0 262 C420 223 540 72 860 195 S1320 413 1696 71"/>
+    <path d="M0 266 C420 214 540 90 860 200 S1320 394 1696 84"/>
+    <path d="M0 270 C420 205 540 108 860 205 S1320 375 1696 97"/>
+    <path d="M0 274 C420 196 540 126 860 210 S1320 356 1696 110"/>
+    <path d="M0 278 C420 187 540 144 860 215 S1320 337 1696 123"/>
+    <path d="M0 282 C420 178 540 162 860 220 S1320 318 1696 136"/>
+    <path d="M0 286 C420 169 540 180 860 225 S1320 299 1696 149"/>
+    <path d="M0 290 C420 160 540 198 860 230 S1320 280 1696 162"/>
+    <path d="M0 294 C420 151 540 216 860 235 S1320 261 1696 175"/>
+    <path d="M0 298 C420 142 540 234 860 240 S1320 242 1696 188"/>
+    <path d="M0 302 C420 133 540 252 860 245 S1320 223 1696 201"/>
+    <path d="M0 306 C420 124 540 270 860 250 S1320 204 1696 214"/>
+    <path d="M0 310 C420 115 540 288 860 255 S1320 185 1696 227"/>
+    <path d="M0 314 C420 106 540 306 860 260 S1320 166 1696 240"/>
+    <path d="M0 318 C420 97 540 324 860 265 S1320 147 1696 253"/>
+    <path d="M0 322 C420 88 540 342 860 270 S1320 128 1696 266"/>
+    <path d="M0 326 C420 79 540 360 860 275 S1320 109 1696 279"/>
+    <path d="M0 330 C420 70 540 378 860 280 S1320 90 1696 292"/>
+    <path d="M0 334 C420 61 540 396 860 285 S1320 71 1696 305"/>
+    <path d="M0 338 C420 52 540 414 860 290 S1320 52 1696 318"/>
+    <path d="M0 342 C420 43 540 432 860 295 S1320 33 1696 331"/>
+    <path d="M0 346 C420 34 540 450 860 300 S1320 14 1696 344"/>
+    <path d="M0 350 C420 25 540 468 860 305 S1320 -5 1696 357"/>
+    <path d="M0 354 C420 16 540 486 860 310 S1320 -24 1696 370"/>
+    <path d="M0 358 C420 7 540 504 860 315 S1320 -43 1696 383"/>
+    <path d="M0 362 C420 -2 540 522 860 320 S1320 -62 1696 396"/>
+    <path d="M0 366 C420 -11 540 540 860 325 S1320 -81 1696 409"/>
+  </svg>
   <div class="ed-topbar">
     <span class="ed-kicker">ARCHITECTURE BRIEFING</span>
     <span class="ed-meta">2026 Q4</span>
@@ -79,11 +139,11 @@
   <div class="ed-grid">
     <div>
       <h1 class="ed-title" data-morph-id="deck-hero">Deterministic Agent Orchestration</h1>
-      <p class="ed-sub">Replacing ad-hoc prompt loops with optimistic-locked DAG state gates and dual-runtime verification.</p>
+      <p class="ed-sub">Each task checks its dependencies before the next worker starts.</p>
     </div>
     <div class="ed-stat">
       <div class="ed-kpi">0.0%</div>
-      <div class="ed-kpi-label">Unverified State Drift</div>
+      <div class="ed-kpi-label">State drift · illustrative</div>
     </div>
   </div>
 </div>

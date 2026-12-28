@@ -1,0 +1,170 @@
+{
+  "schema_version": "0.6.0",
+  "kind": "narrative",
+  "lang": "zh-CN",
+  "kicker": "视觉随笔  /  光落在物上",
+  "title": "光落在物上",
+  "subtitle": "从暮色里的岬角，到金属旋钮与湿润泥坯，看光线怎样勾出器物的边缘。",
+  "evidence_title": "金属和湿泥怎样接住光",
+  "scenes": [
+    {
+      "id": "coast-photo",
+      "heading": "暮色里的灯塔",
+      "body": "潮水退到礁石下方，海面与天空之间只剩一线深蓝，最后一点暖光留在岬角。",
+      "image": "blue_hour_lighthouse_coastal.jpg",
+      "alt": "蓝调时刻，海岬右侧亮起暖黄色灯塔",
+      "caption": "图 01  /  岬角入夜"
+    },
+    {
+      "id": "coast-horizon",
+      "heading": "深蓝里的水平线",
+      "body": "蓝调将尽，海面与天空只在远处留出一道沉静的交界，让整幅画面先慢下来。"
+    },
+    {
+      "id": "coast-surf",
+      "heading": "沿着浪花向岬角移动",
+      "body": "白色浪线贴着深色岩岸斜斜展开，把视线自然带到右侧高处那盏暖黄色的灯。"
+    },
+    {
+      "id": "dial-photo",
+      "heading": "指尖的落点",
+      "body": "旋钮侧面布满细密的菱形滚花。手指从光滑的顶面滑向边缘，便能摸到这圈起伏。",
+      "image": "silver_audio_controlle.jpg",
+      "alt": "银色桌面音量控制器，底座前端有一点橙色标记",
+      "caption": "图 02  /  桌面音量控制器",
+      "callout": {
+        "image_ref": "dial-photo",
+        "target": [0.6, 0.46],
+        "label": [0.8, 0.24]
+      }
+    },
+    {
+      "id": "dial-base",
+      "heading": "底座上的一点橙色",
+      "body": "橙色标记落在银色底座前端，而不是旋钮本体上。四周大块留白让这点微光格外清楚。",
+      "callout": {
+        "image_ref": "dial-photo",
+        "target": [0.39, 0.57],
+        "label": [0.16, 0.72]
+      }
+    },
+    {
+      "id": "compare-metal",
+      "heading": "金属：收拢成清晰的边线",
+      "body": "侧光扫过银色铝面与细密滚花，明暗在倒角处利落分开，底座在石面上投出整齐阴影。",
+      "callout": {
+        "image_ref": "dial-photo",
+        "target": [0.58, 0.44],
+        "label": [0.78, 0.22]
+      }
+    },
+    {
+      "id": "compare-clay",
+      "heading": "湿泥：散开成柔和的波纹",
+      "body": "同样是侧向自然光，落在湿润的泥坯上却变成柔和过渡，一圈圈指痕比轮廓更先显露。",
+      "callout": {
+        "image_ref": "clay-photo",
+        "target": [0.58, 0.54],
+        "label": [0.8, 0.68]
+      }
+    },
+    {
+      "id": "clay-photo",
+      "heading": "掌心托住外壁",
+      "body": "陶轮带着泥坯缓慢旋转，手掌贴着外壁向上托起，湿泥表面留下一圈圈细密的浅纹。",
+      "image": "artisan_ceramic_hands_wheel.jpg",
+      "alt": "陶工双手在陶轮上塑造湿润泥坯，器口与轮盘完整可见",
+      "caption": "图 03  /  陶轮上的泥坯",
+      "callout": {
+        "image_ref": "clay-photo",
+        "target": [0.62, 0.62],
+        "label": [0.84, 0.72]
+      }
+    },
+    {
+      "id": "clay-rim",
+      "heading": "指尖收出器口",
+      "body": "另一只手轻搭在口沿，两根手指隔着薄薄泥壁微调弧度，从器底到口沿留出呼吸的节奏。",
+      "callout": {
+        "image_ref": "clay-photo",
+        "target": [0.58, 0.46],
+        "label": [0.84, 0.38]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "cover-01",
+      "role": "cover",
+      "headline": "光落在物上",
+      "takeaway": "先看暮色里的岬角，再走近桌面与手间的器物。",
+      "image_ref": "coast-photo",
+      "scene_refs": ["coast-horizon", "dial-photo", "clay-photo"],
+      "photo": {
+        "mode": "full-bleed",
+        "allow_full_bleed": true,
+        "allow_crop": false,
+        "text_zone": "bottom-left",
+        "subject_safe_zone": "right-horizon"
+      },
+      "notes": "第 01 页备注：全幅灯塔开场，先停顿两秒让观众看见右侧暖光与海平线。"
+    },
+    {
+      "id": "pause-02",
+      "role": "interlude",
+      "headline": "在海面上找一个亮点",
+      "takeaway": "视觉随笔  /  AI 生成示意图",
+      "image_ref": null,
+      "scene_refs": ["coast-horizon", "coast-surf"],
+      "notes": "第 02 页备注：纯文字水平过渡页，不重复第一张全幅图，引导视线沿岩岸移动。"
+    },
+    {
+      "id": "dial-03",
+      "role": "evidence",
+      "headline": "一圈滚花，一点橙色",
+      "takeaway": "视觉随笔  /  AI 生成示意图",
+      "image_ref": "dial-photo",
+      "scene_refs": ["dial-photo", "dial-base"],
+      "photo": {
+        "mode": "contain",
+        "anchor": "auto",
+        "subject_safe_zone": "full-base-and-shadow"
+      },
+      "notes": "第 03 页备注：保留旋钮完整底座与阴影，特别指出橙色标记位于底座前端。"
+    },
+    {
+      "id": "compare-04",
+      "role": "evidence",
+      "headline": "金属和湿泥怎样接住光",
+      "takeaway": "视觉随笔  /  AI 生成示意图",
+      "image_refs": ["dial-photo", "clay-photo"],
+      "scene_refs": ["compare-metal", "compare-clay"],
+      "notes": "第 04 页备注：同高共基线并置旋钮与陶工，比较硬质金属高光与湿润泥坯纹理。"
+    },
+    {
+      "id": "clay-05",
+      "role": "evidence",
+      "headline": "双手之间，泥土成形",
+      "takeaway": "视觉随笔  /  AI 生成示意图",
+      "image_ref": "clay-photo",
+      "scene_refs": ["clay-photo", "clay-rim"],
+      "photo": {
+        "mode": "contain",
+        "anchor": "right",
+        "subject_safe_zone": "hands-rim-wheel"
+      },
+      "notes": "第 05 页备注：右侧竖幅大图完整保留手指、器口与陶轮，左侧留出呼吸空间。"
+    },
+    {
+      "id": "conclusion-06",
+      "role": "conclusion",
+      "headline": "光让纹理显出来",
+      "takeaway": "从远处岬角的暖光，到铝面滚花与湿泥细纹，光线决定我们先看见什么。",
+      "image_ref": null,
+      "notes": "第 06 页备注：回到一行观点与一句收束，留出结尾停顿。"
+    }
+  ],
+  "source": "视觉随笔  /  AI 生成示意图",
+  "conclusion": "光让纹理显出来",
+  "takeaway": "从远处岬角的暖光，到铝面滚花与湿泥细纹，光线决定我们先看见什么。"
+}

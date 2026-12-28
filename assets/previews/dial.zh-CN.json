@@ -1,0 +1,64 @@
+{
+  "kind": "narrative",
+  "lang": "zh-CN",
+  "kicker": "器物志  /  桌面音频",
+  "title": "指尖下的音量",
+  "subtitle": "伸手找到旋钮，转动它，听音量渐渐变化。",
+  "evidence_title": "一圈滚花，一点橙色",
+  "scenes": [
+    {
+      "id": "detail",
+      "heading": "指尖的落点",
+      "body": "旋钮侧面布满细密的菱形纹路。手指从光滑的顶面滑向边缘，便能摸到这圈滚花。",
+      "image": "silver_audio_controlle.jpg",
+      "alt": "银色音量控制器，底座上有一点橙光",
+      "caption": "图 01  /  桌面音量控制器",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.6, 0.46],
+        "label": [0.8, 0.24]
+      }
+    },
+    {
+      "id": "context",
+      "heading": "视线的落点",
+      "body": "银色底座前端留着一点橙光。它和旋钮之间的空白，让这个小小的标记格外清楚。",
+      "callout": {
+        "image_ref": "detail",
+        "target": [0.39, 0.57],
+        "label": [0.16, 0.72]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "cover-01",
+      "role": "cover",
+      "image_ref": "detail",
+      "photo": {
+        "mode": "split",
+        "allow_full_bleed": false,
+        "allow_crop": false,
+        "subject_safe_zone": "full-base-and-shadow"
+      }
+    },
+    {
+      "id": "evidence-01",
+      "role": "evidence",
+      "scene_refs": ["detail", "context"],
+      "image_ref": "detail",
+      "photo": {
+        "mode": "contain",
+        "subject_safe_zone": "full-base-and-shadow"
+      }
+    },
+    {
+      "id": "conclusion-01",
+      "role": "conclusion",
+      "image_ref": null
+    }
+  ],
+  "source": "视觉练习  /  AI 生成示意图",
+  "conclusion": "把音量调节留在手边",
+  "takeaway": "手指沿着滚花转动，视线可以停在正在做的事情上。"
+}

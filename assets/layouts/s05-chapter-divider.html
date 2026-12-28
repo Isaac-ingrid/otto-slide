@@ -1,0 +1,101 @@
+<!-- slide: {"slide_number": 5, "variant": "inverse", "include_header": false} -->
+<style>
+.chap-slide {
+  box-sizing: border-box;
+  padding: 96px 112px 84px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ink, #ecf0f7);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+body > .chap-slide {
+  background: #2a303c;
+  min-height: 100vh;
+}
+.chap-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid var(--border, #4b5568);
+  padding-bottom: 22px;
+}
+.chap-kicker {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent, #fbbf24);
+}
+.chap-tag {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 21px;
+  color: var(--ink-muted, #b2bcd1);
+}
+.chap-main {
+  display: grid;
+  grid-template-columns: 0.46fr 1fr;
+  gap: 56px;
+  align-items: center;
+}
+.chap-num {
+  font-family: var(--font-num, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  font-size: 284px;
+  letter-spacing: -0.065em;
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--accent, #fbbf24);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chap-title {
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-size: 88px;
+  font-weight: 800;
+  line-height: var(--lh-display, 1.08);
+  letter-spacing: var(--ls-display, -0.02em);
+  margin: 0 0 22px;
+  color: var(--ink, #ecf0f7);
+}
+.chap-lead {
+  font-size: 30px;
+  line-height: var(--lh-body, 1.45);
+  margin: 0;
+  color: var(--ink-muted, #b2bcd1);
+}
+.chap-rail {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  border-top: 1px solid var(--border, #4b5568);
+  padding-top: 24px;
+}
+.chap-step {
+  font-size: 23px;
+  color: var(--ink-muted, #b2bcd1);
+}
+.chap-step.is-current {
+  font-weight: 800;
+  color: var(--accent, #fbbf24);
+}
+</style>
+<div class="chap-slide">
+  <div class="chap-top">
+    <span class="chap-kicker">EXECUTION GUARANTEES</span>
+    <span class="chap-tag">CHAPTER 02 / 03</span>
+  </div>
+  <div class="chap-main">
+    <div class="chap-num">02</div>
+    <div>
+      <h2 class="chap-title">When two runtimes disagree</h2>
+      <p class="chap-lead">A mismatch stops delivery and identifies the page that needs another look.</p>
+    </div>
+  </div>
+  <div class="chap-rail">
+    <p class="chap-step">01 &middot; DAG Dependency Topology</p>
+    <p class="chap-step is-current">02 &middot; Dual-Runtime Verification Gates</p>
+    <p class="chap-step">03 &middot; Production Cutover &amp; Rollback</p>
+  </div>
+</div>

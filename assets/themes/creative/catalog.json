@@ -1,0 +1,6 @@
+{
+  "light-trails": {"title":"幻彩光轨","bg":"#0c091c","ink":"#fcfaff","ink_muted":"#c6bcdd","accent":"#bc96ff","description":"霓虹光轨与分层显影，适合科技发布"},
+  "avant-collage": {"title":"先锋拼贴","bg":"#ccf83e","ink":"#11120e","ink_muted":"#303724","accent":"#15170f","description":"荧光纸面、剪贴图形与快切，适合创意提案"},
+  "sunset-story": {"title":"落日物语","bg":"#fff1d9","ink":"#28121b","ink_muted":"#694432","accent":"#ac381d","description":"落日剪影与缓慢叠化，适合人文叙事"},
+  "liquid-chrome": {"title":"液态银铬","bg":"#edeff2","ink":"#191b20","ink_muted":"#454950","accent":"#bc3509","description":"银铬叠层、橙色标记与扫光，适合产品展示"}
+}

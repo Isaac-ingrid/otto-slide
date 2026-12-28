@@ -49,6 +49,31 @@ RATIO_SIZES_OPENAI: dict[str, str] = {
 }
 
 
+RATIO_CANVAS_ASPECT: dict[str, float] = {
+    "16:9": 16.0 / 9.0,
+    "3:4": 3.0 / 4.0,
+    "9:16": 9.0 / 16.0,
+    "1:1": 1.0,
+}
+
+
+def _describe_ratio_fit(size_str: str, aspect_str: str) -> tuple[bool, str | None]:
+    m = re.fullmatch(r"(\d+)x(\d+)", size_str.strip().lower())
+    target = RATIO_CANVAS_ASPECT.get(aspect_str)
+    if not m or not target:
+        return True, None
+    w, h = int(m.group(1)), max(1, int(m.group(2)))
+    exact = abs((w / float(h)) - target) / target <= 0.04
+    if exact:
+        return True, None
+    return (
+        False,
+        f"Provider size {size_str} differs from {aspect_str} by >4%; pass '--fit crop' to "
+        f"'python scripts/media_tools.py export-images --deck . --ratio {aspect_str} --fit crop' when packaging images, "
+        f"or use Gemini ({RATIO_SIZES_GEMINI[aspect_str][0]}) / Track A HTML.",
+    )
+
+
 def detect_provider_config(explicit_provider: str | None = None) -> dict[str, Any]:
     """Detect active image API provider from environment variables without exposing secrets."""
     requested = (explicit_provider or os.environ.get("OTTO_IMAGE_PROVIDER") or "auto").strip().lower()
@@ -80,8 +105,22 @@ def detect_provider_config(explicit_provider: str | None = None) -> dict[str, An
         "configured": active is not None,
         "provider": active,
         "requested_provider": requested,
-        "gemini": {"key_present": bool(gemini_key), "model": gemini_model, "base_url": gemini_base},
-        "openai": {"key_present": bool(openai_key), "model": openai_model, "base_url": openai_base},
+        "gemini": {
+            "key_present": bool(gemini_key),
+            "model": gemini_model,
+            "base_url": gemini_base,
+            "ratio_sizes": {k: v[0] for k, v in RATIO_SIZES_GEMINI.items()},
+            "exact_export_ratios": ["16:9", "3:4", "9:16", "1:1"],
+        },
+        "openai": {
+            "key_present": bool(openai_key),
+            "model": openai_model,
+            "base_url": openai_base,
+            "ratio_sizes": dict(RATIO_SIZES_OPENAI),
+            "exact_export_ratios": ["1:1"],
+            "crop_required_ratios": ["16:9", "3:4", "9:16"],
+            "packaging_note": "OpenAI gpt-image-1 emits fixed 3:2 (1536x1024) / 2:3 (1024x1536) / 1:1 (1024x1024); keep safe margins and run 'media_tools.py export-images --fit crop' for 16:9, 3:4, or 9:16 image packs.",
+        },
         "_secret_key": gemini_key if active == "gemini" else (openai_key if active == "openai" else ""),
     }
 
@@ -147,6 +186,7 @@ def build_request_plan(
             raise FileNotFoundError(f"Reference image not found: {rp}")
 
     size_str, aspect_str = resolve_size_and_ratio(ratio, size, eff_provider)
+    exact_fit, pkg_hint = _describe_ratio_fit(size_str, aspect_str)
     bg_mode = (background or "auto").strip().lower()
     if bg_mode not in ("auto", "transparent", "opaque"):
         raise ValueError(f"Invalid --background {background!r} (expected auto, transparent, or opaque)")
@@ -176,6 +216,8 @@ def build_request_plan(
             "endpoint": url,
             "size": size_str,
             "aspect_ratio": aspect_str,
+            "exact_ratio_match": exact_fit,
+            "packaging_hint": pkg_hint,
             "background": bg_mode,
             "ref_count": len(ref_paths),
             "refs": [str(p) for p in ref_paths],
@@ -202,6 +244,8 @@ def build_request_plan(
         "is_multipart_edit": is_edit,
         "size": size_str,
         "aspect_ratio": aspect_str,
+        "exact_ratio_match": exact_fit,
+        "packaging_hint": pkg_hint,
         "background": bg_mode,
         "ref_count": len(ref_paths),
         "refs": [str(p) for p in ref_paths],
@@ -308,6 +352,8 @@ def execute_generation(plan: dict[str, Any], out_path: Path, timeout_sec: int = 
         "bytes": len(img_bytes),
         "size": plan["size"],
         "aspect_ratio": plan["aspect_ratio"],
+        "exact_ratio_match": plan.get("exact_ratio_match", True),
+        "packaging_hint": plan.get("packaging_hint"),
         "ref_count": plan["ref_count"],
     }
 

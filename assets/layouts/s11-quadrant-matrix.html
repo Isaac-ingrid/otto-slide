@@ -1,0 +1,94 @@
+<!-- slide: {"slide_number": 11} -->
+<style>
+.quad-slide {
+  box-sizing: border-box;
+  padding: 128px 112px 72px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ink, #1e293b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+}
+.quad-head h2 {
+  font-family: var(--font-display, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  font-size: 68px;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+  line-height: var(--lh-heading, 1.15);
+  letter-spacing: var(--ls-heading, -0.01em);
+  margin: 0 0 12px;
+  color: var(--ink, #1e293b);
+}
+.quad-head p {
+  font-size: 30px;
+  line-height: var(--lh-body, 1.48);
+  color: var(--ink-muted, #475569);
+  margin: 0;
+}
+.quad-frame {
+  margin-top: 18px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.quad-frame svg {
+  width: 100%;
+  height: auto;
+  max-height: 690px;
+  display: block;
+}
+</style>
+<div class="quad-slide">
+  <div class="quad-head">
+    <h2>Visual range and editability</h2>
+    <p>The upper right combines expressive graphics with elements that remain editable in PowerPoint.</p>
+  </div>
+  <div class="quad-frame">
+    <svg viewBox="0 0 1696 620" role="img" aria-labelledby="s11-quad-t s11-quad-d">
+      <title id="s11-quad-t">Two-by-two presentation capability positioning matrix</title>
+      <desc id="s11-quad-d">Quadrant matrix plotting Visual Expressiveness vertically against Native PPTX Editability horizontally, highlighting Otto-Slide Dual-Track in the top-right focal quadrant.</desc>
+
+      <!-- Orthogonal Crosshair Axes with Endpoint Clearance -->
+      <line x1="860" y1="72" x2="860" y2="548" stroke="var(--ink, #1e293b)" stroke-width="2.2"/>
+      <polygon points="860,56 852,72 868,72" fill="var(--ink, #1e293b)"/>
+      <text x="860" y="38" text-anchor="middle" fill="var(--ink, #1e293b)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="800">HIGH EXPRESSIVENESS &uarr;</text>
+      <text x="860" y="594" text-anchor="middle" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="700">LOW EXPRESSIVENESS</text>
+
+      <line x1="252" y1="310" x2="1454" y2="310" stroke="var(--ink, #1e293b)" stroke-width="2.2"/>
+      <polygon points="1470,310 1454,302 1454,318" fill="var(--ink, #1e293b)"/>
+      <text x="234" y="317" text-anchor="end" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="700">BAKED PIXELS</text>
+      <text x="1486" y="317" text-anchor="start" fill="var(--accent, #1d4ed8)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="800">EDITABLE &rarr;</text>
+
+      <!-- Q2 (Top-Left): High Expressiveness, Low Editability -->
+      <rect x="266" y="76" width="576" height="216" rx="14" fill="var(--surface, #f8fafc)" stroke="var(--border, #cbd5e1)" stroke-width="1.8"/>
+      <text x="298" y="116" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="700">Q2 &middot; RASTER ARTWORK ONLY</text>
+      <circle cx="310" cy="176" r="10" fill="var(--ink-muted, #475569)"/>
+      <text x="334" y="186" fill="var(--ink, #1e293b)" font-size="30" font-weight="700">Flat Image Generators</text>
+      <text x="334" y="232" fill="var(--ink-muted, #475569)" font-size="22">Rich mood, uneditable pixels in PPTX</text>
+
+      <!-- Q1 (Top-Right Focal): High Expressiveness, High Editability -->
+      <rect x="872" y="70" width="588" height="228" rx="18" fill="none" stroke="var(--accent, #1d4ed8)" stroke-width="7" opacity="0.18"/>
+      <rect x="878" y="76" width="576" height="216" rx="14" fill="var(--accent-tint, #e6edfb)" stroke="var(--accent, #1d4ed8)" stroke-width="3"/>
+      <text x="910" y="116" fill="var(--accent, #1d4ed8)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="800">Q1 &middot; TARGET QUADRANT</text>
+      <circle cx="924" cy="176" r="18" fill="var(--accent, #1d4ed8)" opacity="0.22"/>
+      <circle cx="924" cy="176" r="10.5" fill="var(--accent, #1d4ed8)"/>
+      <text x="952" y="187" fill="var(--accent, #1d4ed8)" font-size="32" font-weight="800">Otto-Slide Dual-Track</text>
+      <text x="952" y="234" fill="var(--ink, #1e293b)" font-size="23" font-weight="600">OKLCH + 52 SVG types + native OOXML</text>
+
+      <!-- Q3 (Bottom-Left): Low Expressiveness, Low Editability -->
+      <rect x="266" y="328" width="576" height="216" rx="14" fill="var(--surface, #f8fafc)" stroke="var(--border, #cbd5e1)" stroke-width="1.8"/>
+      <text x="298" y="368" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="700">Q3 &middot; AD-HOC CODE SLOP</text>
+      <circle cx="310" cy="428" r="10" fill="var(--ink-muted, #475569)"/>
+      <text x="334" y="438" fill="var(--ink, #1e293b)" font-size="30" font-weight="700">Generic Card-Wall HTML</text>
+      <text x="334" y="484" fill="var(--ink-muted, #475569)" font-size="22">3-column gray boxes &amp; 12 px micro-text</text>
+
+      <!-- Q4 (Bottom-Right): Low Expressiveness, High Editability -->
+      <rect x="878" y="328" width="576" height="216" rx="14" fill="var(--surface, #f8fafc)" stroke="var(--border, #cbd5e1)" stroke-width="1.8"/>
+      <text x="910" y="368" fill="var(--ink-muted, #475569)" font-family="var(--font-mono, monospace)" font-size="20" font-weight="700">Q4 &middot; LEGACY OFFICE MASTERS</text>
+      <circle cx="922" cy="428" r="10" fill="var(--ink-muted, #475569)"/>
+      <text x="946" y="438" fill="var(--ink, #1e293b)" font-size="30" font-weight="700">Manual Slide Templates</text>
+      <text x="946" y="484" fill="var(--ink-muted, #475569)" font-size="22">Editable shapes, slow manual alignment</text>
+    </svg>
+  </div>
+</div>

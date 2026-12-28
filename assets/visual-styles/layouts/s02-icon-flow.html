@@ -1,0 +1,10 @@
+<!-- slide: {"slide_number": 2, "visual_role": "diagram"} -->
+<p class="vs-mast vs-seam">SYSTEMS BRIEF &nbsp;/&nbsp; CONNECTION PATH</p>
+<h2 class="vs-title">请求如何<em class="vs-text-shine" style="font-style:normal">到达本机？</em></h2>
+<p class="vs-note">客户端发起请求，入口核验身份，工作区决定可访问的文件。</p>
+<div class="vs-lane vs-panel" data-study-step="lane" style="left:5.8%"><svg data-icon="cloud" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg><h3>01 / Gemini App</h3><p>网页或手机通过 HTTPS<br>发起远程 MCP 请求。</p></div>
+<svg class="vs-link" style="left:31.4%" data-anim-trigger="click" data-anim-order="1" viewBox="0 0 120 30" role="img" aria-labelledby="vs02-l1-t vs02-l1-d"><title id="vs02-l1-t">远程请求</title><desc id="vs02-l1-d">从客户端连到受控出站隧道入口。</desc><circle cx="10" cy="15" r="4.5" fill="currentColor"/><path d="M16 15H112 M100 6L112 15L100 24" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+<div class="vs-lane vs-panel" data-study-step="lane" style="left:37.6%" data-anim-trigger="click" data-anim-order="1"><svg data-icon="oauth-key" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg><h3>02 / 受控入口</h3><p>出站隧道按需转发；<br>OAuth 2.1 + PKCE 鉴权。</p></div>
+<svg class="vs-link" style="left:63.2%" data-anim-trigger="click" data-anim-order="2" viewBox="0 0 120 30" role="img" aria-labelledby="vs02-l2-t vs02-l2-d"><title id="vs02-l2-t">本机访问</title><desc id="vs02-l2-d">经策略门禁到达 Windows 白名单工作区。</desc><circle cx="10" cy="15" r="4.5" fill="currentColor"/><path d="M16 15H112 M100 6L112 15L100 24" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+<div class="vs-lane vs-panel" data-study-step="lane" style="left:69.4%" data-anim-trigger="click" data-anim-order="2"><svg data-icon="terminal" data-icon-variant="duotone" data-icon-frame="halo" class="vs-symbol"></svg><h3>03 / Windows 工作区</h3><p>仅读写白名单内项目；<br>本机客户端也可走 Stdio。</p></div>
+<p class="vs-rail">02 &nbsp;/&nbsp; CLIENT → GATEWAY → WORKSPACE</p>
