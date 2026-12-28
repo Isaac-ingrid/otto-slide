@@ -4,6 +4,10 @@
 
 # otto-slide
 
+[中文安装指南](https://isaac-ingrid.github.io/otto-slide/) · [轻量包 · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [三页可编辑样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
+
+第一次使用建议装轻量版。保留 19 套主题、原生图表和页内动效，底图和示例照片经过压缩。需要高清图片和创意主题的 PPTX 循环光效时请用完整版。
+
 **把中文大纲交给 Agent，拿到能直接放映的离线 HTML 和可继续编辑的 PPTX。** 同一份[年度工作总结与计划](./assets/annual/review.md)，这里提供 **19 套完整样稿**，每套 12 页。示例数据为虚构。
 
 [下载咨询版 PPTX](./docs/showcase/consult.pptx?raw=true) · [查看视觉主题](#九套视觉主题) · [查看创意主题](#四套创意主题) · [用自己的材料试做](#用自己的材料试做) · [保存个人模板](#我的模板)
@@ -68,7 +72,7 @@
 ## 用自己的材料试做
 
 ```sh
-npx skills add https://github.com/Isaac-ingrid/otto-slide
+npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
 用支持 Skills 的 Agent [安装 otto-slide](#快速开始与安装)，附上季度数据和指标表，复制这段话。
@@ -170,6 +174,8 @@ python scripts/quick_start.py --fresh --content assets/annual/review.md --brand 
 
 ## 快速开始与安装
 
+下方单元测试需要完整版仓库。首次使用可直接看[中文安装指南](https://isaac-ingrid.github.io/otto-slide/)。
+
 ### 1. 探测本机能力与只读自检
 
 Tier 0 核心层仅依赖 **Python 3.10+ 标准库**（Windows 常用 `python` 或 `py -3`，macOS / Linux 常用 `python3`），无需安装任何 `pip` 或 `npm` 第三方包。在仓库根目录执行：
@@ -187,19 +193,15 @@ Tier 0 全部功能（环境探测、`16×8` 与 OKLCH 对比度校准、旧 `.p
 
 ### 3. 安装到你的编程智能体
 
-1. **把仓库地址发给 Agent 安装（推荐）**：若本地使用 `otto-skills` 聚合目录，可直接在宿主技能配置中挂载 `otto-skills/otto-slide`；也可将 GitHub 地址发给支持安装 Skill 的智能体：
-
-```text
-请帮我安装并使用这个 Skill：https://github.com/Isaac-ingrid/otto-slide
-```
-
-2. **使用命令行安装**：
+**轻量版**　在项目文件夹中执行，按提示选择智能体和安装范围。命令使用 Node.js 和 Git，生成时需要 Python 3.10+。
 
 ```bash
-npx skills add https://github.com/Isaac-ingrid/otto-slide
+npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-3. **手动克隆**到智能体本地技能目录：
+**网络慢或命令超时**　[下载 ZIP](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) 或使用[备用下载](https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/codex/quick-start/docs/otto-slide.zip)。以 Codex 为例，解压后将整个 otto-slide 文件夹放入项目的 `.agents/skills/` 下，确认 `.agents/skills/otto-slide/SKILL.md` 存在。新建对话，复制[中文引导页](https://isaac-ingrid.github.io/otto-slide/)的试做提示词。ZIP 安装无需 Git 和 Node.js。
+
+**完整版**　在技能目录中克隆完整仓库，或将本地 otto-slide 目录挂载到智能体。
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-slide.git

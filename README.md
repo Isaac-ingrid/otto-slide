@@ -4,6 +4,10 @@
 
 # otto-slide
 
+[Quick start in Chinese](https://isaac-ingrid.github.io/otto-slide/) · [Lightweight ZIP · 1.46 MiB](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) · [Editable three-slide demo](https://isaac-ingrid.github.io/otto-slide/demo.pptx)
+
+The lightweight edition includes all 19 themes with compressed illustrations. Choose the full checkout for high-resolution images and looping GIFs in creative PPTX exports.
+
 **Give your agent an outline and get an offline HTML presentation plus an editable PPTX.** Compare **19 complete decks** built from the same [Chinese annual report](./assets/annual/review.md). Each has 12 slides and uses fictional retail data.
 
 [Download an editable PPTX](./docs/showcase/consult.pptx?raw=true) · [Visual themes](#nine-visual-themes) · [Creative themes](#four-creative-themes) · [Try your own material](#make-your-own) · [Save a personal template](#personal-templates)
@@ -68,7 +72,7 @@ Open the decks in Slide Show mode to see the light trails, paper layers, changin
 ## Make your own
 
 ```sh
-npx skills add https://github.com/Isaac-ingrid/otto-slide
+npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
 [Install otto-slide](#quick-start--installation) in a compatible agent, attach your quarterly figures and KPI table, and try this prompt.
@@ -143,6 +147,8 @@ Use `--remember` to persist explicit preferences after export, `--fresh` to igno
 
 ## Quick Start & Installation
 
+The test suite below requires the full development checkout.
+
 ### 1. Probe runtime capabilities & run a read-only check
 
 Tier 0 requires **Python 3.10+ standard library only** (`python` or `py -3` on Windows, `python3` on macOS/Linux) with zero `pip` or `npm` packages. From the repository root:
@@ -160,19 +166,15 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 ### 3. Install into your coding agent
 
-1. **Hand the repository URL to your agent (recommended):**
-
-```text
-Please install and use this skill: https://github.com/Isaac-ingrid/otto-slide
-```
-
-2. **Or install via the `skills` CLI:**
+**Lightweight installation**  Run this command from your project folder with Node.js and Git installed. Choose your agent and installation scope when prompted.
 
 ```bash
-npx skills add https://github.com/Isaac-ingrid/otto-slide
+npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-3. **Or clone directly** into your agent's local skills folder:
+**Manual installation**  [Download the ZIP](https://isaac-ingrid.github.io/otto-slide/otto-slide.zip) or use the [backup link](https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/codex/quick-start/docs/otto-slide.zip). For Codex, extract the whole otto-slide folder into your project's `.agents/skills/`. Check that `.agents/skills/otto-slide/SKILL.md` exists, then start a new conversation.
+
+**Full installation**  Clone the repository into your agent's skills directory.
 
 ```bash
 git clone https://github.com/Isaac-ingrid/otto-slide.git

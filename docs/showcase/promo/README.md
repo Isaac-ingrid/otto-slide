@@ -1,5 +1,7 @@
 # 一份中文年报，19 套可编辑的 PPT
 
+[打开扫码引导页](https://isaac-ingrid.github.io/otto-slide/) · [下载独立二维码](./qr.png)
+
 [看完整样稿](../../../README.zh-CN.md) · [下载咨询版](../consult.pptx?raw=true) · [看改数演示](../edit-data.gif) · [看翻页演示](../motion.gif)
 
 ![暖白书刊和四幕变奏两套推广图](./overview.jpg)
@@ -15,7 +17,7 @@
 
 同一份中文年度总结，做成 19 套能继续改的 PPT。想看哪套适合周一汇报，先翻封面和内页。想试试可编辑性，下载咨询版，把第 3 页图表数据里的 3600 改成 3900，看看折线末点和标签怎么变。
 
-https://github.com/Isaac-ingrid/otto-slide
+https://isaac-ingrid.github.io/otto-slide/
 
 ## 长版文案
 
@@ -27,12 +29,12 @@ https://github.com/Isaac-ingrid/otto-slide
 
 放映节奏也能用一句话调整。「不要翻页转场，保留页内动画，让数字和图形一起出现。」先看离线 HTML，再拿可编辑的 PPTX 去汇报。
 
-https://github.com/Isaac-ingrid/otto-slide
+https://isaac-ingrid.github.io/otto-slide/
 
 ## 安装到支持 Skills 的 Agent
 
 ```sh
-npx skills add https://github.com/Isaac-ingrid/otto-slide
+npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
 安装后附上数据，试试这段话。
