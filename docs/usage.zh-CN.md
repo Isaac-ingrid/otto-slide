@@ -26,11 +26,12 @@ python scripts/quick_start.py --fresh --content assets/annual/review.md --theme 
 ```sh
 python scripts/deck_project.py from-markdown assets/annual/review.md --out deck.json --json
 python scripts/deck_project.py preview deck.json --compare --out-dir preview --json
-python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --json
+python scripts/deck_project.py from-pptx legacy.pptx --out project/deck.json --json
+python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --pack --json
 python scripts/doctor.py --smoke --json
 ```
 
-支持 `action`（`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`）、舞台 `E` 键校对回写（`apply-proofread`）和差异对比（`diff`）。
+支持 `action`（`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`）、舞台 `E` 键校对回写（`apply-proofread`）、差异对比（`diff`）与 `--pack`（产出脱敏 `share.zip` 与完整 `project.zip`）。也可直接运行 `python scripts/studio.py` 启动本地可视化工作台，离线拖入 Word/Excel/PDF/PPTX/图片。
 
 ## 换成自己的数据
 
@@ -79,7 +80,7 @@ python scripts/verify_deck.py --html web/index.html --pptx dist/light-essay.pptx
 每个脚本都可以用 `python scripts/脚本名.py --help` 查看参数。
 
 - 环境与检查　[`doctor.py`](../scripts/doctor.py) · [`verify_contrast.py`](../scripts/verify_contrast.py) · [`lint_deck.py`](../scripts/lint_deck.py) · [`verify_deck.py`](../scripts/verify_deck.py)
-- 生成与导出　[`quick_start.py`](../scripts/quick_start.py) · [`preview_styles.py`](../scripts/preview_styles.py) · [`deck_shell.py`](../scripts/deck_shell.py) · [`html_to_pptx.py`](../scripts/html_to_pptx.py) · [`extract_pptx_lite.py`](../scripts/extract_pptx_lite.py)
+- 生成与导出　[`deck_project.py`](../scripts/deck_project.py) · [`studio.py`](../scripts/studio.py) · [`quick_start.py`](../scripts/quick_start.py) · [`preview_styles.py`](../scripts/preview_styles.py) · [`deck_shell.py`](../scripts/deck_shell.py) · [`html_to_pptx.py`](../scripts/html_to_pptx.py) · [`extract_pptx_lite.py`](../scripts/extract_pptx_lite.py)
 - 模板与图片　[`templates.py`](../scripts/templates.py) · [`media_tools.py`](../scripts/media_tools.py) · [`measure_slide_layout.py`](../scripts/measure_slide_layout.py) · [`gen_image_api.py`](../scripts/gen_image_api.py)
 
 [中文排版](../references/story-cjk-and-layouts.md) · [视觉风格](../references/visual-styles.md) · [PPTX 还原](../references/restore-and-pptx.md) · [常见问题](../references/failure-modes-and-gates.md)

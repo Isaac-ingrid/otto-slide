@@ -4,9 +4,9 @@
 
 # otto-slide
 
-Give a skills-compatible agent an outline or a data table. otto-slide turns it into an **offline HTML presentation** and an **editable PowerPoint deck**.
+Give a skills-compatible agent—or the built-in local browser Studio—an outline, legacy PPTX, or Word/Excel/PDF files. otto-slide turns them into an **offline HTML presentation** and an **editable PowerPoint deck**. Fully MIT open-source and 100% local.
 
-[Download a three-slide sample](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [Quick start](#quick-start) · [Compare 19 designs](#one-report-19-designs)
+[Download a three-slide sample](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [Quick start](#quick-start) · [Build your own template](#build-your-own-template) · [Local Studio UI](#local-studio-ui) · [Compare 19 designs](#one-report-19-designs)
 
 ![HTML playback of the same report in Linen on the left and Cobalt Field on the right](./docs/showcase/motion.gif)
 
@@ -18,21 +18,68 @@ You’ll need Python 3.10+. Install the lite edition with Node.js and Git, or fo
 npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-Open a new chat in the same project and send this message.
+Open a new chat in the same project and send this message:
 
 > Use otto-slide to check the installation and generate the built-in three-slide Chinese bookstore demo, 《街区书店经营回顾》. You may install python-pptx in the current Python environment if missing. Export offline HTML and editable PPTX. Verify the chart workbook on slide 2 and the table on slide 3.
 
-Omit the second sentence to skip dependency installation. Charts will use editable shapes and text if needed. [Use your own data](./docs/usage.md).
+Omit the second sentence to skip dependency installation; charts will still export as editable shapes and text. [Use your own data](./docs/usage.md).
 
-Prefer a visual UI? Run `python scripts/studio.py` to launch the open-source local Studio workbench in your browser—drop Word, Excel, PDF, PPTX, Markdown, or image files locally (no cloud upload) to preview, tweak layouts, and export editable PPTX plus sanitized `share.zip`.
+## Build your own template
+
+You aren’t limited to the 19 built-in themes. Generate three candidate styles from a **short text brief, brand colors & logo, an existing PPTX/POTX, or a reference screenshot**, mix and match layouts per slide role, save it as a reusable personal template, and export an anonymized JSON for teammates.
+
+Prompt your agent directly:
+
+> Design a reusable monthly-report template for me: warm white background, dark green accent, Keynote minimal feel, subtle motion. Show me three options first, then save my pick so future decks reuse it automatically.
+
+Or run the CLI directly:
+
+```sh
+# 1. Preview 3 candidates from a brief, legacy PPTX, or reference image (--brief / --brand / --reference)
+python scripts/templates.py preview --theme keynote --accent "#075944" --background "#FAF7EF" --out-dir choices
+python scripts/templates.py preview --reference company.pptx --out-dir from-slides
+
+# 2. Compare in choices/compare.html, mix roles, and save your template
+python scripts/templates.py save Moss --base choices/1.json --cover linen --chart consult --table finance
+
+# 3. Reuse on future decks (or export anonymized JSON for teammates)
+python scripts/quick_start.py --template Moss --content assets/annual/review.md --out-dir my-report
+python scripts/templates.py export Moss team.otto.json --anonymous
+```
+
+Try the built-in [Pine sample template](./assets/annual/pine.otto.json?raw=true) or read the [personal template guide](./references/personal-templates.md).
+
+## Local Studio UI
+
+Prefer a visual interface? Launch the open-source local browser workbench (100% local, zero cloud uploads):
+
+```sh
+python scripts/studio.py
+```
+
+Drag and drop **Word (`.docx`), Excel (`.xlsx`), PDF, legacy PPTX, Markdown, CSV, or images** locally to preview slides, switch page layouts, make targeted edits, and export both editable `slides.pptx` and a sanitized client-ready `share.zip`. Run `python scripts/doctor.py --smoke --json` to inspect all 8 local capabilities and optional Python packages.
+
+## Incremental edits, PPTX overhaul & clean sharing
+
+Built on the shared [`deck.json` project schema](./references/deck-project.md), decks stay editable across revision rounds instead of regenerating from scratch:
+
+- **Revise one slide, keep the rest untouched**: Stable `page_id`s, locked-page guards (`locked: true`), field-level content conservation, `deck_project.py diff`, and browser `E`-key proofread patch writeback keep untouched slides byte-stable.
+- **Overhaul legacy PPTX decks**: `from-pptx` converts old decks into `deck.json` while preserving slide order, tables, extracted images, speaker notes, and a per-slide `conservation_manifest` (honestly flagging chart caches and unrecovered elements).
+- **Zero-leak client handoff**: `--pack` produces two archives—`share.zip` strips speaker notes, proofread history, and unused media; `project.zip` keeps the full editable project for future revisions.
+
+```sh
+python scripts/deck_project.py from-pptx legacy.pptx --out project/deck.json --json
+python scripts/deck_project.py preview project/deck.json --compare --out-dir preview --json
+python scripts/deck_project.py export project/deck.json --out-dir delivery --pack --json
+```
 
 ## Try editing a chart
 
-Open slide 3 of the [consulting report](./docs/showcase/consult.pptx?raw=true), select the line chart and choose **Edit Data**. Change `C5` from `3600` to `3900`. The last point on the green line moves up and its label updates.
+Open slide 3 of the [consulting report](./docs/showcase/consult.pptx?raw=true), select the line chart and choose **Edit Data**. Change `C5` from `3600` to `3900`. The last point on the green line moves up and its label updates (as of `v0.7.0`, all 19 showcase decks use smart `auto` text grouping, logical `<p:grpSp>` shape groups, and auto-scaling chart axes).
 
 ![The Q4 forecast changes from 3,600 to 3,900 and the last point moves up with its label](./docs/showcase/edit-data.gif)
 
-On slides 5 and 11, you can edit cells, insert rows and resize columns. Update titles and commentary separately. To refresh the HTML, edit the outline and regenerate.
+On slides 5 and 11, you can edit cells, insert rows and resize columns. Update titles and commentary separately. To refresh the HTML, edit the outline or `deck.json` and re-export.
 
 ## One report, 19 designs
 

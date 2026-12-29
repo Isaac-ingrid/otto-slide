@@ -26,11 +26,12 @@ For stable-ID per-page edits, fast HTML previews, semantic charts (`trend / comp
 ```sh
 python scripts/deck_project.py from-markdown assets/annual/review.md --out deck.json --json
 python scripts/deck_project.py preview deck.json --compare --out-dir preview --json
-python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --json
+python scripts/deck_project.py from-pptx legacy.pptx --out project/deck.json --json
+python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --pack --json
 python scripts/doctor.py --smoke --json
 ```
 
-Supports `action` (`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`), browser `E`-key proofread patch writeback (`apply-proofread`), and project `diff`.
+Supports `action` (`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`), browser `E`-key proofread patch writeback (`apply-proofread`), project `diff`, and `--pack` (sanitized `share.zip` + full `project.zip`). Prefer a GUI? Run `python scripts/studio.py` to launch the local browser Studio workbench for Word/Excel/PDF/PPTX/image drag-and-drop.
 
 ## Use your own data
 
@@ -79,7 +80,7 @@ python scripts/verify_deck.py --html web/index.html --pptx dist/light-essay.pptx
 Run any script with `--help` to see its options.
 
 - Diagnostics　[`doctor.py`](../scripts/doctor.py) · [`verify_contrast.py`](../scripts/verify_contrast.py) · [`lint_deck.py`](../scripts/lint_deck.py) · [`verify_deck.py`](../scripts/verify_deck.py)
-- Build and export　[`quick_start.py`](../scripts/quick_start.py) · [`preview_styles.py`](../scripts/preview_styles.py) · [`deck_shell.py`](../scripts/deck_shell.py) · [`html_to_pptx.py`](../scripts/html_to_pptx.py) · [`extract_pptx_lite.py`](../scripts/extract_pptx_lite.py)
+- Build and export　[`deck_project.py`](../scripts/deck_project.py) · [`studio.py`](../scripts/studio.py) · [`quick_start.py`](../scripts/quick_start.py) · [`preview_styles.py`](../scripts/preview_styles.py) · [`deck_shell.py`](../scripts/deck_shell.py) · [`html_to_pptx.py`](../scripts/html_to_pptx.py) · [`extract_pptx_lite.py`](../scripts/extract_pptx_lite.py)
 - Templates and images　[`templates.py`](../scripts/templates.py) · [`media_tools.py`](../scripts/media_tools.py) · [`measure_slide_layout.py`](../scripts/measure_slide_layout.py) · [`gen_image_api.py`](../scripts/gen_image_api.py)
 
 [Chinese typography](../references/story-cjk-and-layouts.md) · [Visual styles](../references/visual-styles.md) · [PPTX fidelity](../references/restore-and-pptx.md) · [Export checks](../references/failure-modes-and-gates.md)

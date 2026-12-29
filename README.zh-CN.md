@@ -4,9 +4,9 @@
 
 # otto-slide
 
-把大纲或数据表发给支持 Skills 的智能体，就能拿到两份文件。**HTML 可以离线放映，PPTX 里的文字、图表和表格可以继续编辑。**
+把大纲、旧 PPTX 或 Word/Excel/PDF 材料交给智能体或本地工作台，就能拿到**可离线放映的 HTML** 和**文字、图表、表格均可继续编辑的 PPTX**。全栈 MIT 开源，全部处理均在本地完成。
 
-[下载三页样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [快速开始](#快速开始) · [对比 19 套样稿](#同一份年报19-种设计)
+[下载三页样稿](https://isaac-ingrid.github.io/otto-slide/demo.pptx) · [快速开始](#快速开始) · [制作自己的模板](#制作自己的模板) · [本地可视化工作台](#本地可视化工作台studio) · [对比 19 套样稿](#同一份年报19-种设计)
 
 ![同一份年报的 HTML 放映效果，左为日系无印，右为钴蓝](./docs/showcase/motion.gif)
 
@@ -18,21 +18,68 @@
 npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 ```
 
-安装后，在同一个项目里新开对话，粘贴这段话。
+安装后，在同一个项目里新开对话，粘贴这段话：
 
 > 请用 otto-slide 检查安装，生成内置的《街区书店经营回顾》三页样稿。如果缺少 python-pptx，可以安装到当前 Python 环境。给我离线 HTML 和可编辑的 PPTX，确认第 2 页的折线图能改数据，第 3 页的表格能改数字。
 
-不想安装依赖时，删去第二句。图表仍能改形状和文字。也可以[换成自己的数据](./docs/usage.zh-CN.md)。
+不想安装依赖时，删去第二句，图表仍能以可编辑形状和文字导出。也可以[换成自己的数据](./docs/usage.zh-CN.md)。
 
-更习惯界面操作时，可在仓库目录运行 `python scripts/studio.py` 打开开源本地工作台（Studio），支持离线拖入 Word、Excel、PDF、PPTX、Markdown 与图片直接预览、换版并导出可编辑 PPTX 与脱敏 `share.zip`。
+## 制作自己的模板
+
+不必局限于内置主题——你可以用**一句话描述、公司品牌色与 Logo、旧 PPTX/POTX 或参考截图**生成三套候选，混搭各页版式并存成个人模板，以后每次汇报直接复用，还能匿名导出分享给团队。
+
+直接对智能体说：
+
+> 帮我设计一套自己的月报模板：暖白底、墨绿色、苹果式极简、动效克制。先给我看三种方案，等我选好后保存为「松墨年报」，以后汇报直接复用。
+
+也可以附上参考 PPTX 或界面截图，或直接运行命令行：
+
+```sh
+# 1. 从描述、旧 PPTX 或参考图生成 3 套候选（支持 --brief / --brand / --reference）
+python scripts/templates.py preview --brief "暖白底，墨绿色，苹果式极简，动效克制" --out-dir choices
+python scripts/templates.py preview --reference company.pptx --out-dir from-slides
+
+# 2. 打开 choices/compare.html 对比，按角色混搭并保存为个人模板
+python scripts/templates.py save 松墨年报 --base choices/1.json --cover linen --chart consult --table finance
+
+# 3. 以后出稿直接套用（支持匿名导出 team.otto.json 共享给团队）
+python scripts/quick_start.py --template 松墨年报 --content assets/annual/review.md --out-dir my-report
+python scripts/templates.py export 松墨年报 team.otto.json --anonymous
+```
+
+可以直接下载试用内置[松墨年报模板](./assets/annual/pine.otto.json?raw=true)，完整参数与品牌配置见[个人模板指南](./references/personal-templates.md)。
+
+## 本地可视化工作台（Studio）
+
+不想敲命令时，直接在仓库目录启动开源本地工作台（全程本机浏览器运行，不上传材料）：
+
+```sh
+python scripts/studio.py
+```
+
+支持直接拖入 **Word（`.docx`）、Excel（`.xlsx`）、PDF、旧 PPTX、Markdown、CSV 与图片**，实时预览、单页换版、局部改稿，并一键导出可编辑 `slides.pptx` 与客户外发脱敏包 `share.zip`。按需安装文档导入依赖（`python-pptx`、`xlsxwriter`、`openpyxl`、`pypdfium2`、`defusedxml`、`Pillow`），运行 `python scripts/doctor.py --smoke --json` 可检查全部 8 项本地能力。
+
+## 局部改稿、旧 PPTX 翻新与脱敏交付
+
+通过共享项目协议 [`deck.json`](./references/deck-project.md)，同一份演示支持长期迭代而非每次推倒重来：
+
+- **只改一页，其余页零变动**：每个页面拥有稳定 `page_id` 与锁页保护（`locked: true`），改第 4 页数字后用 `deck_project.py diff` 核对影响范围，未改页 PPTX 与选型保持不变；支持舞台按 `E` 键校对并回写补丁。
+- **旧 PPTX 直接导入翻新**：保留原页序、表格、嵌入原图、演讲者备注与逐页资产恢复清单（图表缓存明确标注，不伪造原工作簿）。
+- **客户外发零泄漏打包**：`--pack` 自动产出两份压缩包——`share.zip` 仅含脱敏 HTML、被引用图片与清除备注的 PPTX；`project.zip` 保留完整原稿、备注与审稿记录供次日续编。
+
+```sh
+python scripts/deck_project.py from-pptx legacy.pptx --out project/deck.json --json
+python scripts/deck_project.py preview project/deck.json --compare --out-dir preview --json
+python scripts/deck_project.py export project/deck.json --out-dir delivery --pack --json
+```
 
 ## 试着改一个数字
 
-打开[咨询版年报](./docs/showcase/consult.pptx?raw=true)第 3 页，选中折线图，点「编辑数据」。把 `C5` 从 `3600` 改成 `3900`，绿色折线的末点和数字就会一起更新。
+打开[咨询版年报](./docs/showcase/consult.pptx?raw=true)第 3 页，选中折线图，点「编辑数据」。把 `C5` 从 `3600` 改成 `3900`，绿色折线的末点和数字就会一起更新（`v0.7.0` 起全部 19 套样稿均已启用智能段落分组、逻辑组合 `<p:grpSp>` 与自适应纵轴）。
 
 ![把第四季度预计营收从 3600 万元调至 3900 万元，绿色折线末点上移，标签随之更新](./docs/showcase/edit-data.gif)
 
-第 5、11 页的表格可以插入行、修改数字、调整列宽。标题和解读需要单独修改。要同步更新 HTML，请改好大纲后重新生成。
+第 5、11 页的表格可以插入行、修改数字、调整列宽。标题和解读需要单独修改。要同步更新 HTML，请改好大纲或 `deck.json` 后重新导出。
 
 ## 同一份年报，19 种设计
 
