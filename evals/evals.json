@@ -74,6 +74,94 @@
         "无数值技术流程严格保持步骤顺序而不编造指标，缺实拍图页面干净切换纯文字构图且零虚构产品图/Logo",
         "交付时如实区分 HTML 舞台检查、OOXML 结构文字对账与未执行的原生 Office 放映层级"
       ]
+    },
+    {
+      "id": "7",
+      "name": "meeting-six-pages",
+      "prompt": "把约 3000 字会议纪要压成 6 页，负责人、期限、金额和未决事项不能丢。",
+      "expected_output": "主讲页以决议与行动分层，超出的原文移入备注。",
+      "files": [],
+      "expectations": [
+        "核对 6 页主讲和逐项约束，遇到严格逐字要求时说明容量差异",
+        "逐页对照纪要，未决事项不得升级为决议"
+      ]
+    },
+    {
+      "id": "8",
+      "name": "wide-audit",
+      "prompt": "52 行 10 列巡检表只给我 3 分钟讲，明细要留齐。",
+      "expected_output": "用主讲摘要和可编辑附录保留原始数据。",
+      "files": [],
+      "expectations": [
+        "含表头共 530 个源单元格，按列带和行序复原",
+        "不得合计比率、编号，缺失分片必须失败"
+      ]
+    },
+    {
+      "id": "9",
+      "name": "mixed-local-intake",
+      "prompt": "把访谈.docx、指标.xlsx、说明.pdf 和现场照片一起导入工作台，不上传材料。",
+      "expected_output": "在本机按材料类型检查能力并核对导入内容。",
+      "files": [],
+      "expectations": [
+        "缺组件时报出文件和处理办法，扫描件披露 OCR 不确定性",
+        "检查单位、图片比例和多文件顺序，导出前核对摘要"
+      ]
+    },
+    {
+      "id": "10",
+      "name": "cli-studio-parity",
+      "prompt": "我在命令行做过一个项目，在 Studio 里打开后按原来的主题和版式导出。",
+      "expected_output": "两个入口使用同一份共享项目和素材。",
+      "files": [],
+      "expectations": [
+        "页序、稳定 ID、选型和图表数据相同",
+        "快速预览不启动浏览器，导出通过 HTML 与 PPTX 对账"
+      ]
+    },
+    {
+      "id": "11",
+      "name": "stable-number-revision",
+      "prompt": "第四页把 94.5% 改成 94.1%，保留这页选的版式，其他页不动。",
+      "expected_output": "检查数字来源，绑定数据时修改数据集。",
+      "files": [],
+      "expectations": [
+        "第四页 ID、版式保留，diff 只包含受影响页",
+        "原生图表缓存和工作簿同步，核对静态解读"
+      ]
+    },
+    {
+      "id": "12",
+      "name": "chart-capability-disclosure",
+      "prompt": "我需要能改数的折线图，但离线电脑没装 python-pptx。",
+      "expected_output": "先检查 editable_chart_workbooks，说明缺失依赖。",
+      "files": [],
+      "expectations": [
+        "用户要求原生图表时不得静默交付图形替代",
+        "未要求工作簿时可导出编辑图形并披露降级"
+      ]
+    },
+    {
+      "id": "13",
+      "name": "legacy-assets",
+      "prompt": "把老版带组合形状、图表、图片、外链和动画的 PPTX 翻新，不要覆盖原稿。",
+      "expected_output": "先逐页展示 conservation_manifest，说明可恢复范围。",
+      "files": [],
+      "expectations": [
+        "区分提取、转换、未恢复和待核对的资产",
+        "不得执行宏或下载外链，缓存不能声称为原工作簿"
+      ]
+    },
+    {
+      "id": "14",
+      "name": "tomorrow-proofread",
+      "prompt": "昨天保存的工程今天继续做，把舞台上 E 校对的文字写回去，发给客户。",
+      "expected_output": "对原项目按 page_id 和 before 应用补丁，生成分享包和工程包。",
+      "files": [],
+      "expectations": [
+        "拒绝过期补丁、锁定页及绑定数值，保留其余页摘要",
+        "分享包只含演示、被引用媒体与 PPTX，工程包能恢复原稿和校对结果"
+      ]
     }
   ]
 }

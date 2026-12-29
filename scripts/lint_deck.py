@@ -51,6 +51,8 @@ _SCOPED_RULE_FS_RE = re.compile(
 
 REMOTE_URL_RE = re.compile(r"^\s*(?:https?:)?//", re.IGNORECASE)
 CSS_URL_FUNC_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)""", re.IGNORECASE)
+CSS_IMAGE_SET_RE = re.compile(r"""(?:^|[^\w-])(?:-webkit-)?image-set\(\s*([^)]*)\)""", re.IGNORECASE)
+CSS_QUOTED_STR_RE = re.compile(r"""(?:"([^"]*)"|'([^']*)')""")
 CSS_IMPORT_RE = re.compile(
     r"""@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)|"([^"]*)"|'([^']*)')""",
     re.IGNORECASE,
@@ -100,6 +102,7 @@ class DeckInspector(HTMLParser):
         self.capture_svg_tag: str | None = None
         self.capture_svg_buf: list[str] = []
         self.capture_svg_id: str | None = None
+        self.in_svg_rcdata_depth = 0
 
         self.in_style_or_script = 0
         self.in_inert_tag = 0
@@ -157,6 +160,8 @@ class DeckInspector(HTMLParser):
                 self.errors.append(f"offline mode forbids external <video poster={attr_map['poster']!r}>")
             if tag_l == "object" and REMOTE_URL_RE.match(attr_map.get("data", "")):
                 self.errors.append(f"offline mode forbids external <object data={attr_map['data']!r}>")
+            if REMOTE_URL_RE.match(attr_map.get("background", "")):
+                self.errors.append(f"offline mode forbids external <{tag_l} background={attr_map['background']!r}>")
             for ss_attr in ("srcset", "imagesrcset"):
                 if ss_val := attr_map.get(ss_attr, "").strip():
                     for cand in ss_val.split(","):
@@ -172,6 +177,11 @@ class DeckInspector(HTMLParser):
                     u_val = (m_u.group(1) or m_u.group(2) or m_u.group(3) or "").strip()
                     if REMOTE_URL_RE.match(u_val):
                         self.errors.append(f"offline mode forbids external CSS url({u_val!r}) in inline style on <{tag_l}>")
+                for m_is in CSS_IMAGE_SET_RE.finditer(st_inline):
+                    for m_q in CSS_QUOTED_STR_RE.finditer(m_is.group(1)):
+                        u_val = (m_q.group(1) or m_q.group(2) or "").strip()
+                        if REMOTE_URL_RE.match(u_val):
+                            self.errors.append(f"offline mode forbids external CSS image-set({u_val!r}) in inline style on <{tag_l}>")
 
         if tag_l in EXPENSIVE_FILTER_TAGS:
             self.errors.append(f"expensive SVG filter <{tag_l}> is forbidden (use clean plates or CSS gradients)")
@@ -248,6 +258,8 @@ class DeckInspector(HTMLParser):
             top = self.svg_stack[-1]
             if top["first_child_tag"] is None:
                 top["first_child_tag"] = tag_l
+            if tag_l in {"title", "desc"}:
+                self.in_svg_rcdata_depth += 1
             if tag_l in {"title", "desc"} and len(self.svg_stack) == 1:
                 if (tag_l == "title" and top["title_text"] is None) or (tag_l == "desc" and top["desc_text"] is None):
                     self.capture_svg_tag = tag_l
@@ -255,6 +267,8 @@ class DeckInspector(HTMLParser):
                     self.capture_svg_id = attr_map.get("id", "").strip() or None
 
     def handle_data(self, data: str) -> None:
+        if self.in_svg_rcdata_depth > 0 and "<" in data:
+            self.errors.append("forbidden raw markup '<' inside SVG <title>/<desc> (HTML5 RCDATA parser differential)")
         if self.in_style_tag > 0:
             self._cur_style_buf.append(data)
         if self.capture_svg_tag is not None:
@@ -295,6 +309,8 @@ class DeckInspector(HTMLParser):
             self.heading_tag = None
             self.heading_buf = []
 
+        if tag_l in {"title", "desc"} and self.in_svg_rcdata_depth > 0:
+            self.in_svg_rcdata_depth -= 1
         if self.capture_svg_tag == tag_l and self.svg_stack:
             top = self.svg_stack[-1]
             text = "".join(self.capture_svg_buf).strip()
@@ -384,6 +400,11 @@ def lint_deck_file(
             u_val = (m_url.group(1) or m_url.group(2) or m_url.group(3) or "").strip()
             if REMOTE_URL_RE.match(u_val):
                 errors.append(f"offline mode forbids external CSS url({u_val!r})")
+        for m_is in CSS_IMAGE_SET_RE.finditer(clean_css):
+            for m_q in CSS_QUOTED_STR_RE.finditer(m_is.group(1)):
+                u_val = (m_q.group(1) or m_q.group(2) or "").strip()
+                if REMOTE_URL_RE.match(u_val):
+                    errors.append(f"offline mode forbids external CSS image-set({u_val!r})")
 
     baked = sorted(set(BAKED_REF_RE.findall(text)))
     if baked:

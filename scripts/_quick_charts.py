@@ -7,7 +7,8 @@ from _quick_profile import mix
 from _theme_direction import DIRECTIONS
 from _chart_motion import Cue, point_cue, segment_cue
 
-CHARTS = ("trend", "comparison", "bridge")
+import _series as series_model
+from _series import CHARTS
 
 
 def period_order(labels):
@@ -15,6 +16,8 @@ def period_order(labels):
     groups=[]
     for label in labels:
         label=re.sub(r"\s+","",label)
+        label=re.sub(r"^(20\d\d)[./-](\d{1,2})$",r"\1年\2月",label)
+        label=re.sub(r"^(20\d\d)[./-]([Qq][1-4])$",r"\1\2",label)
         for i,month_name in enumerate(("一","二","三","四","五","六","七","八","九","十","十一","十二"),1):
             if re.fullmatch(r"(?:20\d\d年?)?"+month_name+"月",label):
                 label=label[:-len(month_name)-1]+str(i)+"月"
@@ -31,75 +34,40 @@ def period_order(labels):
     return len({(unit,bool(year)) for unit,year,_ in groups})==1 and all(a<b for a,b in zip(groups,groups[1:]))
 
 
-def simple_chart(rows, *, prefer_line=False):
-    """Chart only short, dense matrices with comparable positive values."""
-    if not 4<=len(rows)<=7 or len(rows[0]) not in (2,3):
+def simple_chart(rows, *, automatic=False, prefer_line=False):
+    if not rows or not rows[0] or any(not r for r in rows):
         return
-    if len(rows[0][0])>12 or any(len(r)!=len(rows[0]) or not r[0] or len(r[0])>10 or re.search("小计|合计|总计",r[0]) for r in rows[1:]):
-        return
-    if len(set(r[0] for r in rows[1:]))!=len(rows)-1:
-        return
-    if any(not s or len(s)>8 or re.search("编号|电话|编码|日期|号码|邮编|身份证|序号",s) for s in rows[0][1:]):
-        return
-    nums=[v for r in rows[1:] for v in r[1:]]
-    if len(rows[0])==2 and not re.search("客流|访问|量|金额|人|次数|率|满意度|完成度|活跃度|覆盖度|指数|占比|额|销量|件|元|成本|总数|数量|营收|成绩|数|时长|销量|占比|收入|得分|支出|费用|预算|利润|价格|家|单价|台|户",rows[0][1]):
-        return
-    if not all(re.fullmatch(r"(?:0|[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})(?:\.\d{1,2})?%?",v) for v in nums):
-        return
-    if len({v.endswith("%") for v in nums})>1 or not any(number(v)>0 for v in nums):
-        return
-    if len(rows[0])==3:
-        units=[re.findall(r"[（(]([^）)]+)[）)]",h) for h in rows[0][1:]]
-        if units[0]!=units[1] or not (re.search("计划|目标|去年|上期|上年|预算|同期|预计|20\\d{2}",rows[0][1]) or
-            re.search("20\\d{2}|预计|实际|完成",rows[0][2])):
-            return
-    periods=period_order([r[0] for r in rows[1:]])
-    if periods is None and re.match(r"^(?:季度|月份|日期|时间|年度)",rows[0][0]):
-        return
-    if periods is False or (not periods and any(len(r[0])>6 for r in rows[1:])):
-        return
-    if len(rows[0])==3:
-        def dimension(s):
-            return re.sub(r"20\d\d|年|计划|预计|目标|上期|上|本期|实际|完成|同期|去年|预算|今年|本年|[\s（）()]", "",s)
-        if dimension(rows[0][1])!=dimension(rows[0][2]) or rows[0][1]==rows[0][2]:
-            return
-    if not periods and len(rows[0])==2 and re.search("编号|电话|邮编|编码",rows[0][0]):
-        return
-    if periods and (prefer_line or len(rows[0])==2 or all(number(r[2])>number(r[1]) for r in rows[1:]) or
-                    all(number(r[2])<number(r[1]) for r in rows[1:])):
-        return "trend"
-    if len(rows)<=5 and max(len(v) for v in nums)<=6:
-        return "comparison"
+    labels=[r[0] for r in rows[1:]]
+    if re.fullmatch(r"月份?|month",rows[0][0],re.I) and all(re.fullmatch(r"\d{1,2}",s) for s in labels):
+        labels=[s+"月" for s in labels]
+    return series_model.detect(rows,period_order(labels),automatic=automatic)
 
 
 def number(v):
-    clean=v.replace(",","").rstrip("%")
+    clean=v.replace(",","").replace("−","-").rstrip("%％")
     return float(clean) if "." in clean else int(clean)
 
 
 def chart_caption(rows):
+    if series_model.has_delta(rows):
+        return series_model.delta_caption(rows)
+    if any(r[-1] in series_model.MISSING for r in rows[1:]):
+        return "缺失值保留为空，折线不跨越缺口。"
+    if period_order([r[0] for r in rows[1:]]):
+        return series_model.chart_info({"lines":rows})["caption"]
     best=max(rows[1:],key=lambda r:number(r[-1]))
     return f"{rows[0][-1]}，{best[0]}最高，为 {best[-1]}。"
 
 
 def chart_kind(rows):
-    if not 4 <= len(rows) <= 6:
-        return None
-    first = rows[0][0]
-    if not re.fullmatch(r"(季度|月份|渠道|区域|产品)（(万元|件|家|元|人)）", first):
-        return None
-    if not all(re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)", c) for r in rows[1:] for c in r[1:]):
-        return None
-    vals = [[int(c.replace(",", "")) for c in r[1:]] for r in rows[1:]]
-    if len(rows[0]) == 2 and rows[-1][0] == "合计" and "增量" in rows[0][1]:
-        if sum(v[0] for v in vals[:-1]) != vals[-1][0]:
+    """Recognise an explicit additive bridge, otherwise use the shared detector."""
+    if (4<=len(rows)<=6 and len(rows[0])==2 and rows[-1][0]=="合计" and "增量" in rows[0][1]
+            and all(len(r)==2 and re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)",r[1]) for r in rows[1:])):
+        vals=[number(r[1]) for r in rows[1:]]
+        if sum(vals[:-1])!=vals[-1]:
             raise ValueError("增量合计与各项之和不一致")
-        return "bridge" if all(v[0] for v in vals) else None
-    if len(rows[0]) != 3 or rows[-1][0] in ("合计", "总计"):
-        return None
-    if first.startswith(("季度", "月份")):
-        return "trend" if period_order([r[0] for r in rows[1:]]) and all(v[1] > v[0] for v in vals) else None
-    return "comparison" if len(vals) <= 4 and max(max(v) for v in vals)<100000 else None
+        return "bridge" if all(vals) else None
+    return simple_chart(rows,automatic=True)
 
 
 def chart_style(page,key):
@@ -120,24 +88,30 @@ def chart_style(page,key):
 
 
 def chart_data(page, key, theme):
+    if series_model.extended(page):
+        return series_model.plot(page,theme)
     rows = page["lines"]
     mode = page["layout"]
     labels = [r[0] for r in rows[1:]]
-    values = [[number(c) for c in col] for col in list(zip(*rows[1:]))[1:]]
-    names = rows[0][1:]
     if mode == "bridge":
-        vals = values[0]
-        values = [[sum(vals[:i]) for i in range(len(vals)-1)]+[0], vals]
-        names = ["累计起点", names[0]]
+        from decimal import Decimal
+        vals = [series_model.value(r[1]) for r in rows[1:]]
+        values = [[sum(vals[:i], Decimal(0)) for i in range(len(vals)-1)]+[Decimal(0)], vals]
+        names = ["累计起点", rows[0][1]]
+        num_max = float(max(vals)) or 1.0
+        num_min = 0.0
+    else:
+        values = [[number(c) for c in col] for col in list(zip(*rows[1:]))[1:]]
+        names = rows[0][1:]
+        num_max = float(max(map(max, values))) or 1.0
+        num_min = float(min(map(min, values)))
     colors = [mix(theme["ink_muted"], theme["bg"], .22), theme["accent"]]
     import math
-    step = 10**max(0, math.floor(math.log10(max(map(max,values)) or 1))-1)
-    low = int(min(map(min, values))*.85//step)*step if mode == "trend" else 0
-    high = max(map(max, values))*1.17
+    step = 10**max(0, math.floor(math.log10(num_max))-1)
+    low = int(num_min*.85//step)*step if mode == "trend" else 0
+    high = num_max*1.17
     if mode=="trend" and len(values)>1:
-        # Leave room for the lower data label, even on charts starting near zero.
-        minimum = min(map(min, values))
-        low = min(low, minimum - (high-minimum)*.27)
+        low = min(low, num_min - (high-num_min)*.27)
     if mode=="trend" and len(values)==1:
         colors[0]=theme["accent"]
         bottom,top=min(values[0]),max(values[0])
@@ -156,6 +130,8 @@ def chart_data(page, key, theme):
 
 
 def draw_chart(page, key, theme, label, rect, decorations, cues=()):
+    if series_model.extended(page):
+        return series_model.draw(page,theme,label,rect,decorations)
     from _brief import units
     labels, values, names, colors, low, high, (x,y,w,h) = chart_data(page, key, theme)
     mode = page["layout"]
@@ -179,10 +155,10 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
         else:
             rect(start,315,453,5,"mark")
         info=page.get("insight")
-        peak=max(page["lines"][1:],key=lambda row:number(row[-1]))
+        peak=page["lines"][-1] if mode=="trend" else max(page["lines"][1:],key=lambda row:number(row[-1]))
         category=info["category"] if info else peak[0]
         value=info["value"] if info else peak[-1]
-        subject=category+"  /  "+names[-1]
+        subject=category+"  /  "+(info["series"] if info else names[-1])
         label(subject,start,380,420,min(36,int(395/units(subject))),"bg" if financial else "ink_muted",True)
         label(value,start,455,420,min(120,int(401/units(value))),"gold" if financial else "accent",True)
         rect(start,636,415,3,"rule")
@@ -223,11 +199,13 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
             label(detail,1346,796,400,min(32,int(385/units(detail))),"ink_muted")
         else:
             label("数据概览" if page.get("automatic") else "经营解读" if mode!="bridge" else "增量分配",1346,400,404,39,"accent",True)
-            label(note,1346,500,404,min(41,int(2580/units(note))),bold=True)
+            if note:
+                label(note,1346,500,404,min(41,int(2580/units(note))),bold=True)
     else:
         if page.get("alternate") and page.get("insight",{}).get("change"):
-            note+="　"+page["insight"]["change"]
-        label(note,128,266,1664,min(38,int(1580/units(note))),"ink_muted",align=align)
+            note=(note+"　" if note else "")+page["insight"]["change"]
+        if note:
+            label(note,128,266,1664,min(38,int(1580/units(note))),"ink_muted",align=align)
     axis_name=page["lines"][0][0]
     unit = re.search("（([^）]+)）",axis_name)
     if axis_name:
@@ -246,7 +224,7 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
     for i, name in enumerate(labels):
         label(name, round(x+i*step),base+18,int(step)-1,min(32,int(step*.94/max(1,units(name)))),"ink_muted",True,"center")
     def py(v):
-        return round(base-(v-low)/(high-low)*(h-95))
+        return round(base-(float(v)-low)/(high-low)*(h-95))
     for j, vals in enumerate(values):
         if mode=="bridge" and j==0:
             continue
@@ -292,7 +270,7 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
                          Cue(cues[i].end-65,120,"wipe(right)").attrs("link",group+"-link") if cues else "")
                 tw=round(step*.88)
                 ty=cy-55
-            display = page["lines"][i+1][j+1] if mode!="bridge" and page.get("automatic") else f"{v:,}"
+            display = page["lines"][i+1][1 if mode=="bridge" else j+1].strip()
             label(display,cx-tw//2,ty,tw,min(38,int((tw-6)/units(display))),
                   "accent" if j else "ink_muted",bool(j),"center",motion=motion)
         for i,((x1,y1),(x2,y2)) in enumerate(zip(points,points[1:])):
@@ -300,14 +278,46 @@ def draw_chart(page, key, theme, label, rect, decorations, cues=()):
             decorations.append(f'<line {trace} x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{colors[j]}" stroke-width="7"/>')
 
 
+def editable_trend_floor(values):
+    """Pad the plotted range (including any reference) and round down in display units."""
+    import math
+    numbers=[float(v) for col in values for v in col if v is not None]
+    bottom,top=min(numbers),max(numbers)
+    if bottom<=0 or bottom/top<.45:
+        return None
+    span=max(top-bottom,top*.15)
+    step=10**math.floor(math.log10(span/5))
+    step*=5 if 5*step<=span/5 else 2 if 2*step<=span/5 else 1
+    return math.floor((bottom-.24*span)/step)*step
+
+
+def trend_label_side(values,plotted,j,i,span):
+    """Keep outer labels apart at crossings and avoid placing them on a nearby guide."""
+    v=float(values[j][i])
+    peers=sorted((float(col[i]),k) for k,col in enumerate(values[:plotted]) if col[i] is not None)
+    side="ABOVE" if peers[-1][1]==j else "BELOW"
+    lateral="LEFT" if i==len(values[j])-1 else "RIGHT"
+    if len(peers)==3 and peers[1][1]==j:
+        return lateral
+    if len(values)>plotted:
+        delta=float(values[-1][i])-v
+        direction=1 if side=="ABOVE" else -1
+        if 0<direction*delta<span*.15 and not any(k!=j and abs(other-v)<span*.25 for other,k in peers):
+            return "BELOW" if direction==1 else "ABOVE"
+    return side
+
+
 def native_charts(path, pages, key, theme):
     """Only replace chart plot primitives. Surrounding copy and tables stay editable."""
+    pages=[series_model.chart_view(p) for p in pages]
     if not any(p["layout"] in CHARTS for p in pages):
         return 0
     try:
+        import xlsxwriter
         from pptx import Presentation
         from pptx.chart.data import CategoryChartData
         from pptx.dml.color import RGBColor
+        from pptx.dml.chtfmt import ChartFormat
         from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_TICK_LABEL_POSITION
         from pptx.util import Pt
     except ImportError:
@@ -333,17 +343,25 @@ def native_charts(path, pages, key, theme):
                 el.getparent().remove(el)
         data=CategoryChartData()
         data.categories=labels
-        decimals=max((len(v.rstrip("%").partition(".")[2]) for r in page["lines"][1:] for v in r[1:]),default=0)
         from decimal import Decimal
-        percent=page["lines"][1][1].endswith("%")
+        ref=series_model.reference(page.get("chart",{}))
+        plotted=len(values)-int(bool(ref))
+        raw=[str(v).strip() for row in page["lines"][1:] for v in row[1:plotted+1]]
+        percent=series_model.percent(raw)
+        if ref:
+            raw.append(str(ref[1]).strip())
+        decimals=max((len(v.rstrip("%％").partition(".")[2]) for v in raw),default=0)
         fmt="#,##0"+("."+"0"*decimals if decimals else "")+("%" if percent else "")
+        if mode=="diverging" and any(v.startswith("+") for v in raw):
+            fmt=f"+{fmt};-{fmt};{fmt.removeprefix('#,##')}"
+        factor=100 if percent else 1
         if percent:
             low,high=low/100,high/100
         for name, vals in zip(names,values):
-            data.add_series(name,[Decimal(str(v))/(100 if percent else 1) for v in vals],fmt)
+            data.add_series(name,[None if v is None else Decimal(str(v))/factor for v in vals],fmt)
         kind={"trend":XL_CHART_TYPE.LINE_MARKERS,"comparison":XL_CHART_TYPE.COLUMN_CLUSTERED,
-              "bridge":XL_CHART_TYPE.COLUMN_STACKED}[mode]
-        frame=slide.shapes.add_chart(kind,*(v*EMU_PER_PX for v in bounds),data)
+              "diverging":XL_CHART_TYPE.BAR_CLUSTERED,"bridge":XL_CHART_TYPE.COLUMN_STACKED}[mode]
+        frame=slide.shapes.add_chart(kind,*(int(round(v*EMU_PER_PX)) for v in bounds),data)
         frame.name=page["title"]
         chart=frame.chart
         chart.has_legend=False
@@ -352,8 +370,14 @@ def native_charts(path, pages, key, theme):
         chart.font.color.rgb=rgb(theme["ink_muted"])
         chart.font.size=Pt(16)
         axis=chart.value_axis
-        axis.maximum_scale=high
-        axis.minimum_scale=low
+        if not page.get("editable"):
+            axis.maximum_scale=high
+            axis.minimum_scale=low
+        elif mode=="trend":
+            floor=editable_trend_floor(values)
+            if floor is not None:
+                axis.minimum_scale=floor/factor
+                # Leave the upper bound automatic for subsequent workbook edits.
         axis.has_major_gridlines=False
         axis.visible=False
         axis.tick_label_position=XL_TICK_LABEL_POSITION.NONE
@@ -367,6 +391,12 @@ def native_charts(path, pages, key, theme):
         cat.format.line.color.rgb=rgb(theme["rule"])
         cat.tick_labels.font.size=Pt(16)
         cat.tick_labels.font.color.rgb=rgb(theme["ink_muted"])
+        if mode=="diverging":
+            cat.reverse_order=True
+            cat.format.line.color.rgb=rgb(theme["ink_muted"])
+            cat.tick_label_position=XL_TICK_LABEL_POSITION.LOW
+        if len(labels)>8 or page.get("inset"):
+            cat.tick_labels.font.size=Pt(11)
         if mode!="trend":
             chart.plots[0].gap_width=85 if key in ("keynote","rose","linen") else 48 if key in ("titanium","swiss") else 60
         for j,series in enumerate(chart.series):
@@ -381,52 +411,103 @@ def native_charts(path, pages, key, theme):
                 series.smooth=False
                 series.format.line.color.rgb=color
                 series.format.line.width=Pt(3)
-                series.marker.size=10
+                series.marker.size=7 if len(labels)>8 else 9
                 series.marker.format.fill.solid()
                 series.marker.format.fill.fore_color.rgb=color
                 series.marker.format.line.color.rgb=color
             else:
                 series.format.line.fill.background()
+            if j>=plotted:
+                from pptx.enum.dml import MSO_LINE_DASH_STYLE
+                from pptx.enum.chart import XL_MARKER_STYLE
+                series.format.line.dash_style=MSO_LINE_DASH_STYLE.DASH
+                series.marker.style=XL_MARKER_STYLE.NONE
+                continue
             series.has_data_labels=True
             dl=series.data_labels
             dl.show_value=True
             dl.number_format=fmt
-            if mode=="trend":
-                above = len(values)==1 or (values[j][0],j) > (values[1-j][0],1-j)
-                dl.position = XL_LABEL_POSITION.ABOVE if above else XL_LABEL_POSITION.BELOW
-            else:
-                dl.position = XL_LABEL_POSITION.CENTER if mode=="bridge" else XL_LABEL_POSITION.OUTSIDE_END
-            if mode=="trend" and len(values)==2:
-                # The higher series can change from one month to the next.
-                for i, value in enumerate(values[j]):
-                    above = (value,j) > (values[1-j][i],1-j)
-                    pos = XL_LABEL_POSITION.ABOVE if above else XL_LABEL_POSITION.BELOW
-                    if pos != dl.position:
-                        series.points[i].data_label.position = pos
-            dl.font.size=Pt(15 if mode=="comparison" else 17)
+            dl.position=(XL_LABEL_POSITION.ABOVE if mode=="trend" else
+                         XL_LABEL_POSITION.CENTER if mode=="bridge" else XL_LABEL_POSITION.OUTSIDE_END)
+            label_size=11 if len(labels)>8 or plotted>=3 or page.get("inset") else 15 if mode=="comparison" else 17
+            if mode=="diverging":
+                # WPS pushes long labels back over the same-colour bar near the plot edge.
+                # Count the displayed sign, separators, common precision and percent suffix.
+                digits=max(len(f"{int(abs(v)):,}") for v in values[j])
+                width=digits+int(any(v.startswith(("+","-","−")) for v in raw))+int(percent)
+                width+=decimals+1 if decimals else 0
+                if width>5:
+                    label_size=min(label_size,max(10,76//width))
+            dl.font.size=Pt(label_size)
             dl.font.bold=bool(j)
-            dl.font.color.rgb=rgb(theme["bg"] if mode=="bridge" else theme["accent"] if j else theme["ink_muted"])
+            dl.font.color.rgb=rgb(theme["bg"] if mode=="bridge" else colors[j])
+            if mode=="trend":
+                focus=series_model.highlight(page["lines"],page.get("chart",{})) if series_model.extended(page) else None
+                for i,v in enumerate(values[j]):
+                    if v is None:
+                        continue
+                    point=series.points[i]
+                    side=trend_label_side(values,plotted,j,i,(high-low)*factor)
+                    point.data_label.position=getattr(XL_LABEL_POSITION,side)
+                    # WPS can ignore series-level font defaults after a point override.
+                    point.data_label.font.size=dl.font.size
+                    point.data_label.font.color.rgb=color
+                    # At a crossing the guide can occupy the only free lane. Mask
+                    # its stroke with the native label's fill, keeping the value live.
+                    if ref or plotted==3:
+                        fill=ChartFormat(point.data_label._dLbl).fill
+                        fill.solid()
+                        fill.fore_color.rgb=rgb(theme["bg"])
+                    if (j,i)==focus:
+                        point.marker.size=11 if len(labels)>8 else 13
+            elif mode=="diverging":
+                for i,v in enumerate(values[0]):
+                    if v<0:
+                        point=series.points[i]
+                        warning=rgb(series_model.warning(theme))
+                        point.format.fill.solid()
+                        point.format.fill.fore_color.rgb=warning
+                        point.data_label.position=XL_LABEL_POSITION.OUTSIDE_END
+                        point.data_label.font.size=dl.font.size
+                        point.data_label.font.color.rgb=warning
+        if mode=="comparison" and series_model.has_delta(page["lines"]):
+            # Independent workbook column: it is not plotted on the monetary scale.
+            import io
+            buf=io.BytesIO()
+            with xlsxwriter.Workbook(buf,{"in_memory":True,"strings_to_formulas":False,"strings_to_urls":False}) as book:
+                ws=book.add_worksheet("Sheet1")
+                ws.write_row(0,0,page["lines"][0])
+                ws.set_column("A:D",20)
+                for i,row in enumerate(page["lines"][1:],1):
+                    ws.write_string(i,0,row[0])
+                    for j,raw_cell in enumerate(row[1:],1):
+                        raw_s=str(raw_cell).strip()
+                        pct=raw_s.endswith(("%","％"))
+                        precision=len(raw_s.rstrip("%％").partition(".")[2])
+                        code="#,##0"+("."+"0"*precision if precision else "")+("%" if pct else "")
+                        ws.write_number(i,j,series_model.value(raw_s)/(100 if pct else 1),book.add_format({"num_format":code}))
+            chart.part.chart_workbook.update_from_xlsx_blob(buf.getvalue())
         if mode=="bridge":
             # Keep waterfall start positions and totals in sync when source cells are edited.
             import io
-            import xlsxwriter
             buf=io.BytesIO()
             with xlsxwriter.Workbook(buf,{"in_memory":True,"strings_to_formulas":False,"strings_to_urls":False}) as book:
                 ws=book.add_worksheet("Sheet1")
                 ws.set_column("A:C",20)
                 ws.write_row(0,0,["渠道", *names])
-                entry=book.add_format({"num_format":"#,##0","font_color":"#145AB1"})
+                entry=book.add_format({"num_format":fmt,"font_color":"#145AB1"})
+                total_fmt=book.add_format({"num_format":fmt})
                 for idx, cat_name in enumerate(labels,1):
                     ws.write_string(idx,0,cat_name)
                     if idx==len(labels):
-                        ws.write_number(idx,1,0)
-                        ws.write_formula(idx,2,f"=SUM(C2:C{idx})",None,values[1][-1])
+                        ws.write_number(idx,1,0,total_fmt)
+                        ws.write_formula(idx,2,f"=SUM(C2:C{idx})",total_fmt,Decimal(str(values[1][-1]))/factor)
                     else:
                         if idx==1:
-                            ws.write_number(idx,1,0)
+                            ws.write_number(idx,1,0,total_fmt)
                         else:
-                            ws.write_formula(idx,1,f"=SUM(C2:C{idx})",None,values[0][idx-1])
-                        ws.write_number(idx,2,values[1][idx-1],entry)
+                            ws.write_formula(idx,1,f"=SUM(C2:C{idx})",total_fmt,Decimal(str(values[0][idx-1]))/factor)
+                        ws.write_number(idx,2,Decimal(str(values[1][idx-1]))/factor,entry)
                         point=chart.series[1].points[idx-1]
                         point.format.fill.solid()
                         point.format.fill.fore_color.rgb=rgb(theme["ink_muted"])

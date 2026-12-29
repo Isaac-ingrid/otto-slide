@@ -1,4 +1,4 @@
-"""Content and layout checks for presentation export."""
+"""Content and layout checks shared by Studio and command-line export."""
 from decimal import Decimal
 from io import BytesIO
 from pathlib import PurePosixPath
@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from _editorial import sentences, importance
+import _series
 
 # Independent of the extractive ranking. Explicit duties and restrictions can be
 # significant even when they contain neither digits nor a high scoring keyword.
@@ -49,19 +50,20 @@ def metric_parts(runs,units):
 
 
 def chart_insight(rows):
-    vals=[Decimal(r[-1].replace(",","").rstrip("%")) for r in rows[1:]]
+    vals=[_series.value(r[-1]) for r in rows[1:]]
     peak=max(vals)
     indices=[i for i,v in enumerate(vals) if v==peak]
     row=rows[indices[0]+1]
-    value=f"{peak:,}"+("%" if row[-1].endswith("%") else "")
+    is_pct=str(row[-1]).strip().endswith(("%","％"))
+    value=f"{peak:,}"+("%" if is_pct else "")
     category=row[0] if len(indices)==1 else f"{len(indices)} 项并列"
     if len(indices)==len(vals):
         category="各项相同"
     change=""
     if len(indices)==1 and len(row)==3:
-        base=Decimal(row[1].replace(",","").rstrip("%"))
+        base=_series.value(row[1])
         delta=peak-base
-        delta_unit=" 个百分点" if row[-1].endswith("%") else ""
+        delta_unit=" 个百分点" if is_pct else ""
         change=f"较{rows[0][1]} {delta:+,}{delta_unit}" if delta else f"与{rows[0][1]}持平"
     return dict(series=rows[0][-1],category=category,value=value,change=change,
                 label="最高值" if len(indices)<len(vals) else "各项数值",
@@ -84,15 +86,28 @@ def review_pages(pages,units):
             if parts and not page.get("note"):
                 page["headline"]=parts
                 fixes.append("将首句指标放大，保留原有口径和限制条件")
+        elif _series.extended(page) and not page.get("original_note") and page.get("automatic"):
+            mode=page["layout"]
+            if mode=="trend" or page.get("chart",{}).get("highlight") is not None:
+                info=_series.chart_info(page)
+                page.update(insight=info,note=info["caption"])
+            elif mode=="diverging":
+                page["note"]=page["lines"][0][1]+" · 以 0 为基准"
+            elif _series.has_delta(page["lines"]):
+                page["note"]=_series.delta_caption(page["lines"])
+            else:
+                page["note"]=page["lines"][0][0]
+            fixes.append("按原始刻度绘制，保留正负方向和缺失点")
         elif page.get("automatic") and not page.get("original_note"):
-            info=chart_insight(page["lines"])
+            info=_series.chart_info(page) if layout=="trend" else chart_insight(page["lines"])
             page.update(insight=info,note=info["caption"])
-            fixes.append("按时间顺序绘制折线，标出峰值" if layout=="trend" else "按类别并列比较，标出最高值")
+            fixes.append("按时间顺序绘制折线，标出最近有效值" if layout=="trend" else "按类别并列比较，标出最高值")
         elif layout=="table" and len(page["lines"])<=4:
             fixes.append("增加短表行距，统一数值列对齐")
     cover=pages[0]
     photos=[i for i,p in enumerate(pages) if p["layout"]=="photo"]
-    if len(pages)>1 and photos and photos[0]==1 and len(photos)>=2 and units(cover["title"])<=14 and all(units(s)<23 for s in cover["lines"]):
+    if (cover.get("layout")=="cover" and len(pages)>1 and photos and photos[0]==1 and len(photos)>=2
+            and units(cover["title"])<=14 and all(isinstance(s,str) and units(s)<23 for s in cover["lines"])):
         cover["lead_photo"]=photos[-1] if all(not pages[i]["lines"] for i in photos) else photos[0]
         cover["fixes"].append("选用正文配图，按可用宽度调整封面标题")
     if cover["title"]=="数据对比" and not cover["lines"]:
@@ -130,7 +145,8 @@ def verify_charts(pkg, pages, *, require_native=False):
         return posixpath.normpath(posixpath.join(str(path.parent),target)).lstrip("/")
     count=0
     for i,page in enumerate(pages,1):
-        if page["layout"] not in ("trend","comparison","bridge"):
+        page=_series.chart_view(page)
+        if page["layout"] not in _series.CHARTS:
             continue
         part=f"ppt/slides/slide{i}.xml"
         # Animation targets also use a local name of "chart", without a relationship.
@@ -151,15 +167,20 @@ def verify_charts(pkg, pages, *, require_native=False):
         if tree.find(".//{*}externalData") is None:
             raise ValueError(f"第 {i} 页未找到图表工作簿。")
         labels,values,names,*_=chart_data(page,"consult",{"bg":"#FFFFFF","ink_muted":"#333333","accent":"#222222"})
-        scale=100 if page["lines"][1][1].endswith("%") else 1
+        scale=100 if _series.percent([r[1] for r in page["lines"][1:]]) else 1
         series=tree.findall(".//{*}ser")
         error=f"第 {i} 页图表与原始数据不一致。"
         if len(series)!=len(names):
             raise ValueError(error)
         for ser,expected,name in zip(series,values,names):
-            actual=[Decimal(v.text)*scale for v in ser.findall("./{*}val//{*}pt/{*}v")]
+            actual=[None]*len(expected)
+            for point in ser.findall("./{*}val//{*}pt"):
+                idx=int(point.get("idx","-1"))
+                if not 0<=idx<len(actual) or actual[idx] is not None:
+                    raise ValueError(error)
+                actual[idx]=Decimal(point.findtext("{*}v"))*scale
             cats=[v.text for v in ser.findall("./{*}cat//{*}pt/{*}v")]
-            if actual!=list(map(lambda x:Decimal(str(x)),expected)) or cats!=labels or ser.findtext("./{*}tx//{*}pt/{*}v")!=name:
+            if actual!=[None if x is None else Decimal(str(x)) for x in expected] or cats!=labels or ser.findtext("./{*}tx//{*}pt/{*}v")!=name:
                 raise ValueError(error)
         workbook=linked(chart,tree.find(".//{*}externalData"))
         with ZipFile(BytesIO(pkg.read(workbook))) as book:
@@ -170,14 +191,19 @@ def verify_charts(pkg, pages, *, require_native=False):
                 raw=cell.findtext("{*}v")
                 if raw is not None:
                     cells[cell.get("r")]=shared[int(raw)] if cell.get("t")=="s" else Decimal(raw)
-            for j,(name,vals) in enumerate(zip(names,values)):
+            columns=[(name,[None if v is None else Decimal(str(v))/scale for v in vals]) for name,vals in zip(names,values)]
+            if page["layout"]=="comparison" and _series.has_delta(page["lines"]):
+                delta=[r[-1] for r in page["lines"][1:]]
+                divisor=100 if _series.percent(delta) else 1
+                columns.append((page["lines"][0][-1],[_series.value(x)/divisor for x in delta]))
+            for j,(name,vals) in enumerate(columns):
                 col=chr(66+j)
                 if cells.get(col+"1")!=name:
                     raise ValueError(error)
                 for row,(label,val) in enumerate(zip(labels,vals),2):
-                    if cells.get(f"A{row}")!=label or cells.get(f"{col}{row}")!=Decimal(str(val))/scale:
+                    if cells.get(f"A{row}")!=label or cells.get(f"{col}{row}")!=val:
                         raise ValueError(error)
-                    count+=1
+                    count+=int(val is not None)
     return count
 
 def report(plan):
@@ -186,12 +212,12 @@ def report(plan):
         for change in dict.fromkeys(p.get("fixes",[])):
             actions.append(f"第 {i} 页 · {change}")
     checked=min((c.get("verified_values",0) for c in plan["checks"]),default=0)
-    tables=sum(p["layout"]=="table" for p in plan["pages"])
+    tables=sum(p["layout"]=="table" or p.get("evidence_kind")=="table" for p in plan["pages"])
     result=[f"共 {len(plan['pages'])} 页，自动调整 {len(actions)} 项。"]
     if checked:
         result.append(f"已核对 {checked} 个图表数值及内嵌工作簿。")
-    if tables:
+    if tables and plan["checks"] and all(c["mode"]!="html-estimate" for c in plan["checks"]):
         result.append(f"已核对 {tables} 张原生表格的单元格。")
-    if all(c["mode"]=="dom-cdp" for c in plan["checks"]):
+    if all(c["mode"] in ("dom-cdp","dom-playwright") for c in plan["checks"]):
         result.append("HTML 实测未发现文本、图片和表格越界或重叠。")
     return dict(summary="".join(result),actions=actions)

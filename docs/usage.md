@@ -19,6 +19,19 @@ python scripts/quick_start.py --fresh --content assets/annual/review.md --theme 
 
 Open `report/slides.pptx` or `report/index.html`. Keep `media/` beside the HTML when sharing it. Replace `--theme consult` with `--compare-business` for all six business designs or `--compare-visual` for nine visual designs. Open `report/compare.html` to compare them side by side.
 
+## Structured projects & incremental edits (`deck.json`)
+
+For stable-ID per-page edits, fast HTML previews, semantic charts (`trend / comparison / diverging`), evidence layouts (`thesis_evidence`), and wide-table summary/appendix conservation, use the [deck project schema](../references/deck-project.md):
+
+```sh
+python scripts/deck_project.py from-markdown assets/annual/review.md --out deck.json --json
+python scripts/deck_project.py preview deck.json --compare --out-dir preview --json
+python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --json
+python scripts/doctor.py --smoke --json
+```
+
+Supports `action` (`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`), browser `E`-key proofread patch writeback (`apply-proofread`), and project `diff`.
+
 ## Use your own data
 
 Follow the [sample outline](../assets/annual/review.md). Start each slide with a title and a takeaway, then add a table. Put units in the first column heading. Use one column per year to compare trends. For a waterfall, use a single column named “增量目标” and a total in the last row.

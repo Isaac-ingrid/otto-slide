@@ -19,7 +19,7 @@ class Cue:
                 f'data-travel="{travel}"')
 
 
-def chart_cues(mode, key, count, duration):
+def chart_cues(mode, key, count, duration, series_count=2):
     if duration == 0:
         return []
     pace = {"swiss": .91, "consult": 1, "deep-aurora": 1.12,
@@ -35,8 +35,8 @@ def chart_cues(mode, key, count, duration):
         lead = {"swiss": 300, "consult": 550, "deep-aurora": 215}.get(key, 360)
         if direction:
             lead=direction.series_delay
-        return [cue(170+j*lead, 960, "wipe(right)") for j in range(2)]
-    if mode == "comparison":
+        return [cue(170+j*lead, 960, "wipe(right)") for j in range(series_count)]
+    if mode in ("comparison","diverging"):
         gap=direction.stagger if direction else 260
         return [cue(190+i*gap, 535, "wipe(up)") for i in range(count)]
     if mode == "bridge":

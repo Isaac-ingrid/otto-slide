@@ -4,7 +4,7 @@
 Pure Python 3.10+ standard library. Never prints or logs secret values from environment variables.
 
 Usage:
-  python scripts/doctor.py [--json]
+  python scripts/doctor.py [--smoke] [--json]
 """
 from __future__ import annotations
 
@@ -14,8 +14,11 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import sys
+from tempfile import TemporaryDirectory
+from time import monotonic
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +41,65 @@ def _probe_pkg(module_name: str, dist_name: str) -> dict[str, Any]:
     return {"installed": True, "version": version}
 
 
+def _version_alignment() -> dict[str, Any]:
+    def version(path):
+        try:
+            text = path.read_text("utf-8-sig")
+        except (OSError, UnicodeError):
+            return None
+        match = re.search(r"""(?m)^\s*version:\s*['"]?([\w.+-]+)""", text)
+        return match[1] if match else None
+
+    local = _SCRIPTS_DIR.parent / "SKILL.md"
+    current = version(local)
+    copies, warnings = {}, []
+    for host in (".agents", ".codex", ".claude"):
+        relative = Path(host) / "skills/otto-slide/SKILL.md"
+        path = Path.home() / relative
+        installed = version(path)
+        if not installed or path.resolve() == local.resolve():
+            continue
+        copies[relative.as_posix()] = installed
+        if current and current != installed:
+            warnings.append(f"版本不一致，当前仓库 {current}，~/{relative.as_posix()} 为 {installed}。请核对宿主加载的技能版本。")
+    return dict(current=current, installed=copies, warnings=warnings)
+
+
+def smoke_browser() -> dict[str, Any]:
+    from _cdp_dom import CdpBrowserSession
+    started = monotonic()
+    session = CdpBrowserSession(800, 600, offline=True)
+    result = {"ok": False, "stage": "launch"}
+    closing = None
+    try:
+        with TemporaryDirectory(prefix="otto-doctor-") as tmp:
+            page = Path(tmp) / "offline.html"
+            page.write_text('<div id="deck-stage"><section class="slide is-active" data-slide="1" '
+                            'style="width:321px;height:123px"></section></div>', encoding="utf8")
+            with session:
+                try:
+                    result["stage"] = "navigation"
+                    session.goto_slide(page.as_uri(), 1)
+                    result["stage"] = "measurement"
+                    result["width_px"] = session.evaluate_json(
+                        "document.querySelector('.slide').getBoundingClientRect().width")
+                    if result["width_px"] != 321:
+                        raise ValueError("浏览器返回的页面宽度异常")
+                    result["stage"] = "shutdown"
+                finally:
+                    closing = monotonic()
+            result["exit_seconds"] = round(monotonic() - closing, 3)
+            result["ok"] = (session.exit_code == 0 and not session.forced_exit
+                            and not session.cleanup_warnings and result["exit_seconds"] <= 4)
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    result.update(exit_code=session.exit_code, forced_exit=session.forced_exit,
+                  cleanup_warnings=session.cleanup_warnings, elapsed_seconds=round(monotonic()-started, 3))
+    if result["ok"]:
+        result["stage"] = "complete"
+    return result
+
+
 def collect_environment_report() -> dict[str, Any]:
     py_ok = sys.version_info >= (3, 10)
     pkgs = {
@@ -45,6 +107,7 @@ def collect_environment_report() -> dict[str, Any]:
         "python_pptx": _probe_pkg("pptx", "python-pptx"),
         "lxml": _probe_pkg("lxml", "lxml"),
         "playwright": _probe_pkg("playwright", "playwright"),
+        **{name: _probe_pkg(name, name) for name in ("openpyxl", "pypdfium2", "defusedxml", "xlsxwriter")},
     }
 
     browser_bin = ru.find_browser()
@@ -77,15 +140,32 @@ def collect_environment_report() -> dict[str, Any]:
         image_api_status = "unconfigured"
 
     has_pillow = pkgs["pillow"]["installed"]
+    def capability(*requirements):
+        missing = [name for name in requirements if not pkgs[name]["installed"]]
+        if not py_ok:
+            missing.append("Python >= 3.10")
+        return {"ready": not missing, "missing": missing}
+
     skill = installation()
     charts = workbook_status()
     return {
         "ok": py_ok and skill["ready"],
         "skill": skill,
         "chart_workbooks": charts,
+        "version_alignment": _version_alignment(),
+        "capabilities": {
+            "native_pptx_shapes_text": capability(),
+            "editable_chart_workbooks": capability("python_pptx", "xlsxwriter", "lxml", "pillow"),
+            "extract_pptx": capability(),
+            "import_pptx_images": capability("pillow"),
+            "import_docx": capability("pillow", "defusedxml"),
+            "import_xlsx": capability("pillow", "openpyxl", "defusedxml"),
+            "import_pdf": capability("pillow", "pypdfium2"),
+            "markdown_images": capability("pillow"),
+        },
         "python_version": platform.python_version(),
         "platform": sys.platform,
-        "probe_level": "local discovery and workbook test (browser verified at export)",
+        "probe_level": "static-discovery (live browser launch verified at compile/verify time)",
         "tier0_ready": py_ok,
         "tier1_media_ready": has_pillow,
         "tier1_pptx_ready": has_builtin_pptx,
@@ -128,9 +208,14 @@ def main(argv: list[str] | None = None) -> int:
     ru.configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Inspect local otto-slide Tier 0 and Tier 1 runtime capabilities.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
+    parser.add_argument("--smoke", action="store_true", help="Launch, measure and close a local offline CDP page")
     args = parser.parse_args(argv)
 
     report = collect_environment_report()
+    if args.smoke:
+        report["smoke"] = smoke_browser()
+        report["ok"] = report["ok"] and report["smoke"]["ok"]
+        report["probe_level"] = "static-discovery + live offline CDP"
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
@@ -143,6 +228,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Browser binary:                                   {report['binaries']['browser'] or 'not found'}")
         print(f"  LibreOffice (soffice):                            {report['binaries']['soffice'] or 'not found'}")
         print(f"  Optional Image API env:                           {report['image_api']['status']}")
+        for task, status in report["capabilities"].items():
+            print(f"  {task}: " + ("READY" if status["ready"] else "MISSING " + ", ".join(status["missing"])))
+        for message in report["version_alignment"]["warnings"]:
+            print("  " + message)
+        if args.smoke:
+            print("  CDP smoke:", json.dumps(report["smoke"], ensure_ascii=False))
     return 0 if report["ok"] else 1
 
 

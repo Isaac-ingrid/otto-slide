@@ -64,4 +64,4 @@ npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 
 ---
 
-[制作个人模板](./references/personal-templates.md) · [进阶用法与排障](./docs/usage.zh-CN.md) · [三平台推广文案与配图](./docs/showcase/promo/) · [开源致谢](./THIRD_PARTY_LICENSES.txt)
+[共享项目协议](./references/deck-project.md) · [制作个人模板](./references/personal-templates.md) · [进阶用法与排障](./docs/usage.zh-CN.md) · [三平台推广文案与配图](./docs/showcase/promo/) · [开源致谢](./THIRD_PARTY_LICENSES.txt)

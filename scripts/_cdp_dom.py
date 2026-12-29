@@ -209,6 +209,21 @@ def _open_page_ws(port: int, opener: urllib.request.OpenerDirector) -> str:
     raise RuntimeError("Timed out acquiring CDP page target")
 
 
+def switch_slide_js(slide_idx: int) -> str:
+    """Reuse a loaded capture document. A non-stage page needs a real navigation."""
+    return """(async () => {
+      const api = window.deckApi;
+      if (!api?.goTo || !api?.settle) return false;
+      api.goTo(%d, {instant:true, revealAll:true});
+      api.settle();
+      const active = document.querySelector('#deck-stage .slide.is-active');
+      if (Number(active?.dataset.slide) !== %d) return false;
+      active.getBoundingClientRect();
+      await document.fonts.ready;
+      return true;
+    })()""" % (slide_idx, slide_idx)
+
+
 class CdpBrowserSession:
     """Context manager launching a temporary headless browser and attaching a CDP page socket."""
 
@@ -234,20 +249,21 @@ class CdpBrowserSession:
         self._proc: subprocess.Popen[bytes] | None = None
         self.ws: _MiniWebSocket | None = None
         self.cleanup_warnings: list[str] = []
+        self._loaded_url: str | None = None
+        self.forced_exit = False
+        self.exit_code: int | None = None
 
     def __enter__(self) -> CdpBrowserSession:
         candidates = [self.executable_path] if self.executable_path else _candidate_browsers()
         if not candidates:
             raise RuntimeError("No local Chrome/Edge/Chromium binary found for CDP")
         last_err: Exception | None = None
-        deadline = time.monotonic() + 16.0
         for exe in candidates:
             if not exe:
                 continue
             for headless_flag in ("--headless=new", "--headless"):
-                if time.monotonic() >= deadline:
-                    raise RuntimeError(f"CDP browser startup timed out: {last_err}")
                 try:
+                    self.cleanup_warnings = []
                     self._start_once(exe, headless_flag)
                     return self
                 except BaseException as exc:
@@ -273,6 +289,7 @@ class CdpBrowserSession:
             "--disable-extensions",
             "--disable-background-networking",
             "--disable-sync",
+            "--disable-crash-reporter",
             "--mute-audio",
             "--hide-scrollbars",
             "--allow-file-access-from-files",
@@ -288,26 +305,28 @@ class CdpBrowserSession:
         cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if ru.is_windows() else 0
         popen_kw: dict[str, Any] = {
             "stdout": subprocess.DEVNULL,
+            # DevToolsActivePort supplies the port. Never close a pipe held by a
+            # blocked reader thread during shutdown (Windows BufferedReader lock).
             "stderr": subprocess.DEVNULL,
             "creationflags": cflags,
         }
         if not ru.is_windows():
             popen_kw["start_new_session"] = True
         self._proc = subprocess.Popen(cmd, **popen_kw)
-
-        # Chromium writes the ephemeral port in our private profile. Avoid a pipe:
-        # a lingering child can keep stderr open and block a reader at shutdown.
+        self.forced_exit = False
+        self.exit_code = None
         port_file = Path(self._profile_dir) / "DevToolsActivePort"
         deadline = time.monotonic() + 7.5
         port = 0
         while time.monotonic() < deadline:
-            try:
-                lines = port_file.read_text(encoding="utf-8", errors="replace").splitlines()
-            except (FileNotFoundError, PermissionError):
-                lines = []
-            if lines and lines[0].strip().isdigit():
-                port = int(lines[0].strip())
-                break
+            if port_file.is_file():
+                try:
+                    lines = port_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:  # the browser may still have the file open
+                    lines = []
+                if len(lines) >= 2 and lines[0].strip().isdigit() and int(lines[0].strip()) > 0:
+                    port = int(lines[0].strip())
+                    break
             if self._proc.poll() is not None:
                 raise RuntimeError(f"Browser exited early with code {self._proc.returncode}")
             time.sleep(0.05)
@@ -337,12 +356,31 @@ class CdpBrowserSession:
             {"media": "screen", "features": [{"name": "prefers-reduced-motion", "value": "reduce"}]},
         )
 
-    def goto_slide(self, file_url: str, slide_idx: int) -> None:
+    def goto_slide(self, file_url: str, slide_idx: int, *, reload: bool = False) -> None:
         assert self.ws is not None
+        if not reload and self._loaded_url == file_url:
+            try:
+                if self.evaluate_json(switch_slide_js(slide_idx)) is True:
+                    return
+            except (RuntimeError, OSError):
+                pass
+        self._loaded_url = None
         target_url = f"{file_url}?slide={slide_idx}"
-        self.ws.call("Page.navigate", {"url": target_url}, timeout=self.nav_timeout)
+        nav_token = f"nav-{time.monotonic_ns()}"
+        try:
+            self.ws.call(
+                "Runtime.evaluate",
+                {"expression": f"window.__ottoNavOld = {json.dumps(nav_token)}; true;", "returnByValue": True},
+                timeout=min(2.0, self.command_timeout),
+            )
+        except (RuntimeError, OSError):
+            pass
+        nav_res = self.ws.call("Page.navigate", {"url": target_url}, timeout=self.nav_timeout)
+        if nav_res.get("errorText"):
+            raise RuntimeError(f"CDP navigation failed for {target_url}: {nav_res['errorText']}")
         ready_js = (
-            f"(() => document.readyState === 'complete' "
+            f"(() => window.__ottoNavOld !== {json.dumps(nav_token)} "
+            f"&& document.readyState === 'complete' "
             f"&& (!document.fonts || document.fonts.status === 'loaded') "
             f"&& Number(document.querySelector('.deck-stage .slide.is-active, #deck-stage .slide.is-active')?.dataset?.slide) === {int(slide_idx)})()"
         )
@@ -362,6 +400,7 @@ class CdpBrowserSession:
             {"expression": "document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true)", "awaitPromise": True},
             timeout=self.nav_timeout,
         )
+        self._loaded_url = file_url
 
     def evaluate_json(self, expression: str) -> Any:
         assert self.ws is not None
@@ -382,52 +421,54 @@ class CdpBrowserSession:
             raise RuntimeError("Empty screenshot data from CDP")
         return base64.b64decode(b64)
 
-    def _force_stop(self, proc: subprocess.Popen[bytes]) -> None:
-        """Bound every fallback, including taskkill on unresponsive Windows hosts."""
-        if proc.poll() is not None:
-            return
-        try:
-            if ru.is_windows():
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               timeout=2.0, check=False,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            else:
-                os.killpg(proc.pid, signal.SIGKILL)
-        except (OSError, subprocess.SubprocessError) as exc:
-            self.cleanup_warnings.append(f"browser tree cleanup: {exc}")
-        try:
-            if proc.poll() is None:
-                proc.kill()
-            proc.wait(timeout=1.0)
-        except (OSError, subprocess.SubprocessError) as exc:
-            self.cleanup_warnings.append(f"browser exit: {exc}")
-
     def _cleanup(self) -> None:
-        ws, self.ws = self.ws, None
-        proc, self._proc = self._proc, None
-        if ws is not None:
+        self._loaded_url = None
+        if self.ws is not None:
             try:
-                if proc is not None and proc.poll() is None:
-                    ws.call("Browser.close", timeout=1.0)
-            except (OSError, RuntimeError, ValueError, EOFError):
-                # Chromium can close the socket before acknowledging the request.
+                self.ws.call("Browser.close", timeout=1.0)
+            except (OSError, RuntimeError, EOFError, ValueError):
+                # Chromium may close the socket before acknowledging Browser.close.
                 pass
-            finally:
-                ws.close()
-        if proc is not None and proc.poll() is None:
+            self.ws.close()
+            self.ws = None
+        proc, self._proc = self._proc, None
+        if proc is not None:
             try:
-                if ws is not None:
-                    proc.wait(timeout=1.5)
-                else:
-                    proc.terminate()
-                    proc.wait(timeout=1.0)
+                self.exit_code = proc.wait(timeout=1.5)
             except (OSError, subprocess.SubprocessError):
-                self._force_stop(proc)
+                self.forced_exit = True
+                try:
+                    if ru.is_windows():
+                        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                        tk = subprocess.run(
+                            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=2.0, check=False, creationflags=cflags,
+                        )
+                        if tk.returncode not in (0, 128):
+                            raise subprocess.CalledProcessError(tk.returncode, tk.args)
+                    else:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    self.exit_code = proc.wait(timeout=1.0)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    self.cleanup_warnings.append(f"browser tree shutdown failed: {exc}")
+                    if not ru.is_windows():
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except OSError:
+                            pass
+                    try:
+                        proc.kill()
+                    except (OSError, subprocess.SubprocessError) as err:
+                        self.cleanup_warnings.append(f"browser kill failed: {err}")
+                    try:
+                        self.exit_code = proc.wait(timeout=1.0)
+                    except (OSError, subprocess.SubprocessError) as err:
+                        self.cleanup_warnings.append(f"browser wait failed: {err}")
         prof_dir, self._profile_dir = self._profile_dir, None
         if prof_dir:
             last_rm_err: OSError | None = None
-            for attempt in range(3):
+            for attempt in range(8):
                 try:
                     if Path(prof_dir).exists():
                         shutil.rmtree(prof_dir)
@@ -435,7 +476,7 @@ class CdpBrowserSession:
                     break
                 except OSError as exc:
                     last_rm_err = exc
-                    if attempt < 2:
+                    if attempt < 7:
                         time.sleep(0.08)
             if last_rm_err is not None and Path(prof_dir).exists():
                 self.cleanup_warnings.append(f"temporary CDP profile cleanup incomplete ({prof_dir}): {last_rm_err}")

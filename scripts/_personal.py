@@ -72,15 +72,19 @@ def load(name):
 
 
 def write(spec, path=None, replace=False):
+    import os
     validate(spec)
     path=Path(path) if path else location(spec["name"])
     if path.suffix.lower()!=".json":
         raise ValueError("模板请导出为 .json")
     path.parent.mkdir(parents=True,exist_ok=True)
-    with NamedTemporaryFile(mode="w",encoding="utf8",dir=path.parent,delete=False) as f:
-        json.dump(spec,f,ensure_ascii=False,indent=2)
-    tmp=Path(f.name)
+    payload = json.dumps(spec,ensure_ascii=False,indent=2,allow_nan=False).encode("utf8")
+    tmp = None
     try:
+        with NamedTemporaryFile(mode="wb",dir=path.parent,delete=False) as f:
+            tmp=Path(f.name)
+            f.write(payload)
+            f.flush()
         if replace:
             tmp.replace(path)
         else:
@@ -88,8 +92,17 @@ def write(spec, path=None, replace=False):
                 path.hardlink_to(tmp)
             except FileExistsError:
                 raise ValueError("模板已存在，另取名称或明确使用 --replace") from None
+            except OSError:
+                # FAT32/exFAT/SMB/OneDrive volumes may disallow hardlinks; fall back to O_EXCL create.
+                try:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                except FileExistsError:
+                    raise ValueError("模板已存在，另取名称或明确使用 --replace") from None
+                with os.fdopen(fd, "wb") as out:
+                    out.write(payload)
     finally:
-        tmp.unlink(missing_ok=True)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
     return path
 
 
@@ -136,26 +149,58 @@ def presentation(spec, plan, brand=None):
     return {**brand_of(unbranded(spec)),**brand}
 
 
+def probe_image(path, prefix="配图"):
+    """Validate a local PNG/JPEG directly (handles parentheses in filenames and EXIF rotation)."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(prefix+"不存在，请检查相对路径及扩展名。")
+    if path.stat().st_size > 20_000_000:
+        raise ValueError(prefix+"超过 20 MB，请压缩图片。")
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as exc:
+        raise ValueError(prefix+"需要 Pillow，请先安装后再生成。") from exc
+    try:
+        with Image.open(path) as im:
+            fmt = im.format
+            if fmt not in ("PNG", "JPEG") or im.width * im.height > 32_000_000:
+                raise ValueError("图片格式或分辨率不支持")
+            im.verify()
+        with Image.open(path) as im:
+            im = ImageOps.exif_transpose(im)
+            ratio = im.width / im.height
+            ext = ".png" if fmt == "PNG" else ".jpg"
+            return dict(ratio=ratio, format=fmt, ext=ext)
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValueError(prefix+"无法读取，请换用有效的 PNG 或 JPEG，最多 3200 万像素。") from exc
+
+
 def images(content,parent):
     """Markdown images are explicit, local and relative to the user's outline."""
     sources={}
     records={}
-    for match in re.finditer(r"(?m)^!\[[^\]\n]*\]\(([^()\r\n]+)\)\s*$",content):
-        token=match[0].strip()
-        path=(parent/match[1]).resolve()
-        if (not path.is_relative_to(parent.resolve()) or path.suffix.lower() not in (".png",".jpg",".jpeg")
-                or not path.is_file() or path.stat().st_size>20_000_000):
-            raise ValueError("图片应为大纲目录下不超过 20 MB 的本地 PNG 或 JPEG")
+    root=parent.resolve()
+    for number,raw in enumerate(content.splitlines(),1):
+        token=raw.strip()
+        if "![" not in token or token in records:
+            continue
+        match=re.fullmatch(r"!\[[^\]]*\]\(([^()\r\n]+)\)",token)
+        prefix=f"大纲第 {number} 行配图"
+        if not match:
+            raise ValueError(prefix+"请单独写一行，例如 ![说明](images/photo.png)")
+        name=match[1].strip().replace("\\","/")
+        if (not name or name.startswith("/") or ":" in name or ".." in name.split("/")
+                or "\0" in name or Path(name).suffix.lower() not in (".png",".jpg",".jpeg")):
+            raise ValueError(prefix+"请使用大纲目录内的相对路径，只支持本地 PNG 或 JPEG。")
         try:
-            from PIL import Image
-        except ImportError as exc:
-            raise ValueError("读取图文稿需要安装 Pillow") from exc
-        with Image.open(path) as im:
-            if im.format not in ("PNG","JPEG") or im.width*im.height>32_000_000:
-                raise ValueError("图片格式或分辨率不支持")
-            filename="figure-"+str(len(sources)+1)+path.suffix.lower()
-            records[token]=dict(file=filename,ratio=im.width/im.height)
-            im.verify()
+            path=(root/name).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError(prefix+"超出大纲目录，请将图片复制到同目录或子目录。")
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(prefix+"无法访问，请检查相对路径和文件权限。") from exc
+        info = probe_image(path, prefix)
+        filename="figure-"+str(len(sources)+1)+info["ext"]
+        records[token]=dict(file=filename,ratio=info["ratio"])
         sources[filename]=path
     return records,sources
 

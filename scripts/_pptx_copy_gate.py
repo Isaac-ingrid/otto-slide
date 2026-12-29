@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 import re
 from typing import Any
@@ -82,6 +83,34 @@ def _compact(text: str) -> str:
     return unicodedata.normalize('NFC', ''.join(text.split()))
 
 
+def _code_is_percent(code: str, negative: bool = False) -> bool:
+    parts = code.split(";")
+    section = parts[1] if negative and len(parts) > 1 and parts[1].strip() else parts[0]
+    cleaned = re.sub(r'"[^"]*"|\\.', "", section)
+    return "%" in cleaned
+
+
+def _chart_key(text: str, code: str | None = None):
+    """Compare exact values, preserving percentage semantics and ignoring only display precision."""
+    if code is None:  # visible HTML label
+        if not re.fullmatch(r"[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?[%％]?", text):
+            return text
+        percent = text.endswith(("%", "％"))
+        text = text.rstrip("%％").replace(",", "").replace("−", "-")
+    try:
+        value = Decimal(text)
+        if not value.is_finite():
+            return text
+        if code is not None:  # cached chart value, never a body text or category
+            percent = _code_is_percent(code, value < 0)
+        elif percent:
+            sign, digits, exponent = value.as_tuple()
+            value = Decimal((sign, digits, exponent-2))
+        return value, percent
+    except (InvalidOperation, ValueError):
+        return text
+
+
 def check_copy(
     html: str,
     pptx_slides: list[dict],
@@ -110,15 +139,32 @@ def check_copy(
         checked_units += len(units)
         slide = pptx_slides[number - 1] if number <= len(pptx_slides) else {}
         pools = {
-            'slide': _compact(''.join([slide.get('title', ''), *slide.get('texts', [])]))
-                     + ''.join('\0'+_compact(label) for label in slide.get('chart_labels', [])),
+            'slide': _compact(''.join([slide.get('title', ''), *slide.get('texts', [])])),
             'table': '\0'.join(_compact(cell) for table in slide.get('tables', []) for row in table for cell in row),
         }
+        # Consume each chart point at most once. Never search within a larger value.
+        formats = slide.get("chart_label_formats", [])
+        labels = Counter()
+        for pos, raw in enumerate(slide.get("chart_labels", [])):
+            code = formats[pos] if pos < len(formats) else None
+            labels[_compact(raw) if code is None else _chart_key(raw, code)] += 1
+
+        def consume_label(kind, needle):
+            if kind != "slide" or not labels:
+                return False
+            key = needle if labels[needle] else _chart_key(needle)
+            if labels[key] <= 0:
+                return False
+            labels[key] -= 1
+            return True
+
         unmatched: set[int] = set()
         needles = [_compact(text) for _, text in units]
         for idx in sorted(range(len(units)), key=lambda i: -len(needles[i])):
             kind, _ = units[idx]
             needle = needles[idx]
+            if consume_label(kind, needle):
+                continue
             start = pools[kind].find(needle)
             if start < 0:
                 unmatched.add(idx)
@@ -144,6 +190,9 @@ def check_copy(
                     f_kind, f_text = forbidden_units[f_idx]
                     f_needle = f_needles[f_idx]
                     if not f_needle:
+                        continue
+                    if consume_label(f_kind, f_needle):
+                        premature.append({'slide': number, 'kind': f_kind, 'text': f_text})
                         continue
                     hit = pools[f_kind].find(f_needle)
                     if hit >= 0:

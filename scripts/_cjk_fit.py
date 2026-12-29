@@ -34,9 +34,9 @@ _PROTECTED_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"(?:超|近|约|逾|达|不足|至少|≥|<=|>=|<|>|[+\-±])?\s*"
         r"\d[\d,]*(?:\.\d+)?\s*(?:万亿|亿|万|千|百)?\s*"
-        r"(?:辆|台|人|次|项|页|倍|%|‰|℃|ms|s|min|h|GB|MB|KB|TB|px|x|X|:1)"
+        r"(?:辆|台|人|次|项|页|倍|%|‰|℃|个百分点|分钟|毫秒|小时|秒|个月|元|天|家|日|月|[a-zA-Zμ]+|:1)"
     ),
-    re.compile(r"[<>]?[A-Za-z0-9][A-Za-z0-9._%+:/\-<>]{1,63}"),
+    re.compile(r"[<>]?[A-Za-z0-9][A-Za-z0-9._%+:/\-<>]+"),
 )
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _EDITABLE_YEAR_PREFIX_RE = re.compile(r"^(\d{4}\s*[—–\-~至到]\s*\d{2,4}\s*年)\s*(.+)$")
@@ -128,6 +128,28 @@ def tokenize_cjk_aware(text: str, protected_terms: list[str] | tuple[str, ...] =
 def estimate_span_px(unit: str, fs_px: float, *, bold: bool = True) -> float:
     raw = sum(estimate_char_width_px(ch, fs_px, bold=bold) for ch in unit)
     return raw * (1.05 if _CJK_RE.search(unit) else 1.02)
+
+
+def heading_pair(text: str, size: int, width: int, *, bold: bool, protected_terms=()):
+    """Prefer an authored boundary over a mid-word wrap in a two-line heading."""
+    tokens = tokenize_cjk_aware(text, protected_terms)
+    choices = []
+    for i, token in enumerate(tokens[:-1], 1):
+        if not token.endswith((" ", "，", "。", "：", "；", "、", "！", "？", ",", ":", ";")):
+            continue
+        left, right = "".join(tokens[:i]).strip(), "".join(tokens[i:]).strip()
+        if not left or not right or left[-1] in NO_LINE_END or right[0] in NO_LINE_START:
+            continue
+        widths = [estimate_span_px(s, 1, bold=bold) for s in (left, right)]
+        if min(widths) < .36 * max(widths):
+            continue
+        fit = min(size, int(width * .96 / max(widths)))
+        if fit >= size * .75:
+            choices.append((abs(widths[0]-widths[1]), fit, [left, right]))
+    if choices:
+        _, font, pair = min(choices, key=lambda c: c[0])
+        return pair, font
+    return None
 
 
 def wrap_semantic_lines(
@@ -267,7 +289,7 @@ def plan_headline_fit(
         ("expand_title_zone", "expanded", exp_w, min(wide_h, base_h + 40) if max_h_override is not None else (base_h + 40), ladder[0], 3 if is_cover else 2),
     ]
     if is_cover and box_w_override is None:
-        stages.append(("long_title_layout", "wide-stacked", wide_w, wide_h, ladder[1], 3))
+        stages.append(("long_title_layout", "wide-stacked", wide_w, wide_h, ladder[1] if len(ladder) > 1 else ladder[0], 3))
     for fs in ladder[1:]:
         stages.append(("font_scale_ladder", "wide-stacked" if (is_cover and box_w_override is None) else "expanded", wide_w, wide_h, fs, 4 if is_cover else 3))
 
@@ -400,7 +422,7 @@ def measure_html_fit(
                     " if (!buttons.length || !d) return null; const slides = [];"
                     " for (const b of buttons) { b.click();"
                     f" const r = ({_DOM_FIT_AUDIT_JS})('zoom-modal');"
-                    " for (const sl of r.slides) slides.push({...sl, opt:b.closest('[data-opt]').dataset.opt});"
+                    " for (const sl of r.slides) { const optEl = b.closest('[data-opt]'); slides.push({...sl, opt: optEl ? optEl.dataset.opt : ''}); }"
                     " d.close(); } return {view:'zoom-modal', slides}; })()"
                 )
                 if isinstance(z_res, dict):

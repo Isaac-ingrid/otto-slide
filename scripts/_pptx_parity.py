@@ -32,7 +32,7 @@ def replay_parity_source(
         return False, 'skip_render_flag', None
     if not has_selection:
         return False, 'no_matching_slides', None
-    if grouping not in ('line', 'block'):
+    if grouping not in ('line', 'block', 'auto'):
         return False, 'missing_source_dom_text_grouping', None
     engine, error = measure_source_dom(
         path, slides, width, height, modes=(mode,),

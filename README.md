@@ -64,4 +64,4 @@ Each 12-slide deck uses the same [Chinese annual report](./assets/annual/review.
 
 ---
 
-[Personal templates](./references/personal-templates.md) · [Advanced usage and troubleshooting](./docs/usage.md) · [Chinese posts and artwork](./docs/showcase/promo/) · [Attributions](./THIRD_PARTY_LICENSES.txt)
+[Deck project schema](./references/deck-project.md) · [Personal templates](./references/personal-templates.md) · [Advanced usage and troubleshooting](./docs/usage.md) · [Chinese posts and artwork](./docs/showcase/promo/) · [Attributions](./THIRD_PARTY_LICENSES.txt)

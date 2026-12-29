@@ -221,4 +221,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import _runtime_utils as ru
+    ru.configure_utf8_stdio()
     raise SystemExit(main())

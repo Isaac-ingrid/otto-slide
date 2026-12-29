@@ -304,14 +304,24 @@
     }}
 
     body.capture-mode .deck-progress,
-    body.deck-embed .deck-progress,
+    body.studio-embed .deck-progress,
     body.capture-mode .deck-proofbar,
-    body.deck-embed .deck-proofbar,
+    body.studio-embed .deck-proofbar,
     body.capture-mode .deck-lightbox,
-    body.deck-embed .deck-lightbox,
+    body.studio-embed .deck-lightbox,
     body.capture-mode .deck-blackout,
-    body.deck-embed .deck-blackout,
+    body.studio-embed .deck-blackout,
     body.capture-mode .deck-presenter,
-    body.deck-embed .deck-presenter {{
+    body.studio-embed .deck-presenter,
+    body.capture-mode .deck-dialog,
+    body.studio-embed .deck-dialog {{
       display: none !important;
     }}
+    .deck-dialog{{width:min(36rem,90vw);max-height:88dvh;border:0;border-radius:16px;padding:1.4rem;background:#fff;color:#162332;font:17px/1.65 system-ui;overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;user-select:text}}
+    .deck-dialog::backdrop{{background:#071527b0}}
+    .deck-dialog button{{padding:.5rem .9rem;background:#153850;color:white;border:none;border-radius:8px;cursor:pointer}}
+    .deck-dialog h2{{font-size:1.22em;margin:1.2em 0 .5em}}
+    .deck-dialog p{{margin:.55em 0;white-space:pre-wrap}}
+    #deck-reader button{{position:sticky;top:0}}
+    #deck-proofbar{{max-width:94vw;flex-wrap:wrap}}
+    @media(max-width:650px){{#deck-help-btn{{display:inline-flex!important}}.deck-controls{{max-width:98vw;flex-wrap:wrap}}}}

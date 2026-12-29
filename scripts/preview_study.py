@@ -77,6 +77,8 @@ def build(out):
 
 
 if __name__ == "__main__":
+    import _runtime_utils as ru
+    ru.configure_utf8_stdio()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", required=True, type=Path)
     build(parser.parse_args().out_dir)

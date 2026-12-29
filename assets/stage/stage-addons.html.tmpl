@@ -2,10 +2,16 @@
     <div class="deck-progress-fill" id="deck-progress-fill"></div>
   </div>
 
+  <dialog id="deck-help" class="deck-dialog"><button type="button" data-dialog-close>关闭</button>
+    <h2>演示快捷键</h2><p>← → 翻页　O 总览　S 备注　P 双屏</p><p>E 校对　B 黑屏　Z 图片灯箱　? 帮助　Esc 返回</p>
+    <button type="button" id="deck-read-open">文字阅读模式</button></dialog>
+  <dialog id="deck-reader" class="deck-dialog"><button type="button" data-dialog-close>返回幻灯片</button><article></article></dialog>
   <div class="deck-proofbar" id="deck-proofbar" role="region" aria-label="Inline proofreading toolbar">
     <span>PROOFREAD (E)</span>
     <span class="deck-proof-count" id="deck-proof-count">0 处修改</span>
-    <button type="button" class="deck-presenter-btn" id="deck-proof-export">导出已校对 HTML</button>
+    <button type="button" class="deck-presenter-btn" id="deck-proof-export">导出独立校对副本 HTML</button>
+    <button type="button" class="deck-presenter-btn" id="deck-proof-patch">导出校对补丁</button>
+    <span id="deck-proof-tip" role="status"></span>
     <button type="button" class="deck-presenter-btn" id="deck-proof-close">退出 (Esc)</button>
   </div>
 

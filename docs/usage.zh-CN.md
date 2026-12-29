@@ -19,6 +19,19 @@ python scripts/quick_start.py --fresh --content assets/annual/review.md --theme 
 
 生成后打开 `report/slides.pptx` 或 `report/index.html`。把 HTML 发给别人时，记得把同目录的 `media/` 文件夹一起发过去。把 `--theme consult` 换成 `--compare-business` 可同步比较全部六套商务主题，换成 `--compare-visual` 可比较九套视觉主题，入口为 `report/compare.html`。
 
+## 结构化项目与局部改稿（`deck.json`）
+
+需要按稳定页 ID 持续改稿、快速预览、语义图表（`trend / comparison / diverging`）、判断证据页（`thesis_evidence`）或宽表摘要与附录时，使用 [共享项目协议](../references/deck-project.md)：
+
+```sh
+python scripts/deck_project.py from-markdown assets/annual/review.md --out deck.json --json
+python scripts/deck_project.py preview deck.json --compare --out-dir preview --json
+python scripts/deck_project.py export deck.json --out-dir dist --size-preset standard --json
+python scripts/doctor.py --smoke --json
+```
+
+支持 `action`（`tighten / split / enrich / merge / replace-image / chart-to-table / table-to-chart / emphasize-metric / lock`）、舞台 `E` 键校对回写（`apply-proofread`）和差异对比（`diff`）。
+
 ## 换成自己的数据
 
 参考[年报大纲](../assets/annual/review.md)，每页先写标题和结论，再附数据表。单位放在首列表头，如「季度（万元）」。按年分列可以对比两年走势，做瀑布图时用一列「增量目标」并在末行写合计。

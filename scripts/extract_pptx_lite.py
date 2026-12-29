@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import posixpath
+import re
 import struct
 import sys
 from typing import Any
@@ -162,7 +163,12 @@ def _extract_paragraphs(tx_body: ET.Element | None) -> list[str]:
     return paras
 
 
-def _extract_bbox_pct(sp_pr: ET.Element | None, slide_w_emu: int, slide_h_emu: int) -> list[float] | None:
+def _extract_bbox_pct(
+    sp_pr: ET.Element | None,
+    slide_w_emu: int,
+    slide_h_emu: int,
+    group_chain: list[tuple[float, float, float, float, float, float, float, float]] | None = None,
+) -> list[float] | None:
     if sp_pr is None or slide_w_emu <= 0 or slide_h_emu <= 0:
         return None
     xfrm = sp_pr.find("a:xfrm", NS)
@@ -177,6 +183,13 @@ def _extract_bbox_pct(sp_pr: ET.Element | None, slide_w_emu: int, slide_h_emu: i
         y = float(off.attrib.get("y", "0"))
         cx = float(ext.attrib.get("cx", "0"))
         cy = float(ext.attrib.get("cy", "0"))
+        for gx, gy, gw, gh, chx, chy, chw, chh in reversed(group_chain or []):
+            sx = (gw / chw) if chw > 0 else 1.0
+            sy = (gh / chh) if chh > 0 else 1.0
+            x = gx + (x - chx) * sx
+            y = gy + (y - chy) * sy
+            cx *= sx
+            cy *= sy
         return [
             round(x / slide_w_emu * 100.0, 1),
             round(y / slide_h_emu * 100.0, 1),
@@ -185,6 +198,82 @@ def _extract_bbox_pct(sp_pr: ET.Element | None, slide_w_emu: int, slide_h_emu: i
         ]
     except ValueError:
         return None
+
+
+def _chart_labels(chart: ET.Element):
+    """Yield raw labels and numeric display codes. Categories stay literal strings."""
+    for plot in chart.findall(".//{*}plotArea/*"):
+        cats_emitted = False
+        for series in plot.findall("./{*}ser"):
+            if not cats_emitted:
+                cat_pts = [point.text for point in series.findall("./{*}cat//{*}pt/{*}v") if point.text]
+                if cat_pts:
+                    cats_emitted = True
+                    for txt in cat_pts:
+                        yield txt, None
+            labels = [node for owner in (series, plot)
+                      if (node := owner.find("./{*}dLbls")) is not None]
+            overrides = {}
+            for node in reversed(labels):
+                for label in node.findall("./{*}dLbl"):
+                    idx = label.find("./{*}idx")
+                    if idx is not None:
+                        overrides[idx.get("val")] = label
+            cache_code = series.findtext("./{*}val//{*}formatCode", "General")
+            for point in series.findall("./{*}val//{*}pt"):
+                raw = point.findtext("./{*}v")
+                override = overrides.get(point.get("idx"))
+                if override is not None:
+                    deleted = override.find("./{*}delete")
+                    if deleted is not None and deleted.get("val", "1") in ("1", "true"):
+                        continue
+                settings = ([override] if override is not None else []) + labels
+                show = next((v for node in settings if (v := node.find("./{*}showVal")) is not None), None)
+                if not raw or show is None or show.get("val", "1") not in ("1", "true"):
+                    continue
+                code = cache_code
+                for node in settings:
+                    fmt = node.find("./{*}numFmt")
+                    if fmt is None:
+                        continue
+                    fc = fmt.get("formatCode")
+                    if not fc:
+                        continue
+                    if fmt.get("sourceLinked") in ("1", "true") and fc == "General":
+                        continue
+                    code = fc
+                    break
+                yield raw, code
+
+
+def _chart_rows(chart):
+    """Recover category/value caches with original point indices, including gaps."""
+    from decimal import Decimal,InvalidOperation
+    for plot in chart.findall(".//{*}plotArea/*"):
+        columns=[]
+        header=["分类"]
+        for ser in plot.findall("./{*}ser"):
+            def points(key):
+                return {int(pt.get("idx")):pt.findtext("./{*}v","") for pt in ser.findall("./{*}"+key+"//{*}pt")
+                        if pt.get("idx","").isdigit() and len(pt.get("idx"))<9}
+            cats,vals=points("cat"),points("val")
+            if not vals or not cats or len(columns)>22:
+                continue
+            if not columns:
+                columns.append(cats)
+            if cats!=columns[0]:
+                continue
+            code=ser.findtext("./{*}val//{*}formatCode","")
+            if "%" in code:
+                for i,v in list(vals.items()):
+                    try:
+                        vals[i]=format(Decimal(v)*100,"f")+"%"
+                    except InvalidOperation:
+                        pass
+            header.append(ser.findtext("./{*}tx//{*}pt/{*}v") or ser.findtext("./{*}tx/{*}v") or f"系列{len(columns)}")
+            columns.append(vals)
+        if columns:
+            yield [header,*[[col.get(i,"—") for col in columns] for i in sorted(columns[0])]]
 
 
 def extract_pptx_package(
@@ -226,6 +315,8 @@ def extract_pptx_package(
             max_media_parts=max_media_parts,
         )
         names = opc.names
+        macros=any(n.lower().endswith("vbaproject.bin") for n in names)
+        master_animation=any(opc.read_xml(n).find(".//p:timing",NS) is not None for n in names if re.fullmatch(r"ppt/slideMasters/slideMaster\d+\.xml",n))
         if "ppt/presentation.xml" not in names:
             raise ValueError(f"Invalid PPTX archive (missing ppt/presentation.xml): {src}")
 
@@ -352,10 +443,13 @@ def extract_pptx_package(
                 bg_rid = bg_blip.attrib.get(R_EMBED_ATTR, "")
                 bg_image_rec = _inspect_media_rid(bg_rid, role="background")
 
+            chart_tables=[]
             chart_labels: list[str] = []
+            chart_label_formats: list[str | None] = []
 
-            def _walk_tree(container: ET.Element) -> None:
+            def _walk_tree(container: ET.Element, group_chain: list[tuple[float, float, float, float, float, float, float, float]] | None = None) -> None:
                 nonlocal title_text, total_image_refs
+                chain = group_chain or []
                 for child in list(container):
                     tag = child.tag
                     if tag == f"{{{NS['p']}}}sp":
@@ -370,7 +464,23 @@ def extract_pptx_package(
                             else:
                                 texts.extend(paras)
                     elif tag == f"{{{NS['p']}}}grpSp":
-                        _walk_tree(child)
+                        nxt = chain
+                        gxf = child.find("p:grpSpPr/a:xfrm", NS)
+                        if gxf is not None:
+                            go, ge = gxf.find("a:off", NS), gxf.find("a:ext", NS)
+                            co, ce = gxf.find("a:chOff", NS), gxf.find("a:chExt", NS)
+                            if go is not None and ge is not None:
+                                try:
+                                    gx, gy = float(go.attrib.get("x", "0")), float(go.attrib.get("y", "0"))
+                                    gw, gh = float(ge.attrib.get("cx", "0")), float(ge.attrib.get("cy", "0"))
+                                    chx = float(co.attrib.get("x", str(gx))) if co is not None else gx
+                                    chy = float(co.attrib.get("y", str(gy))) if co is not None else gy
+                                    chw = float(ce.attrib.get("cx", str(gw))) if ce is not None else gw
+                                    chh = float(ce.attrib.get("cy", str(gh))) if ce is not None else gh
+                                    nxt = [*chain, (gx, gy, gw, gh, chx, chy, chw, chh)]
+                                except ValueError:
+                                    pass
+                        _walk_tree(child, nxt)
                     elif tag == f"{{{NS['p']}}}graphicFrame":
                         # Native chart labels live in a related chart part, not p:sp.
                         chart_ns = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
@@ -379,13 +489,10 @@ def extract_pptx_package(
                             if part not in names or rel != NS["r"]+"/chart":
                                 continue
                             chart = opc.read_xml(part)
-                            for series in chart.iter(chart_ns+"ser"):
-                                for field in ("cat", "val"):
-                                    if field == "val" and series.find(".//{*}dLbls/{*}showVal[@val='1']") is None:
-                                        continue
-                                    for point in series.findall(f"./{chart_ns}{field}//{chart_ns}pt/{chart_ns}v"):
-                                        if point.text:
-                                            chart_labels.append(point.text)
+                            chart_tables.extend(_chart_rows(chart))
+                            for raw, code in _chart_labels(chart):
+                                chart_labels.append(raw)
+                                chart_label_formats.append(code)
                         for tbl in child.findall(".//a:tbl", NS):
                             rows_out: list[list[str]] = []
                             for tr in tbl.findall("a:tr", NS):
@@ -400,7 +507,7 @@ def extract_pptx_package(
                     elif tag == f"{{{NS['p']}}}pic":
                         blip = child.find("p:blipFill/a:blip", NS)
                         rid = blip.attrib.get(R_EMBED_ATTR, "") if blip is not None else ""
-                        bbox_pct = _extract_bbox_pct(child.find("p:spPr", NS), slide_w_emu, slide_h_emu)
+                        bbox_pct = _extract_bbox_pct(child.find("p:spPr", NS), slide_w_emu, slide_h_emu, chain)
                         if entry := _inspect_media_rid(rid, role="picture", bbox_pct=bbox_pct):
                             images.append(entry)
                             total_image_refs += 1
@@ -446,12 +553,42 @@ def extract_pptx_package(
                     nm = (cnv.attrib.get("name") or "").strip()
                     if nm.startswith("!!"):
                         morph_anchors.append(nm)
+            preserved={k:v for k,v in {"text":len(texts)+int(bool(title_text)),"tables":len(tables),
+                       "images":len(images)+int(bool(bg_image_rec)),"notes":int(bool(notes_text))}.items() if v}
+            converted={k:v for k,v in {"chart_caches":len(chart_tables),"grouped_shapes":len(slide_root.findall(".//p:grpSp",NS))}.items() if v}
+            missing=[]
+            if macros:
+                missing.append("macros")
+            if master_animation:
+                missing.append("master_animations")
+            if slide_root.find(".//p:timing",NS) is not None:
+                missing.append("slide_animations")
+            if any("diagram" in n.get("uri","") for n in slide_root.findall(".//a:graphicData",NS)):
+                missing.append("SmartArt")
+            rels=posixpath.join(posixpath.dirname(slide_part),"_rels",posixpath.basename(slide_part)+".rels")
+            if rels in names and any(r.get("TargetMode")=="External" and r.get("Type","").rsplit("/",1)[-1] in
+                                    ("image","video","audio","media","oleObject") for r in opc.read_xml(rels)):
+                missing.append("external_media")
+            if any(img["slide"]==slide_idx for img in broken_images):
+                missing.append("unresolved_images")
+            if len(slide_root.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/chart}chart"))>len(chart_tables):
+                missing.append("unsupported_chart_cache")
+            review=["复核标题、阅读顺序与原版式"]
+            if chart_tables:
+                review.append("图表仅恢复分类和数值缓存，请核对缺失点、单位与原工作簿")
+            if converted.get("grouped_shapes"):
+                review.append("组合形状已按内容拆解")
+            manifest=dict(slide_number=slide_idx,preserved=preserved,converted=converted,
+                          not_recovered=missing,needs_review=review)
             slides_data.append(
                 {
+                    "conservation_manifest":manifest,
+                    "chart_tables":chart_tables,
                     "slide_number": slide_idx,
                     "title": title_text,
                     "texts": texts,
                     "chart_labels": chart_labels,
+                    "chart_label_formats": chart_label_formats,
                     "tables": tables,
                     "notes": notes_text,
                     "images": images,
@@ -476,6 +613,7 @@ def extract_pptx_package(
         "unique_images": unique_images,
         "broken_images": broken_images,
         "slides": slides_data,
+        "conservation_manifest":[s["conservation_manifest"] for s in slides_data],
         "warnings": warnings,
     }
     if write_manifest and out_dir is not None:

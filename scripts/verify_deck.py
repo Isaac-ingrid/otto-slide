@@ -302,6 +302,10 @@ def verify_deliverables(
                 )
                 if replay_warning:
                     warnings.append(replay_warning)
+                if app_meta.get("static_trails"):
+                    for slide in parity_slides:
+                        for element in slide["elements"]:
+                            element.pop("light_trail",None)
                 transitions = TransitionParity(parity_slides, actual_pptx_mode, measured=dom_measured)
                 position_canvas = (cw, ch) if dom_measured or actual_pptx_mode in ('static-ooxml', 'static-ooxml-fallback') else None
                 for idx, h_sl in enumerate(parity_slides):
@@ -387,7 +391,7 @@ def verify_deliverables(
                         for idx in range(1, len(html_slides) + 1):
                             if slides_filter is not None and idx not in slides_filter:
                                 continue
-                            page.goto(f"{uri}?slide={idx}", wait_until="load", timeout=15000)
+                            h2p._pw_goto_slide(page, uri, idx, reload=not shot_paths)
                             sp = out_abs / f"html-s{idx:02d}.png"
                             page.screenshot(path=str(sp))
                             shot_paths.append(sp)
@@ -408,7 +412,7 @@ def verify_deliverables(
                             sp = out_abs / f"html-s{idx:02d}.png"
                             sp.write_bytes(sess.screenshot_png())
                             shot_paths.append(sp)
-                        warnings.extend(sess.cleanup_warnings)
+                    warnings.extend(sess.cleanup_warnings)
                     if shot_paths:
                         render_engine = "cdp"
                 except Exception as exc:

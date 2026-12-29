@@ -297,7 +297,7 @@ def write_ooxml_pptx(
     slides_ir: list[dict[str, Any]], out_path: Path, *, title: str, canvas_w: int, canvas_h: int,
     assets_root: Path, tokens: dict[str, str], font_style: str = "sans", compile_mode: str = "static-ooxml",
     step_expanded: bool = False, do_audit: bool = False, dom_text_grouping: str | None = None,
-    ambient_bg_baked: bool = False,
+    ambient_bg_baked: bool = False, size_preset: str = "standard",
 ) -> dict[str, Any]:
     slide_w_emu, slide_h_emu = px_emu(canvas_w), px_emu(canvas_h)
     media_reg = bind_slide_media(slides_ir, assets_root)
@@ -457,8 +457,10 @@ def write_ooxml_pptx(
     ] + [f'<Relationship Id="rIdSlide{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{i}.xml"/>' for i in range(1, len(slides_ir) + 1)]
 
     company_tag = "otto-slide:steps-expanded" if step_expanded else "otto-slide"
-    if dom_text_grouping in ("line", "block"):
+    if dom_text_grouping in ("line", "block", "auto"):
         company_tag += f";otto-slide:text-grouping={dom_text_grouping}"
+    if size_preset=="light":
+        company_tag+=";otto-slide:static-trails"
     if ambient_bg_baked:
         company_tag += ";otto-slide:ambient-bg-baked"
     if bg_map_tokens:
@@ -627,3 +629,109 @@ def audit_compiled_pptx(
         "native_tables": total_tables, "pictures": total_pics,
         "morph_transitions": morph_slides, "issues": issues,
     }
+
+
+def group_components(data: bytes, page: dict[str, Any]) -> bytes:
+    """Group compiler-generated shapes after chart replacement. Keep XML prefixes and child IDs."""
+    if b"<p:grpSp>" in data or page.get("layout")=="fragment":
+        return data
+    root=ET.fromstring(data)
+    tree=root.find(".//{*}spTree")
+    if tree is None:
+        return data
+    ids=[int(n.get("id")) for n in tree.findall(".//{*}cNvPr")]
+    next_id=max(ids,default=1)+1
+    layout=page.get("layout")
+    chart=layout in ("comparison","trend","diverging","bridge") or page.get("evidence_kind")=="chart"
+    buckets={}
+    names={}
+    tree_children=list(tree)
+    child_boxes=[]
+    for idx,shape in enumerate(tree_children):
+        tag=shape.tag.split("}")[-1]
+        off=next((el for p in ("./{*}spPr/{*}xfrm/{*}off","./{*}xfrm/{*}off","./{*}grpSpPr/{*}xfrm/{*}off")
+                  if (el:=shape.find(p)) is not None),None)
+        ext=next((el for p in ("./{*}spPr/{*}xfrm/{*}ext","./{*}xfrm/{*}ext","./{*}grpSpPr/{*}xfrm/{*}ext")
+                  if (el:=shape.find(p)) is not None),None)
+        if off is not None and ext is not None:
+            bx,by,bw,bh=round(float(off.get("x"))),round(float(off.get("y"))),round(float(ext.get("cx"))),round(float(ext.get("cy")))
+            child_boxes.append((idx,bx,by,bx+bw,by+bh))
+        if tag not in ("sp","cxnSp"):
+            continue
+        cn=shape.find(".//{*}cNvPr")
+        if cn is None or off is None or ext is None or cn.get("name","").startswith("!!"):
+            continue
+        x,y=round(float(off.get("x"))),round(float(off.get("y")))
+        w,h=round(float(ext.get("cx"))),round(float(ext.get("cy")))
+        top=y/EMU_PER_PX
+        identity=cn.get("id")
+        text=any(t.text for t in shape.findall(".//{*}t"))
+        group=None
+        if shape.find(".//{*}ph") is not None:
+            names[identity]="页面标题"
+            continue
+        if top<125 and top>=0 and (y+h)/EMU_PER_PX<152:
+            group="页眉信息"
+        elif top>=960:
+            group="底部进度条"
+        elif layout=="comparison" and page.get("lines") and len(page["lines"][0])==4 and top>=837:
+            group="同比标注"
+        elif layout=="metric" or page.get("metric_focus") or page.get("evidence_kind")=="metric":
+            if top>=300 and (layout=="metric" or x/EMU_PER_PX<720):
+                group="核心指标组"
+        elif chart and 298<=top<405:
+            group="图表辅图"
+        elif chart and not text and top>=405:
+            group="图表绘图区"
+        elif not text and top>=125 and h/EMU_PER_PX<80:
+            group="版面装饰"
+        names[identity]=(group or ("正文" if text else "版面装饰"))+("文字" if text else "图形")+" "+identity
+        if group:
+            buckets.setdefault(group,[]).append((identity,x,y,x+w,y+h,idx))
+    # Only operate on known, flat serializer output. Native graphicFrames, pictures,
+    # placeholders and extension/timing records stay byte-for-byte intact.
+    pattern=rb'<p:(sp|cxnSp)(?:\s[^>]*)?>.*?</p:\1>'
+    pieces={}
+    for match in re.finditer(pattern,data,re.S):
+        raw=match.group()
+        ident=re.search(rb'<p:cNvPr\b[^>]*?\bid="(\d+)"',raw)
+        if ident and (sid:=ident[1].decode()) in names:
+            pieces[sid]=(match.start(),match.end(),re.sub(rb'(<p:cNvPr\b[^>]*?\bname=")[^"]*"',lambda m:m[1]+names[sid].encode()+b'"',raw,count=1))
+    updates={sid:item[2] for sid,item in pieces.items()}
+    for title,items in buckets.items():
+        if len(items)<2 or any(i[0] not in pieces for i in items):
+            continue
+        x,y=min(i[1] for i in items),min(i[2] for i in items)
+        x2,y2=max(i[3] for i in items),max(i[4] for i in items)
+        w,h=max(1,x2-x),max(1,y2-y)
+        bucket_indices={i[5] for i in items}
+        lo_idx,hi_idx=min(bucket_indices),max(bucket_indices)
+        # Keep Z-order exact: skip grouping if an intervening non-member overlaps the group's bbox.
+        if any(lo_idx<c_idx<hi_idx and c_idx not in bucket_indices and bx<x2 and bx2>x and by<y2 and by2>y
+               for c_idx,bx,by,bx2,by2 in child_boxes):
+            continue
+        wrapper=(f'<p:grpSp><p:nvGrpSpPr><p:cNvPr id="{next_id}" name="{title}"/>'
+                 f'<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm>'
+                 f'<a:off x="{x}" y="{y}"/><a:ext cx="{w}" cy="{h}"/>'
+                 f'<a:chOff x="{x}" y="{y}"/><a:chExt cx="{w}" cy="{h}"/></a:xfrm></p:grpSpPr>')
+        children=b"".join(pieces[i[0]][2] for i in items)
+        for sid,*_ in items:
+            updates[sid]=b""
+        updates[items[0][0]]=wrapper.encode()+children+b"</p:grpSp>"
+        next_id+=1
+    chunks=[]
+    offset=0
+    for sid,(begin,end,_) in pieces.items():
+        chunks.extend([data[offset:begin],updates[sid]])
+        offset=end
+    result=b"".join(chunks)+data[offset:]
+    final=ET.fromstring(result)
+    actual=[int(n.get("id")) for n in final.findall(".//{*}cNvPr")]
+    grouped_child_ids={int(n.get("id")) for grp in final.findall(".//{*}grpSp") for child in grp
+                       if child.tag.split("}")[-1] not in ("nvGrpSpPr","grpSpPr")
+                       for n in child.findall(".//{*}cNvPr")}
+    if len(actual)!=len(set(actual)) or not set(ids)<=set(actual) or any(
+            int(t.get("spid")) not in actual or int(t.get("spid")) in grouped_child_ids
+            for t in final.iter() if t.get("spid")):
+        raise ValueError("分组后对象或动画目标不完整")
+    return result

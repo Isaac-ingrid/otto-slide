@@ -66,7 +66,7 @@ def preview(spec,out,content):
 
 
 def _preview(spec,out,content):
-    from quick_start import build,comparison
+    from quick_start import build,comparison,quick_browser
     designs=candidates(spec)
     if content:
         raw=content.read_text("utf-8-sig")
@@ -81,11 +81,12 @@ def _preview(spec,out,content):
     plan["pages"],plan["scaffold"]=paginate("",raw,plan,images)
     plan["themes"]=[s["theme"] for s in designs]
     plan["checks"]=[]
-    for i,variant in enumerate(designs,1):
-        key=variant["theme"]
-        check=build(out/key,key,deepcopy(plan),template=variant,media=media)
-        plan["checks"].append(check)
-        store.write(variant,out/f"{i}.json")
+    with quick_browser() as browser:
+        for i,variant in enumerate(designs,1):
+            key=variant["theme"]
+            check=build(out/key,key,deepcopy(plan),template=variant,media=media,browser=browser)
+            plan["checks"].append(check)
+            store.write(variant,out/f"{i}.json")
     comparison(out,plan)
     picker(out,designs,plan)
     (out/"plan.json").write_text(json.dumps(plan,ensure_ascii=False,indent=2),"utf8")
@@ -111,12 +112,16 @@ def role_options(designs,pages):
 
 
 def picker(out,designs,plan):
+    import re
     target=out/"compare.html"
     body=target.read_text("utf8")
     controls=(ASSETS/"stage/template-picker.html").read_text("utf8")
-    controls=controls.replace("/*roles*/{}",json.dumps(role_options(designs,plan["pages"]),ensure_ascii=False))
-    controls=controls.replace("/*styles*/[]",json.dumps(designs,ensure_ascii=False).replace("<",r"\u003c"))
-    controls=controls.replace("/*labels*/[]",json.dumps([NAMES[k] for k in plan["themes"]],ensure_ascii=False))
+    replacements={
+        "/*roles*/{}": json.dumps(role_options(designs,plan["pages"]),ensure_ascii=False),
+        "/*styles*/[]": json.dumps(designs,ensure_ascii=False).replace("<",r"\u003c"),
+        "/*labels*/[]": json.dumps([NAMES[k] for k in plan["themes"]],ensure_ascii=False),
+    }
+    controls=re.sub(r"/\*(?:roles\*/\{\}|styles\*/\[\]|labels\*/\[\])", lambda m: replacements[m.group(0)], controls)
     body=body.replace("同稿对比","我的模板",2)
     body=body.rsplit("</script>",1)[0]+"</script>\n"+controls+"</body></html>"
     target.write_text(body,"utf8")
@@ -189,8 +194,11 @@ def main(argv=None):
         path.unlink()
     if op=="rename":
         item["name"]=args.new_name
-        print(store.write(item))
-        path.unlink()
+        dest=store.location(args.new_name)
+        same_fs_path=path.resolve()==dest.resolve()
+        print(store.write(item,replace=same_fs_path))
+        if not same_fs_path:
+            path.unlink()
     if op=="export":
         if args.anonymous:
             item=store.unbranded(item)
@@ -199,6 +207,8 @@ def main(argv=None):
 
 
 if __name__=="__main__":
+    import _runtime_utils as ru
+    ru.configure_utf8_stdio()
     try:
         main()
     except (OSError,ValueError,BadZipFile,ParseError) as error:

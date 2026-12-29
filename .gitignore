@@ -9,3 +9,5 @@ build/
 .DS_Store
 Thumbs.db
 [%]SystemDrive[%]/
+otto-pilot-site/
+node_modules/

@@ -792,6 +792,8 @@ def revision(out, previous, report):
 
 
 if __name__=="__main__":
+    import _runtime_utils as ru
+    ru.configure_utf8_stdio()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir",type=Path,required=True)
     parser.add_argument("--report",type=Path,default=ASSET/"report.json")
