@@ -51,13 +51,16 @@ Try the built-in [Pine sample template](./assets/annual/pine.otto.json?raw=true)
 
 ## Local Studio UI
 
-Prefer a visual interface? Launch the open-source local browser workbench (100% local, zero cloud uploads):
+Prefer a visual interface? Launch the open-source local workbench in your browser (100% local, zero cloud uploads):
 
-```sh
-python scripts/studio.py
-```
+1. **Launch Studio**: Run `python scripts/studio.py` from the repository root (opens automatically in your browser; run `python scripts/doctor.py --smoke --json` to check optional Word/Excel/PDF and native-chart packages).
+2. **Drop files or try the sample**: Drag **Word (`.docx`), Excel (`.xlsx`), PDF, legacy PPTX, Markdown, CSV, or images** into the editor—or click the sample button—and choose style, density, and motion on the right.
+3. **Preview & tweak per slide**: Click preview or direct PPTX export, step through slides, switch any slide’s layout, or open inline proofreading and targeted edits.
+4. **Download by audience**: Keep `deck.json` and `project.zip` for future edits, and send the sanitized `share.zip` (speaker notes & draft metadata stripped) or editable PPTX externally.
 
-Drag and drop **Word (`.docx`), Excel (`.xlsx`), PDF, legacy PPTX, Markdown, CSV, or images** locally to preview slides, switch page layouts, make targeted edits, and export both editable `slides.pptx` and a sanitized client-ready `share.zip`. Run `python scripts/doctor.py --smoke --json` to inspect all 8 local capabilities and optional Python packages.
+![Local Studio workbench: drag and drop Word, Excel, PPTX, PDF, and images with live style, density, and motion settings](./docs/showcase/studio-input.jpg)
+
+![Studio export and slide-by-slide preview: multi-theme comparison, single-slide layout switching, inline proofreading, and one-click sanitized share packages](./docs/showcase/studio-preview.jpg)
 
 ## Incremental edits, PPTX overhaul & clean sharing
 

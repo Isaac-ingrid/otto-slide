@@ -51,13 +51,16 @@ python scripts/templates.py export 松墨年报 team.otto.json --anonymous
 
 ## 本地可视化工作台（Studio）
 
-不想敲命令时，直接在仓库目录启动开源本地工作台（全程本机浏览器运行，不上传材料）：
+不想敲命令时，直接在本机浏览器打开开源工作台（全程离线处理，不上传材料）：
 
-```sh
-python scripts/studio.py
-```
+1. **启动工作台**：在仓库目录运行 `python scripts/studio.py`（自动打开本机浏览器页面；如需导入 Word/Excel/PDF 与原生图表，可先用 `python scripts/doctor.py --smoke --json` 检查可选依赖）。
+2. **拖入材料或试用样稿**：把 **Word（`.docx`）、Excel（`.xlsx`）、PDF、旧 PPTX、Markdown、CSV 或图片** 拖进编辑区（或点「试用样稿」），右侧选择风格、密度与动效。
+3. **逐页预览并微调**：点「快速预览」或「直接导出 PPTX」，在结果区逐页翻看、单页「换个版式」或展开「局部改稿与校对」。
+4. **按用途下载交付**：对内留存「完整工程（含原稿与备注）」与 `deck.json`，对外发送已自动剥离演讲者备注的「对外分享」脱敏包或可编辑 PPTX。
 
-支持直接拖入 **Word（`.docx`）、Excel（`.xlsx`）、PDF、旧 PPTX、Markdown、CSV 与图片**，实时预览、单页换版、局部改稿，并一键导出可编辑 `slides.pptx` 与客户外发脱敏包 `share.zip`。按需安装文档导入依赖（`python-pptx`、`xlsxwriter`、`openpyxl`、`pypdfium2`、`defusedxml`、`Pillow`），运行 `python scripts/doctor.py --smoke --json` 可检查全部 8 项本地能力。
+![Studio 本地工作台：拖入 Word、Excel、PPTX、PDF 与图片，实时设置风格、密度与动效](./docs/showcase/studio-input.jpg)
+
+![Studio 导出与逐页预览：支持多套设计对照、单页换版式、局部校对与脱敏分享包一键下载](./docs/showcase/studio-preview.jpg)
 
 ## 局部改稿、旧 PPTX 翻新与脱敏交付
 
