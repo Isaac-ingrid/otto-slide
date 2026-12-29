@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f9f7f1">
 <title>otto-slide · 安装指南和三页 PPT 示例</title>
-<meta name="description" content="用书店的销售数据做一份中文汇报，生成离线 HTML 和可编辑的 PPTX。轻量包只有 1.54 MiB。">
+<meta name="description" content="用书店的销售数据做一份中文汇报，生成离线 HTML 和可编辑的 PPTX。轻量包只有 1.58 MiB。">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f9f7f1;color:#222821;font:16px/1.68 system-ui,"Microsoft YaHei",sans-serif;--green:#075d4f;--red:#a03d22;--rule:#d9dbd1}
 body,button{font-family:system-ui,"Microsoft YaHei",sans-serif}a{color:var(--green);text-underline-offset:4px}main,header,footer{width:min(1050px,90%);margin:auto}
@@ -43,7 +43,7 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 <p class="lead">样稿里有封面、季度折线图和一张指标表。你也可以把自己的大纲发给支持 Skills 的智能体，让 otto-slide 生成离线 HTML 和可编辑的 PPTX。</p>
 <div class="actions"><a href="#install" class="btn wide">在电脑上安装 ↓</a><button class="phone" id="share">复制链接，发到电脑</button><a href="demo.pptx" download>下载三页样稿</a></div>
 <p class="note phone">手机上可以先看样稿，安装要在电脑上完成。微信里下载不了？点右上角菜单，选“在浏览器打开”。</p>
-<p class="note wide">轻量包 1.54 MiB · 适用 Python 3.10+ · 可离线生成</p>
+<p class="note wide">轻量包 1.58 MiB · 适用 Python 3.10+ · 可离线生成</p>
 </div>
 <div class="deck">
 <div class="paper" aria-live="polite">
@@ -61,13 +61,13 @@ footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
 <section class="step" id="install"><div><span class="num">01 / INSTALL</span><h2>安装到当前项目</h2></div><div>
 <p>需要 Python 3.10 或更高版本。已装 Node.js 和 Git 的话，在项目文件夹打开终端，运行下面的命令。如果提示选择安装范围，选当前项目。</p>
 <div class="bar"><code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code><button data-copy="cmd">复制命令</button></div>
-<div class="actions"><button id="fast" hidden>分段下载 · 1.54 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.54 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a></div>
+<div class="actions"><button id="fast" hidden>分段下载 · 1.58 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.58 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a></div>
 <p class="note" id="progress" role="status"></p><p class="note">命令和 ZIP 任选一种。没有 Node.js、Git 或安装命令超时时，下载 ZIP。</p>
 <details id="manual"><summary>ZIP 安装方法 · 无需 Node.js 和 Git</summary>
 <p>解压后，找到里面有 SKILL.md 的 otto-slide 文件夹。用 Codex 的话，把这个文件夹整个复制到项目的 <code>.agents/skills/</code> 里。没有这个目录就先建一个。复制后检查一下路径，别多套一层文件夹。</p>
 <pre>.agents/skills/otto-slide/SKILL.md</pre>
 <p>重新打开项目，新建对话就能用了。其他智能体请用各自的 Skills 目录。已经装过同名技能的话，记得先备份。</p>
-<p>ZIP 的 SHA-256 校验值</p><code id="digest">68a427bcb3b881088bb110b48c3187aaf41de7307e00e7fed696d776733ea996</code></details>
+<p>ZIP 的 SHA-256 校验值</p><code id="digest">46c367d07d6b0fcf748a49689841abc3d6f255976bc52ed844354102fa947982</code></details>
 <details><summary>需要在 PPTX 里直接编辑图表数据？</summary>
 <p>请在运行 Skill 的 Python 环境里执行下面的命令。没装 python-pptx 也能改图里的形状和文字，但没法打开工作簿改数据。</p>
 <div class="bar"><code id="pip">python -m pip install python-pptx</code><button data-copy="pip">复制命令</button></div>
@@ -113,7 +113,7 @@ if (window.isSecureContext && window.crypto?.subtle && window.ReadableStream &&
  $('normal').classList.remove('btn');
 }
 fast.onclick=async()=>{
- const bytes=1615763, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
+ const bytes=1654127, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
  const sizes=Array(count).fill(0), stop=new AbortController();
  fast.disabled=true;
  statusLine.textContent='正在连接…';
