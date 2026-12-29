@@ -114,3 +114,7 @@ python scripts/deck_project.py pack deck.json --from-dir delivery --out-dir pack
 `share.zip` 只含移除演讲备注和校对信息的 HTML、实际引用的媒体以及清理备注、批注和核心属性后的 PPTX。检查 `privacy_audit.ok`，并人工复核可见文字、原图及图表工作簿中的数据。比较模式下每个主题分别生成分享包。
 
 `project.zip` 留在内部，包含可续编项目、媒体、备注及现有导出记录。解压后可用 `deck_project.py validate deck.json --json` 检查，再修改和导出。项目与导出内容不一致时请先重新导出。
+
+## 本地可视化工作台（Studio）
+
+运行 `python scripts/studio.py` 可在本地浏览器打开离线工作台，支持拖入 DOCX、XLSX、PDF、PPTX、Markdown 与图片直接生成并编辑同一个 `deck.json` 项目，并共用 `_delivery_pack.py` 生成脱敏 `share.zip` 与可续编 `project.zip`（全程本机处理，不上传外部服务）。

@@ -24,6 +24,8 @@ npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite
 
 不想安装依赖时，删去第二句。图表仍能改形状和文字。也可以[换成自己的数据](./docs/usage.zh-CN.md)。
 
+更习惯界面操作时，可在仓库目录运行 `python scripts/studio.py` 打开开源本地工作台（Studio），支持离线拖入 Word、Excel、PDF、PPTX、Markdown 与图片直接预览、换版并导出可编辑 PPTX 与脱敏 `share.zip`。
+
 ## 试着改一个数字
 
 打开[咨询版年报](./docs/showcase/consult.pptx?raw=true)第 3 页，选中折线图，点「编辑数据」。把 `C5` 从 `3600` 改成 `3900`，绿色折线的末点和数字就会一起更新。

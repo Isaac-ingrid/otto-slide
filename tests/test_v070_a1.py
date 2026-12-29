@@ -56,8 +56,24 @@ class PublicRelease(unittest.TestCase):
         for kind in ("docx", "xlsx", "pdf"):
             cap = report["capabilities"]["import_" + kind]
             self.assertTrue(cap["packages_installed"])
-            self.assertFalse(cap["ready"] or cap["available_in_edition"])
-            self.assertEqual(cap["reason"], "not_in_public_edition")
+            self.assertTrue(cap["available_in_edition"])
+            self.assertTrue(cap["ready"])
+        with patch.object(doctor, "_probe_pkg", return_value={"installed": False}):
+            missing_report = doctor.collect_environment_report()
+        for kind in ("docx", "xlsx", "pdf"):
+            cap = missing_report["capabilities"]["import_" + kind]
+            self.assertTrue(cap["available_in_edition"])
+            self.assertFalse(cap["ready"])
+            self.assertTrue(cap["missing"])
+        with TemporaryDirectory() as tmp:
+            fake = fixture(Path(tmp))
+            with patch.object(doctor, "_SCRIPTS_DIR", fake / "scripts"),                  patch.object(doctor, "_probe_pkg", return_value={"installed": True}):
+                stripped = doctor.collect_environment_report()
+            for kind in ("docx", "xlsx", "pdf"):
+                cap = stripped["capabilities"]["import_" + kind]
+                self.assertFalse(cap["available_in_edition"])
+                self.assertFalse(cap["ready"])
+                self.assertEqual(cap["reason"], "not_in_public_edition")
 
     def test_release_snapshot(self):
         with TemporaryDirectory() as tmp, patch.object(build_lite, "encode", side_effect=lambda p, d: d):
@@ -74,8 +90,7 @@ class PublicRelease(unittest.TestCase):
 
     def test_public_references(self):
         for path in [ROOT / "SKILL.md", ROOT / "evals/evals.json", *(ROOT / "references").glob("*.md"),
-                     *(ROOT / "scripts").glob("*.py"), *(ROOT / "assets/stage").glob("*.tmpl")]:
-            text = path.read_text("utf8")
-            for allowed in ("otto-diagram-studio", "Caramel Studio", "Studio journal"):
-                text = text.replace(allowed, "")
-            self.assertNotIn("studio", text.lower(), str(path))
+                     *(ROOT / "assets/stage").glob("*.tmpl")]:
+            text = path.read_text("utf8").lower()
+            for forbidden in ("otto-pilot-site", "package_pilot", "assets/pilot"):
+                self.assertNotIn(forbidden, text, str(path))

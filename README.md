@@ -24,6 +24,8 @@ Open a new chat in the same project and send this message.
 
 Omit the second sentence to skip dependency installation. Charts will use editable shapes and text if needed. [Use your own data](./docs/usage.md).
 
+Prefer a visual UI? Run `python scripts/studio.py` to launch the open-source local Studio workbench in your browser—drop Word, Excel, PDF, PPTX, Markdown, or image files locally (no cloud upload) to preview, tweak layouts, and export editable PPTX plus sanitized `share.zip`.
+
 ## Try editing a chart
 
 Open slide 3 of the [consulting report](./docs/showcase/consult.pptx?raw=true), select the line chart and choose **Edit Data**. Change `C5` from `3600` to `3900`. The last point on the green line moves up and its label updates.

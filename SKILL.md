@@ -102,5 +102,5 @@ metadata:
 ## 二、参考规范与脚本索引
 
 - **参考规范**：[共享项目协议](references/deck-project.md) ｜ [个人模板指南](references/personal-templates.md) ｜ [创意主题说明](references/creative.md) ｜ [叙事选型、中文排版与版式规范](references/story-cjk-and-layouts.md) ｜ [Track A 矢量图谱规范](references/track-a-editorial-svg.md) ｜ [渐变风格与 2.5D 技术版式](references/visual-styles.md) ｜ [Track B 艺术生图规范](references/track-b-art-direction.md) ｜ [阶段二还原与 PPTX 协议](references/restore-and-pptx.md) ｜ [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md)
-- **Tier 0 纯标准库脚本**：`scripts/doctor.py`、`scripts/deck_project.py`、`scripts/quick_start.py`、`scripts/templates.py`、`scripts/verify_contrast.py`、`scripts/extract_pptx_lite.py`、`scripts/preview_styles.py`、`scripts/gen_image_api.py`、`scripts/deck_shell.py`、`scripts/lint_deck.py`、`scripts/html_to_pptx.py`、`scripts/verify_deck.py`
+- **Tier 0 纯标准库脚本**：`scripts/doctor.py`、`scripts/deck_project.py`、`scripts/quick_start.py`、`scripts/studio.py`（本地浏览器可视化工作台）、`scripts/templates.py`、`scripts/verify_contrast.py`、`scripts/extract_pptx_lite.py`、`scripts/preview_styles.py`、`scripts/gen_image_api.py`、`scripts/deck_shell.py`、`scripts/lint_deck.py`、`scripts/html_to_pptx.py`、`scripts/verify_deck.py`
 - **Tier 1 媒体增强脚本（`Pillow` / 可选图表工作簿组件）**：`scripts/media_tools.py`、`scripts/measure_slide_layout.py`（原生可编辑图表工作簿按 `doctor.py` `capabilities` 按需启用 `python-pptx` 与 `xlsxwriter`）

@@ -63,7 +63,7 @@ def build(src, output):
                 path = Path(name)
                 if path.is_absolute() or '..' in path.parts or '\\' in name:
                     raise ValueError(name)
-                if any(s in name.lower() for s in ('pilot', 'studio', '_imports', '.exe', '.env')):
+                if any(s in name.lower() for s in ('pilot', '.exe', '.env', '.sqlite')):
                     raise ValueError('Unexpected runtime file ' + name)
                 if name.startswith('assets/readme/') or path.suffix == '.gif':
                     continue

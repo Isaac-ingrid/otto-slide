@@ -1,0 +1,539 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>Otto Slide · 演示工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e2c;background:#f4f6f3;font:15px/1.6 "Microsoft YaHei",sans-serif}
+header,main{max-width:1340px;margin:auto;padding:0 4%}header,.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:84px}header strong{letter-spacing:2px;font:800 19px Arial;color:#075b4e}
+header strong:before{content:"";display:inline-block;width:16px;height:16px;background:#146d59;margin-right:10px;box-shadow:5px -5px #accbbf}
+small,p,summary{color:#58726a}h1{font-size:clamp(28px,3vw,43px);letter-spacing:-1px;margin:0 0 8px}
+p{margin:5px 0 16px}h2{font-size:18px;margin:0}
+main{padding-bottom:60px}section{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:22px;margin-top:24px}
+article,aside,#result{background:white;border:1px solid #dbe3de;border-radius:17px;padding:24px}
+article{display:flex;flex-direction:column;gap:15px}fieldset{border:0;margin:0;padding:0;min-width:0}
+button,.btn,select,input,textarea{font:inherit;color:inherit;border:1px solid #cfddd7;border-radius:9px;background:white;padding:9px 12px}
+button,.btn,summary,select{cursor:pointer}button,.btn{text-decoration:none;font-weight:600;font-size:14px}button:hover,.btn:hover{border-color:#19765e}
+button:disabled{opacity:.5;cursor:wait}.link{border:0;background:transparent;color:#146552;padding:6px}
+.primary{background:#0c6553;color:white;border:0}.primary:hover{background:#094c40}
+input:not([type=checkbox]),textarea,select{width:100%;min-width:0}textarea{flex:1;resize:vertical;min-height:345px;line-height:1.85;padding:20px;background:#fbfcfa}
+input:focus,select:focus,textarea:focus{outline:2px solid #70ab97;outline-offset:1px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=checkbox]{accent-color:#0c6553;width:16px;height:16px;vertical-align:-3px;margin:0 8px 0 0}
+summary{font-size:14px}details{border-top:1px solid #e4ebe6;padding-top:14px;margin-top:18px}
+#make{width:100%;font-size:17px;padding:13px;margin:19px 0 5px}
+#forecast{border-radius:9px;background:#eaf4ee;color:#125643;padding:12px;font-size:14px}
+#result{margin-top:20px;overflow-wrap:anywhere}#status{font-size:14px;white-space:pre-wrap;margin:6px 0}
+#status.error{color:#ab311d}#links{display:flex;flex-wrap:wrap;gap:10px}#links:empty{display:none}
+#result[hidden]{display:none}#progress{width:100%;accent-color:#177360;height:6px}
+.actions{flex-wrap:wrap;justify-content:flex-start}.bar{flex-wrap:wrap}
+@media(max-width:850px){section{grid-template-columns:1fr}article,aside{padding:18px}header small{display:none}textarea{min-height:260px}}
+#edits{max-height:290px;overflow:auto;overflow-wrap:anywhere}#edits section{border-top:1px solid #ccd9d4;padding:14px 0}#edits small{white-space:pre-line;color:#536962}#drop{width:100%;background:#f2f8f5;color:#185b4c;border:1.5px dashed #91b7a9;padding:15px;line-height:1.7}
+#drop:hover,body.drag #drop{background:#deefe7;border-color:#155f4d}
+#importState{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;color:#285a4f}
+#importState.error{color:#a62e19}
+textarea{min-height:240px}
+[hidden]{display:none!important}
+dialog{width:min(600px,94vw);max-height:86vh;border:1px solid #dbe3de;border-radius:18px;padding:26px;color:inherit}
+dialog::backdrop{background:rgba(21,42,40,.4)}dialog h3{font-size:16px;margin:16px 0 6px}
+dialog textarea{min-height:90px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f4;padding:10px;font-size:13px}
+#updateStatus{color:#125643;margin-top:8px}.entry{border-top:1px solid #dbe3de;padding:9px 0}
+.entry button:first-child{text-align:left;flex:1;overflow-wrap:anywhere}
+#intro{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+#intro small{margin-left:auto}#try{color:#12654d;background:#e5f3ea;border-color:#c9e4d7}
+#viewer{display:grid;grid-template-columns:minmax(0,1fr) 265px;gap:20px;margin:16px 0}
+#preview{width:100%;aspect-ratio:16/9;border:1px solid #d9e6df;border-radius:9px;background:#f8f9f6}
+#viewtools{display:flex;flex-direction:column;gap:12px;padding:8px 0}
+#viewtools select{width:100%;min-width:0;text-overflow:ellipsis}
+#viewtools button:disabled{opacity:.5;cursor:default}#actions{max-height:210px;overflow:auto}
+@media(max-width:850px){header{height:auto;min-height:82px;flex-wrap:wrap;padding:12px 4%}#viewer{grid-template-columns:1fr}#intro small{margin-left:0}}
+</style>
+<header><strong>OTTO SLIDE</strong><div class="actions"><small id="saved">本机自动保存</small><button class="link" id="new">新建</button><button class="link" id="libraryBtn">历史</button><button class="link" id="aboutBtn">版本与反馈</button><button class="link" id="exit">退出工作台</button></div></header>
+<main><h1>拖入材料，生成演示。</h1><p>把文档、数据和图片放在一起，自动提炼内容，导出可编辑 PPTX 和离线 HTML。</p>
+<div id="intro"><button id="try">试用样稿</button><button class="link" id="resume" hidden></button><small>① 拖入文件　 →　 ② 逐页预览，按需重排　 →　 ③ 下载 PPTX</small></div>
+<fieldset id="form"><section>
+<article><div class="bar"><h2>演示内容</h2><div class="actions"><button id="sample" class="link">载入年度样稿</button><button id="open">导入文件</button><input id="picture" type="file" hidden accept="image/png,image/jpeg,image/webp"><button id="insert">插入图片</button><button id="draft">保存草稿</button></div></div>
+<input id="file" type="file" multiple hidden accept=".pptx,.docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.md,.txt,.csv,.tsv,.json">
+<button id="drop" type="button"><b>拖动文件到这里，或点击选择</b><br><small>Word · Excel · PPTX · PDF · 图片　可一次添加多份</small></button>
+<div id="importState" role="status" hidden></div>
+<details id="legacy" hidden><summary>旧稿资产清单 · 导出前请核对</summary><div id="legacyList" style="white-space:pre-line"></div></details><textarea id="content" aria-label="演示正文" spellcheck="false" placeholder="# 演示标题&#10;部门与日期&#10;&#10;## 第一页标题&#10;每行写一条要点，也可以从 Excel 粘贴表格。&#10;&#10;## 第二页标题&#10;继续写下一部分……"></textarea>
+<div id="forecast" role="status">可以直接粘贴正文。用「## 」标记每页的标题。</div>
+<details id="changes" hidden><summary>核对提炼内容和原句</summary><div id="edits"></div></details>
+<details><summary>排版提示与支持的格式</summary><p>支持 UTF-8 的 Markdown、纯文本以及工作台导出的 project.json、共享 deck.json（有配图时请一起选中所引用的图片）。直接粘贴中文正文，自动识别常见标题和中文章节编号。也可以用 # 写总标题，## 写页标题。每个标题后可以先写一句结论，再放表格或“名称：数值”。在标题下插入图片或粘贴截图，图片标记下方填写说明。可以直接粘贴 Excel 的 2 至 24 列单行单元格，首行为列名，宽表自动重复首列。含图草稿最大 32 MB。同单位数值会自动比较。仅有需求时生成待补提纲。</p></details></article>
+<aside><h2>制作设置</h2>
+<label for="brief">演示需求</label><input id="brief" placeholder="例如，年终述职，不要转场，页内动效轻一点" maxlength="512">
+<label for="theme">设计风格</label><select id="theme"><option>自动</option></select>
+<div><label for="density">信息密度</label><select id="density"><option>自动</option><option>精简</option><option>标准</option><option>详细</option></select></div>
+<div class="two"><div><label for="transition">转场</label><select id="transition"><option>自动</option><option>无</option><option>轻量</option><option>标准</option><option>增强</option><option>淡入淡出</option><option>推入</option></select></div>
+<div><label for="motion">页内动效</label><select id="motion"><option>自动</option><option>无</option><option>轻量</option><option>标准</option><option>增强</option></select></div></div>
+<label><input id="direct" type="checkbox" checked>拖入后直接生成</label>
+<label><input id="charts" type="checkbox" checked>为可比较的数据自动配图表</label>
+<label><input id="full_text" type="checkbox">正文保留全部原句</label>
+<small>默认提炼长段落，全文随演讲者备注导出。分享文件时请留意备注内容。</small>
+<label><input id="compare" type="checkbox">同一份内容对比三种设计</label>
+<details><summary>品牌与偏好</summary><label for="name">公司或团队</label><input id="name" maxlength="18">
+<div class="two"><div><label for="accent">品牌色</label><input id="accent" placeholder="#006B54" maxlength="7"></div>
+<div><label for="font">本机字体</label><input id="font" placeholder="Microsoft YaHei"></div></div>
+<label for="footer">页脚</label><input id="footer" maxlength="40">
+<label><input id="remember" type="checkbox">保存所选风格、密度、转场、页内动效和品牌</label><button class="link" id="reset">清除已保存的设置</button></details>
+<label for="preset">交付体积</label><select id="preset"><option value="standard">标准</option><option value="light">轻量 · 静态底图</option><option value="creative">创意 · 保留循环动图</option></select>
+<button id="make" class="primary">快速预览</button>
+<button id="deliver">直接导出 PPTX</button>
+<small>每次生成都会新建文件夹，保留原稿和项目文件。可随时导入项目继续编辑。空闲 30 分钟后关闭服务，离开前请保存草稿。</small>
+</aside></section></fieldset>
+<div id="result" hidden><h2 id="heading">正在排版</h2><progress id="progress"></progress><button id="cancel" hidden>取消任务</button><p id="status" role="status"></p><div id="viewer" hidden><iframe id="preview" title="本页预览"></iframe><div id="viewtools">
+<h2>逐页预览</h2><select id="styleSelect" aria-label="预览主题"></select><select id="pageSelect" aria-label="选择幻灯片"></select>
+<div class="two"><button id="previous">上一页</button><button id="following">下一页</button></div>
+<button id="layout">换个版式</button>
+<details><summary>局部改稿与校对</summary>
+<select id="operation" aria-label="局部改稿">
+<option value="tighten">精简正文，细节进备注</option><option value="split">拆成两页</option><option value="merge">合并下一页</option><option value="enrich">放大正文层级</option>
+<option value="replace-image">替换图片</option><option value="chart-to-table">图表转表格</option><option value="table-to-chart">表格转图表</option>
+<option value="emphasize-metric">突出数字</option><option value="lock">锁定本页</option><option value="unlock">解锁本页</option><option value="lock-others">只改本页，锁定其余页</option></select>
+<input id="metricInput" hidden placeholder="原文数字（默认第一项）"><select id="imageRef" hidden aria-label="选择要替换的图片"></select>
+<input hidden type="file" id="substitute" accept=".jpg,.jpeg,.png">
+<button id="revise">应用改稿</button>
+<button id="proof">进入本页校对</button><button id="rewrite" hidden>回写校对并预览</button>
+<small>绑定数据请在数据源中修改。改稿会转为共享项目，原版本仍可从本机项目恢复。</small></details>
+<small id="revision" style="white-space:pre-line" role="status"></small><small id="bounds" role="status"></small>
+<small>仅调整所选页，保留主题和原始数据。多套对比时，该页选择同步应用到各套设计。</small>
+<small id="pending" hidden>预览有修改，另存后会重新检查并导出完整演示。</small>
+<button id="apply" class="primary" hidden>导出 PPTX</button></div></div><div id="links"></div><details id="review" hidden><summary id="verdict"></summary><div id="actions" style="white-space:pre-line;line-height:1.9;margin-top:10px;font-size:14px"></div></details></div></main>
+<dialog id="library">
+<div class="bar"><h2>本机项目</h2><button class="link" data-close>关闭</button></div>
+<p>恢复后可以继续修改。再次生成会保留之前的导出。</p>
+<label><input id="autosave" type="checkbox" checked>自动保存编辑中的草稿到本机</label>
+<div id="historyList"></div></dialog>
+<dialog id="about">
+<div class="bar"><h2>版本与反馈</h2><button class="link" data-close>关闭</button></div>
+<p id="versionInfo"></p>
+<h3>离线更新</h3><p>选择从发布者处取得的 ZIP，检查版本和文件完整性。校验不能验证发布者身份。软件不会自动安装或运行新程序。</p>
+<button id="inspect">检查更新包</button> <input id="updateFile" type="file" accept=".zip" hidden>
+<button id="stage" hidden>解压新版</button><div id="updateStatus" role="status"></div>
+<details open><summary>反馈与匿名问题报告</summary>
+<label for="issue">遇到的问题</label>
+<select id="issue"><option>导入与识别</option><option>重点提炼</option><option>排版和图表</option><option>导出失败</option><option>功能建议</option></select>
+<label><input type="checkbox" id="anon" checked>匿名诊断，仅含版本、问题分类、错误代码、页数和导出模式</label>
+<textarea id="comment" hidden maxlength="1200" placeholder="复现步骤、实际表现、期望效果。请勿填写敏感信息。"></textarea>
+<pre id="reportText"></pre><small>下方按钮只保存本地文件，不上传材料。请通过获取软件的渠道交给发布者。</small>
+<div class="actions"><button id="downloadReport" class="primary">导出报告</button><button id="copyReport">复制内容</button></div></details>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const textKeys=['brief','content','density','theme','motion','transition'],brandKeys=['name','accent','font','footer'];
+function values(keys){return Object.fromEntries(keys.map(k=>[k,$(k).value]))}
+let pictures={},manifest=[],originalOutline='';
+function showManifest(){
+ $('legacy').hidden=!manifest.length;
+ $('legacyList').textContent=manifest.map(m=>m.file+' · 第 '+m.slide_number+' 页\n保留 '+JSON.stringify(m.preserved)+'　转换 '+JSON.stringify(m.converted)+'\n未恢复 '+(m.not_recovered.join('、')||'无')+'\n'+m.needs_review.join('。')).join('\n\n')
+}
+let identities=[],sharedDeck=null,uploads={},deckID=null,previewID=null,variants={},output=null,active=0,designIndex=0,dirty=false,saver,saveQueue=Promise.resolve(),errorCode='NONE',busy=false;
+const draftID=()=> 'draft-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+let projectID=draftID();
+function downloadJSON(name,data){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+function markChanged(){
+ if($("content").value.trim())$("resume").hidden=true;
+ if(!options)return;
+ clearTimeout(saver);dirty=true;
+ if(!$('autosave').checked){$('saved').textContent='自动保存已关闭';return}
+ $('saved').textContent='有未保存的修改';
+ saver=setTimeout(saveNow,850)
+}
+async function saveNow(){
+ clearTimeout(saver);
+ if(!dirty||!$('autosave').checked)return saveQueue;
+ const id=projectID,project=read();
+ if(!project.content.trim()&&!project.brief.trim()){dirty=false;$('saved').textContent='本机自动保存';return saveQueue}
+ dirty=false;
+ saveQueue=saveQueue.then(()=>post('save',{id,project})).then(()=>{
+  if(id===projectID&&!dirty)$('saved').textContent='已保存到本机 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+  return true
+ }).catch(()=>{if(id===projectID){dirty=true;$('saved').textContent='保存失败，请下载草稿'}return false});
+ return saveQueue
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+window.addEventListener('beforeunload',e=>{if(dirty&&($('content').value.trim()||$('brief').value.trim())){e.preventDefault();e.returnValue=''}});
+async function replaceProject(obj){
+ if(busy)return false;
+ if((dirty&&!$('autosave').checked||await saveNow()===false)&&!confirm('草稿尚未保存，仍要切换吗？'))return false;
+ projectID=draftID();dirty=false;$('result').hidden=true;$('importState').hidden=true;$('resume').hidden=true;output=null;
+ load(obj);$('saved').textContent=$('autosave').checked?'本机自动保存':'自动保存已关闭';return true
+}
+async function restore(row){
+ if(busy)return;
+ try{
+  const project=await post('restore',{id:row.id});
+  if(await replaceProject(project)){
+   if(row.draft)projectID=row.id;
+   $('library').close();$('saved').textContent='已恢复 '+row.time;$('content').focus()
+  }
+ }catch(e){alert(e.message)}
+}
+async function historyList(show){
+ const list=$('historyList');list.replaceChildren();$('resume').hidden=true;
+ if(show&&!$('library').open)$('library').showModal();
+ try{
+  const resp=await fetch('recent');const rows=await resp.json();
+  if(!rows.length){list.textContent='还没有本机项目。编辑内容后会自动保存。';return}
+  const previous=rows.find(r=>r.draft);
+  if(previous&&!$('content').value.trim()){
+    $('resume').textContent='恢复上次草稿 · '+previous.title.slice(0,19);$('resume').hidden=false;$('resume').onclick=()=>restore(previous)
+  }
+  for(const row of rows){
+    const div=document.createElement('div');div.className='bar entry';
+    const btn=document.createElement('button');btn.className='link';btn.textContent=(row.draft?'草稿　':'导出　')+row.title;btn.onclick=()=>restore(row);
+    const time=document.createElement('small');time.textContent=row.time;
+    div.append(btn,time);
+    if(row.draft){
+      const del=document.createElement('button');del.textContent='删除';del.className='link';
+      del.onclick=async()=>{if(!confirm('仅删除这份自动草稿？已导出的版本不受影响。'))return;
+       try{await post('forget-draft',{id:row.id});if(projectID===row.id){projectID=draftID();$('saved').textContent='草稿已删除'}await historyList(true)}catch(e){alert(e.message)}};
+      div.append(del)
+    }
+    list.append(div)
+  }
+ }catch(e){list.textContent='无法读取本机历史，请重新打开工作台。'}
+}
+$('autosave').onchange=async()=>{
+ if($('autosave').checked)markChanged();else{clearTimeout(saver);$('saved').textContent='自动保存已关闭'}
+ await post('preferences',{autosave:$('autosave').checked}).catch(e=>alert(e.message))
+};
+$('libraryBtn').onclick=async()=>{await saveNow();historyList(true)};
+$('new').onclick=()=>replaceProject({content:'',brief:'',theme:'自动',density:'自动',motion:'自动',...options.saved});
+$('try').onclick=async()=>{if(busy)return;
+ if(await replaceProject({content:options.sample,brief:'年终述职',theme:'swiss',density:'标准',motion:'轻量',brand:{name:'禾间零售',footer:'运营中心　 /　 示例数据 · 全年预计'}})){
+ markChanged();await $('make').onclick()}
+};
+document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>btn.closest('dialog').close());
+function reportObject(){
+ const info={version:options?.version||'unknown',category:$('issue').value,code:errorCode,pages:output?.count||0,mode:output?.checks.map(c=>c.mode)||[]};
+ if(!$('anon').checked)info.feedback=$('comment').value;
+ return info
+}
+function refreshReport(){$('comment').hidden=$('anon').checked;$('reportText').textContent=JSON.stringify(reportObject(),null,2)}
+$('aboutBtn').onclick=()=>{refreshReport();$('about').showModal()};
+for(const id of ['anon','issue','comment'])$(id).oninput=refreshReport;
+$('downloadReport').onclick=()=>downloadJSON('OttoSlide-反馈.json',reportObject());
+$('copyReport').onclick=async()=>{try{await navigator.clipboard.writeText($('reportText').textContent);$('copyReport').textContent='已复制';setTimeout(()=>$('copyReport').textContent='复制内容',1500)}catch{alert('可用导出报告保存本地文件。')}};
+$('inspect').onclick=()=>$('updateFile').click();
+async function checkZip(f,stage=false){
+ const note=$('updateStatus'),button=$('stage');
+ button.hidden=true;button.onclick=null;$('inspect').disabled=true;
+ note.textContent=stage?'正在解压…':'正在核对文件…';
+ try{
+  if(f.size>200000000)throw Error('请选择 200 MB 以内的 ZIP。');
+  const res=await fetch(stage?'stage':'update',{method:'POST',headers:{'Content-Type':'application/zip'},body:f});
+  const r=await res.json();if(!res.ok)throw Error(r.error);
+  if(stage){note.textContent='已解压到 '+r.folder+' 。保存草稿并退出旧版后，打开该目录中的 OttoSlide.exe。';return}
+  note.textContent='文件校验通过 · '+r.version+'　'+(r.newer?'有更新，可解压至独立目录。原有程序和项目将保留。':r.identical?'和当前版本相同。':'此包早于当前版本，不建议降级。');
+  if(r.newer){
+   button.hidden=false;button.onclick=()=>{if(confirm('仅解压来自可信发布者的程序。确认将 '+r.version+' 解压到本机项目目录下的 versions 文件夹？'))checkZip(f,true)}
+  }
+ }catch(err){note.textContent=err.message}finally{$('inspect').disabled=false}
+}
+$('updateFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)checkZip(f)};
+const frame=$('preview');
+const changed=()=>output&&output.pages.some(p=>!!variants[p.id]!==p.alternate);
+function paint(){
+ if(!output)return;
+ const refs=output.pages[active].image_refs||[];
+ $('imageRef').replaceChildren(...refs.map((ref,i)=>new Option('图片 '+(i+1),ref)));
+ const page=output.pages[active],alt=!!variants[page.id]!==page.alternate;
+ $('previous').disabled=active===0;$('following').disabled=active===output.count-1;
+ $('pageSelect').selectedIndex=active;$('layout').textContent=alt?'撤销本页调整':'换个版式';
+ $('layout').disabled=page.locked;
+ $('layout').title=page.locked?'此页已锁定，请在项目中解锁':'';
+ $('apply').hidden=output.stage!=='fast_preview'&&!changed();$('links').hidden=!!changed();$('pending').hidden=!changed();
+ const doc=frame.contentDocument,win=frame.contentWindow;
+ if(!doc||!win?.deckApi)return;
+ const slide=doc.querySelectorAll('.slide')[active];if(!slide)return;
+ if(alt!==!!slide._alt){
+  if(alt){
+    slide._original=Array.from(slide.childNodes);
+    slide.innerHTML=output.alternatives[output.checks[designIndex].theme][active];
+    slide._alt=true
+  }else{slide.replaceChildren(...slide._original);slide._alt=false}
+ }
+ win.deckApi.goTo(active+1,{instant:true,revealAll:true});win.deckApi.settle();
+ const check=()=>{
+  if(!slide.classList.contains('is-active'))return;
+  const rect=slide.getBoundingClientRect();
+  const overflow=[...slide.querySelectorAll('p,h1,h2,img:not(.creative-art),table')].some(el=>{
+   const box=el.getBoundingClientRect();
+   return box.left<rect.left-1||box.top<rect.top-1||box.right>rect.right+1||box.bottom>rect.bottom+1||el.scrollWidth>el.clientWidth+2
+  });
+  $('bounds').className=overflow?'error':'';
+  $('bounds').textContent=overflow?'本页可能越界，建议换版或缩短文字。':output.stage==='fast_preview'?'当前页边界正常，导出时校准全稿。':'已完成导出校准。'
+ };
+ requestAnimationFrame(check);doc.fonts.ready.then(check)
+}
+function loadViewer(){
+ const r=output;const path=r.base+(r.checks.length>1?r.checks[designIndex].theme+'/':'')+'index.html';
+ frame.onload=()=>{if(r===output)paint()};frame.src=path+'?embed=1';
+}
+function view(r,idx=0,style=0){
+ $('rewrite').hidden=true;$('proof').textContent="进入本页校对";
+ identities=r.identities;deckID=r.project_id;previewID=r.stage==='fast_preview'?r.folder:null;
+ variants=Object.fromEntries(r.pages.filter(p=>p.alternate).map(p=>[p.id,true]));
+ output=r;active=Math.max(0,Math.min(r.count-1,idx));designIndex=Math.min(style,r.names.length-1);
+ $('viewer').hidden=false;$('styleSelect').hidden=r.names.length===1;
+ $('styleSelect').replaceChildren(...r.names.map(label=>new Option(label)));
+ $('styleSelect').selectedIndex=designIndex;
+ $('pageSelect').replaceChildren(...r.pages.map((p,i)=>new Option((i+1)+' / '+r.count+'　'+p.title)));
+ $('pageSelect').selectedIndex=active;
+ $('apply').hidden=true;$('pending').hidden=true;$('links').hidden=false;
+ loadViewer()
+}
+$('styleSelect').onchange=e=>{$('rewrite').hidden=true;$('proof').textContent='进入本页校对';designIndex=e.target.selectedIndex;loadViewer()};
+$('pageSelect').onchange=e=>{active=e.target.selectedIndex;paint()};
+$('previous').onclick=()=>{if(active>0){active--;paint()}};
+$('following').onclick=()=>{if(active+1<output.count){active++;paint()}};
+$('layout').onclick=()=>{
+ if(!output)return;
+ const id=output.pages[active].id;
+ variants[id]=!variants[id];
+ markChanged();paint()
+};
+$('apply').onclick=()=>generateCurrent(active,designIndex,true);
+$('viewer').addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowLeft')$('previous').click();
+ if(e.key==='ArrowRight')$('following').click()
+});
+async function addPicture(file){
+ if(!file)return;
+ const editor=$('content'),pos=editor.selectionStart;
+ try{
+ if(file.size>23000000)throw Error('图片过大，请先压缩。');
+ const marker='【插图 '+crypto.getRandomValues(new Uint32Array(2)).join('')+'】';
+ const reader=new FileReader();
+ const url=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('图片读取失败'));reader.readAsDataURL(file)});
+ if(JSON.stringify(read()).length+url.length>31500000)throw Error('图片总量过大，请先压缩。');
+ pictures[marker]=url;
+ const start=pos>0&&editor.value[pos-1]!=='\n'?'\n':'';
+ editor.setRangeText(start+marker+'\n',pos,pos,'end');editor.focus();forecast();markChanged()
+ }catch(e){alert(e.message)}
+}
+$('insert').onclick=()=>$('picture').click();
+$('picture').onchange=e=>{addPicture(e.target.files[0]);e.target.value=''};
+$('content').onpaste=e=>{
+ const item=Array.from(e.clipboardData.files).find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
+ if(item&&!e.clipboardData.getData('text/plain')){e.preventDefault();addPicture(item)}
+};
+function read(){
+ const used=new Set($('content').value.split(/\r?\n/).map(s=>s.trim()));
+ const images=Object.fromEntries(Object.entries(pictures).filter(([k])=>used.has(k)));
+ return {content:$('content').value,...values(textKeys),size_preset:$('preset').value,auto_charts:$('charts').checked,full_text:$('full_text').checked,brand:values(brandKeys),compare:$('compare').checked,remember:$('remember').checked,project_id:deckID,preview_id:previewID,identities,variants:{...variants},deck:sharedDeck,uploads,conservation_manifest:manifest,original_outline:originalOutline,images}}
+async function post(path,data={}){
+ let res,reply;
+ try{
+  res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  reply=await res.json()
+ }catch{
+  errorCode='SESSION';throw Error('无法连接本机工作台。请先点「保存草稿」下载 JSON，再重启工作台并拖入草稿。')
+ }
+ if(!res.ok){errorCode=reply.code||'REQUEST';throw Error(reply.error||'会话已失效，请重新打开工作台。')}return reply
+}
+let last=0,timer,options;
+function forecast(){
+ const seq=++last;clearTimeout(timer);
+ $('changes').hidden=true;$('edits').replaceChildren();
+ if(output&&!busy){$('result').hidden=true;output=null}
+ $('make').textContent=$('compare').checked?'快速预览多个方案':'快速预览';
+ if(!$('content').value.trim()&&!$('brief').value.trim()){$('forecast').textContent='粘贴正文，或载入样稿查看完整效果。';return}
+ timer=setTimeout(async()=>{try{const snap=read();const p=await post('plan',{...snap,images:Object.fromEntries(Object.keys(snap.images).map(k=>[k,true])),uploads:Object.fromEntries(Object.keys(snap.uploads||{}).map(k=>[k,true]))});if(seq!==last)return;
+ $('changes').hidden=!p.edits.length;
+ for(const edit of p.edits){
+  const row=document.createElement('section');
+  for(const [tag,copy] of [['strong','第 '+edit.number+' 页　'+edit.title],['p',edit.shown],['small','备注原文　'+edit.original]]){
+   const node=document.createElement(tag);node.textContent=copy;row.append(node)
+  }
+  $('edits').append(row)
+ }
+ $('forecast').textContent=[p.scene,p.name,p.count+' 页',p.scaffold?'提纲待补充':p.condensed?p.condensed+' 页已提炼，原文在备注':'预计分页'].join('　·　')}
+ catch(e){if(seq===last)$('forecast').textContent=e.message}},280)
+}
+function load(obj){
+ if(typeof obj.content==='string'){
+  originalOutline=obj.original_outline||'';manifest=obj.conservation_manifest||[];showManifest();
+  $('preset').value=obj.size_preset||obj.deck?.intent?.size_preset||'standard';
+  sharedDeck=obj.deck||null;uploads=obj.uploads||{};identities=obj.identities||[];deckID=obj.project_id||sharedDeck?.project_id||null;previewID=null;
+  $('content').readOnly=!!sharedDeck;$('insert').disabled=!!sharedDeck;
+  if(sharedDeck){
+   const t=sharedDeck.theme;
+   obj={...obj,theme:obj.theme||t.key||'consult',brand:obj.brand||t.brand||{},motion:obj.motion||t.motion,
+    transition:obj.transition||t.transition,density:obj.density||t.density,
+    content:'共享项目 · '+sharedDeck.title+'（可在预览区逐页改稿）\n\n'+sharedDeck.pages.map((p,i)=>(i+1)+'　'+p.headline).join('\n')}
+  }
+ }
+ $('transition').value=obj.transition||obj.motion||'自动';
+ if(typeof obj.content==='string'){variants={...(obj.variants||{})};pictures=obj.images||{};$('charts').checked=obj.auto_charts!==false}
+ $("full_text").checked=obj.full_text===true;
+ for(const k of textKeys)if(typeof obj[k]==='string'){$(k).value=obj[k];if($(k).tagName==='SELECT'&&!$(k).value)$(k).selectedIndex=0}
+ for(const k of brandKeys)$(k).value=typeof obj.brand?.[k]==='string'?obj.brand[k]:'';
+ $('compare').checked=obj.compare===true;$('remember').checked=false;forecast()
+}
+$('form').oninput=e=>{if(e.target.type==='file'||e.target.id==='direct')return;previewID=null;forecast();markChanged()};
+$('draft').onclick=()=>{
+ const draft=read();draft.remember=false;
+ const uri=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=uri;a.download='Otto-草稿.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(uri),30000);
+};
+setInterval(()=>{if(!document.hidden)fetch('ping').catch(()=>{})},120000);
+$('open').onclick=()=>$('file').click();
+$('drop').onclick=()=>$('file').click();
+function encodeFile(file){
+ return new Promise((resolve,reject)=>{
+  const r=new FileReader();
+  r.onerror=()=>reject(Error(file.name+' 无法读取。'));
+  r.onload=()=>resolve({name:file.name,data:r.result.split(',')[1]});
+  r.readAsDataURL(file)
+ })
+}
+async function importFiles(list){
+ const files=Array.from(list),status=$('importState');
+ if(!files.length||$('form').disabled)return;
+ $('result').hidden=true;status.hidden=false;status.className='';status.textContent='正在本机读取 '+files.length+' 份材料…';
+ const locked=['try','new','libraryBtn','exit','resume','form'];
+ for(const k of locked)$(k).disabled=true;
+ let generate=false;
+ try{
+  const json=files.filter(f=>/\.json$/i.test(f.name));
+  if(json.length){
+   if(json.length!==1||json[0].size>32000000)throw Error('请单独导入一份不超过 32 MB 的项目草稿。');
+   let data=JSON.parse(await json[0].text());
+   if(data?.schema_version){
+    const blobs=await Promise.all(files.filter(f=>f!==json[0]).map(encodeFile));
+    const project={deck:data,uploads:Object.fromEntries(blobs.map(item=>[item.name,item.data]))};
+    await post('plan',project);
+    data={...project,content:data.title,variants:Object.fromEntries(data.pages.filter(p=>p.alternate).map(p=>[p.id,true]))}
+   }
+   if(typeof data?.content!=='string')throw Error('请选择 deck.json 或工作台导出的 project.json');
+   if(!$('content').value.trim()||confirm('用草稿替换当前编辑区内容和设置？')){if(await replaceProject(data))markChanged()}
+   status.hidden=true;return
+  }
+  if(sharedDeck)throw Error('请先新建项目，或选择另一份 deck.json。');
+  if(files.length>20||files.reduce((n,f)=>n+f.size,0)>23500000)throw Error('单批最多 20 份、共 23 MB，请分批导入。');
+  const encoded=await Promise.all(files.map(encodeFile));
+  $('result').hidden=false;$('viewer').hidden=true;$('links').hidden=true;$('review').hidden=true;
+  $('heading').textContent='导入材料';$('status').textContent='正在读取文件…';$('cancel').hidden=false;
+  const poll=setInterval(async()=>{try{
+   const job=await (await fetch('progress')).json();
+   if(job.running)$('status').textContent=job.stage
+  }catch{}},300);
+  let result;
+  try{result=await post('import',{files:encoded})}
+  finally{clearInterval(poll);$('cancel').hidden=true;$('result').hidden=true}
+  const current=read();
+  const prefix=current.content.trimEnd();
+  const body=prefix?prefix+'\n\n'+result.content.replace(/^# /,'## '):result.content;
+  const images={...current.images,...result.images};
+  if(body.length>40000||new Blob([JSON.stringify({...current,content:body,images})]).size>31900000)throw Error('合并内容过多，请分批制作。');
+  manifest.push(...(result.conservation_manifest||[]));showManifest();
+  if(result.conservation_manifest?.length)$('legacy').open=true;
+  pictures=images;$('content').value=body;
+  status.textContent=(prefix?'已追加 ':'已导入 ')+files.map(f=>f.name).join('、')+'\n'+result.warnings.join('\n');
+  forecast();markChanged();generate=$('direct').checked&&!result.conservation_manifest?.length
+ }catch(err){status.className='error';status.textContent=err.message+'　原有内容已保留。'}
+ finally{for(const k of locked)$(k).disabled=false}
+ if(generate)await $('deliver').onclick()
+}
+$('file').onchange=e=>{importFiles(e.target.files);e.target.value=''};
+window.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();document.body.classList.add('drag')}});
+window.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+window.addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();document.body.classList.remove('drag');importFiles(e.dataTransfer.files)});
+$('sample').onclick=async()=>{
+ if($('content').value.trim()&&!confirm('用样稿替换编辑区及本次设置？已保存的偏好会保留。'))return;
+ $('importState').hidden=true;if(await replaceProject({content:options.sample,brief:'年终述职',theme:'自动',density:'标准',motion:'轻量',compare:true,brand:{name:'禾间零售',footer:'运营中心　 /　 示例数据 · 全年预计'}}))markChanged()
+};
+$('reset').onclick=async()=>{if(confirm('清除本机工作台保存的偏好？正文和导出文件会保留。')){try{await post('reset');options.saved={};load({theme:'自动',motion:'自动',density:'自动'})}catch(e){alert(e.message)}}};
+function link(text,url,download=false){
+ const a=document.createElement('a');a.textContent=text;a.href=url;a.className='btn'+(download?'':' primary');
+ if(download)a.download=download;else{a.target='_blank';a.rel='noopener'}$('links').append(a)
+}
+$('make').onclick=()=>generateCurrent();
+$('deliver').onclick=()=>generateCurrent(0,0,true);
+$('cancel').onclick=async()=>{try{await post('cancel');$('status').textContent='正在取消，请稍候…'}catch(e){$('status').textContent=e.message}};
+$('operation').onchange=()=>{
+ $('metricInput').hidden=$('operation').value!=='emphasize-metric';
+ $('imageRef').hidden=$('operation').value!=='replace-image'
+};
+$('proof').onclick=()=>{
+ const api=frame.contentWindow?.deckApi;
+ if(!api)return;
+ const on=api.toggleEditMode();
+ $('revision').textContent=on?'点击文字修改。图表数字和派生标注请在数据源中修改。':'';
+ $('rewrite').hidden=!on;$('proof').textContent=on?'退出校对':'进入本页校对'
+};
+async function revisePage(endpoint,image){
+ if(!output||busy)return;
+ if(image&&image.size>23000000){$('revision').textContent='图片过大，请先压缩至 23 MB 以内。';return}
+ busy=true;
+ const idx=active,style=designIndex;
+ const locked=['try','new','libraryBtn','exit','form','revise','rewrite'];
+ for(const k of locked)$(k).disabled=true;
+ let shouldRender=false;
+ try{
+  const data={folder:output.folder,page_id:output.pages[idx].id,variants,action:$('operation').value};
+  if(endpoint==='apply-proofread')data.patch=frame.contentWindow.deckApi.proofreadPatch();
+  if(image){data.image=await encodeFile(image);data.ref=$('imageRef').value}
+  if(data.action==='emphasize-metric')data.metric=$('metricInput').value;
+  const r=await post(endpoint,data);
+  const current=read();
+  const labels={content:'内容',layout:'版式',locked:'锁定',unlocked:'解锁',added:'新增',removed:'删除',moved:'移位'};
+  $('revision').textContent='版本差异 · '+r.diff.changed+' 页变化，'+r.diff.unchanged+' 页未变\n'+r.diff.pages.filter(p=>!p.unchanged).map(p=>p.page_id+' '+p.changes.map(k=>labels[k]).join('、')).join('\n');
+  load({...current,deck:r.deck,uploads:r.uploads,original_outline:originalOutline||current.content,
+        variants:Object.fromEntries(r.deck.pages.filter(p=>p.alternate).map(p=>[p.id,true]))});
+  markChanged();shouldRender=true
+ }catch(e){$('revision').textContent=e.message}
+ finally{busy=false;for(const k of locked)$(k).disabled=false}
+ if(shouldRender)await generateCurrent(idx,style,false)
+}
+$('revise').onclick=()=>{if($('operation').value==='replace-image')$('substitute').click();else revisePage('action')};
+$('substitute').onchange=e=>{if(e.target.files[0])revisePage('action',e.target.files[0]);e.target.value=''};
+$('rewrite').onclick=()=>revisePage('apply-proofread');
+async function generateCurrent(idx=0,style=0,deliver=false){
+ if(busy)return;
+ const revising=!!output&&!$('result').hidden&&!$('viewer').hidden&&changed();
+ busy=true;errorCode='NONE';$('viewer').hidden=true;
+ $('try').disabled=true;$('new').disabled=true;$('libraryBtn').disabled=true;
+ await saveNow();
+ const data=read();$('review').hidden=true;$('form').disabled=true;$('exit').disabled=true;$('result').hidden=false;
+ $('heading').textContent='正在排版并检查演示';$('progress').hidden=false;$('links').hidden=true;$('status').className='';
+ $('status').textContent=deliver?'正在校准并导出 PPTX…':'正在生成快速预览…';
+ $('cancel').hidden=false;
+ const poll=setInterval(async()=>{try{
+  const job=await (await fetch('progress')).json();
+  if(busy&&job.running)$('status').textContent=job.stage
+ }catch{}},300);
+ $('result').scrollIntoView({block:'nearest'});
+ try{const r=await post(deliver?'generate':'preview',data);
+ if(data.remember)options.saved={motion:data.motion,transition:data.transition,density:data.density,theme:data.theme,brand:data.brand};
+ $('heading').textContent=(r.scaffold?'提纲已生成，正文待补充':deliver?'已导出':'快速预览')+'　'+r.count+' 页 × '+r.names.length+' 套';
+ $('review').hidden=false;$('verdict').textContent='查看审稿记录　'+r.review.summary;
+ $('actions').textContent=r.review.actions.join('\n')||'未触发自动修正。';
+ const warnings=[...new Set(r.checks.flatMap(c=>c.warnings))];
+ if(!$('importState').hidden&&$('importState').textContent.includes('OCR'))warnings.unshift('含 OCR 识别内容，请核对原图。');
+ $('status').textContent='项目目录　'+r.folder+(warnings.length?'\n'+warnings.join('\n'):'');
+ $('links').replaceChildren();
+ const multi=r.checks.length>1;
+ link(multi?'打开对比':'打开演示',r.base+r.viewer);
+ link('下载 deck.json',r.base+'deck.json','deck.json');
+ if(deliver)r.checks.forEach((c,i)=>link(r.names[i]+' PPTX',r.base+(multi?c.theme+'/':'')+'slides.pptx',r.names[i]+'.pptx'));
+ if(deliver&&r.share_zip){
+  r.checks.forEach((c,i)=>link('对外分享 · '+r.names[i],r.base+(multi?c.theme+'/':'')+'share.zip',r.names[i]+'-share.zip'));
+ }
+ if(deliver&&r.project_zip){
+  link('完整工程（含原稿与备注）',r.base+'project.zip','project.zip')
+ }
+ view(r,idx,style);markChanged()
+ }catch(e){if(revising){$('viewer').hidden=false;paint()}$('heading').textContent='未完成导出';$('status').className='error';$('status').textContent=e.message+'\n编辑区内容已保留。'}
+ finally{clearInterval(poll);$('cancel').hidden=true;busy=false;$('try').disabled=false;$('new').disabled=false;$('libraryBtn').disabled=false;$('progress').hidden=true;$('form').disabled=false;$('exit').disabled=false;$('result').scrollIntoView({block:'nearest'})}
+};
+$('exit').onclick=async()=>{if(confirm('退出工作台并停止本地预览服务？已导出的文件会保留。')){try{if(await saveNow()===false){alert('自动保存失败，请先下载草稿。');return}if(dirty&&!confirm('自动保存已关闭，退出后未保存的内容会丢失。继续退出？'))return;await post('exit');dirty=false;document.querySelector('main').textContent='已退出，可以关闭此标签页。';$('exit').hidden=true}catch(e){alert(e.message)}}};
+for(const k of ['try','new','libraryBtn','form'])$(k).disabled=true;
+fetch('options').then(r=>r.json()).then(r=>{options=r;$('autosave').checked=r.autosave;$('saved').textContent=r.autosave?'本机自动保存':'自动保存已关闭';$('versionInfo').textContent='Otto Slide '+r.version+'　·　Windows 64 位公测版';historyList(false);for(const [key,name] of Object.entries(r.themes))$('theme').add(new Option(name,key));load(r.saved);for(const k of ['try','new','libraryBtn','form'])$(k).disabled=false}).catch(()=>{$('forecast').textContent='请重新启动工作台。'});
+</script></html>

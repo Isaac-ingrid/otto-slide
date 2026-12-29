@@ -14,7 +14,7 @@ DOCS = ROOT / "docs"
 def public_files(names):
     for name in names:
         if any(token in name.lower() for token in
-               ("studio", "pilot", "_imports", ".exe", ".env", "dist/ottoslide")):
+               ("assets/pilot/", "otto-pilot-site/", "package_pilot.py", ".exe", ".env", "dist/ottoslide", ".sqlite", "node_modules")):
             raise ValueError("Private file in public distribution: " + name)
 
 
@@ -48,6 +48,12 @@ def main():
             if report.get("ok") is False or (tool=="deck_project" and report.get("pages")!=12):
                 raise ValueError(f"{tool} smoke failed: {report}")
             print(tool, "OK")
+        subprocess.check_call(
+            [sys.executable, "-S", "-X", "utf8", "-c",
+             "import sys; sys.path.insert(0, 'scripts'); import studio, _imports"],
+            cwd=skill,
+        )
+        print("studio + _imports OK")
         print(len(paths), "files,", archive.stat().st_size, "bytes,", digest)
 
 
