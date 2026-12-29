@@ -1,12 +1,17 @@
 """Build a portable Skill from committed files. Requires Git and FFmpeg."""
 import argparse
 import hashlib
+import json
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from _build_info import snapshot_info
+
 NOTE = """
 ## 轻量版
 
@@ -37,10 +42,13 @@ def encode(path, data):
 
 def build(src, output):
     # Avoid pulling private files from a dirty checkout.
+    commit = subprocess.check_output(["git", "rev-parse", "--verify", src + "^{commit}"],
+                                     cwd=ROOT, text=True).strip()
+    runtime = {}
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = Path(tmp) / 'snapshot.zip'
         subprocess.run(['git', 'archive', '--format=zip', '-o', str(snapshot),
-                        src, '--', 'SKILL.md', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'scripts', 'assets', 'references'],
+                        commit, '--', 'SKILL.md', 'LICENSE', 'THIRD_PARTY_LICENSES.txt', 'scripts', 'assets', 'references'],
                        check=True, cwd=ROOT)
         output.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(snapshot) as z, zipfile.ZipFile(output, 'w') as out:
@@ -64,7 +72,11 @@ def build(src, output):
                     data += NOTE.encode()
                 if path.suffix in ('.png', '.jpg') and len(data) > 12000:
                     data = encode(path, data)
+                if name == 'SKILL.md' or (path.parent == Path('scripts') and path.suffix == '.py'):
+                    runtime[name] = data
                 add(name, data)
+            info = dict(snapshot_info(runtime), edition='public-lite', source_commit=commit)
+            add('build-info.json', json.dumps(info, sort_keys=True, indent=2).encode())
             add('README.md', ('# otto-slide\n\n[中文安装与试做](https://isaac-ingrid.github.io/otto-slide/)\n' + NOTE).encode())
     print(output, output.stat().st_size, hashlib.sha256(output.read_bytes()).hexdigest())
 

@@ -36,7 +36,16 @@ def digest(value):
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
-def identify(pages, choices, previous=()):
+class LockedConflict(ValueError):
+    field = "locked_conflicts"
+
+    def __init__(self, conflicts):
+        self.locked_conflicts = conflicts
+        self.page_id = conflicts[0]["page_id"]
+        super().__init__("locked_conflicts，页面已锁定，请先解锁：" + json.dumps(conflicts, ensure_ascii=False))
+
+
+def identify(pages, choices, previous=(), *, defer_lock_check=False):
     """Match unchanged pages first, then titles, then edits in the same slot."""
     import secrets
     old = list(previous)
@@ -64,6 +73,22 @@ def identify(pages, choices, previous=()):
                 q=min(candidates)[2]
                 assigned[i]=q
                 used.add(q["page_id"])
+    conflicts=[]
+    for q in old:
+        if defer_lock_check or not q.get("locked"):
+            continue
+        current=next((pages[i] for i,prior in assigned.items() if prior["page_id"]==q["page_id"]),None)
+        if current is None:
+            changed=["deleted"]
+        else:
+            changed=[key for key in ("layout","title","lines","note","second","source","image")
+                     if key in q and q.get(key)!=current.get(key)]
+            if not changed and "lines" not in q and q.get("match_digest",current["match_digest"])!=current["match_digest"]:
+                changed=["content"]
+        if changed:
+            conflicts.append(dict(page_id=q["page_id"],title=q["title"],fields=changed))
+    if conflicts:
+        raise LockedConflict(conflicts)
     reserved=used | {p["page_id"] for p in old}
     for i,p in enumerate(pages):
         prior=assigned.get(i,{})
@@ -77,10 +102,11 @@ def identify(pages, choices, previous=()):
         if locked:
             alt=prior.get("alternate",False)
         if prior and prior["layout"]!=p["layout"]:
-            if locked:
-                raise ValueError(f"第 {i+1} 页「{p['title']}」已锁定，内容结构改变，请先解锁。")
-            alt,override=False,None
-            p.setdefault("fixes",[]).append("内容结构变化，已重新选择适用版式")
+            if locked and not defer_lock_check:
+                raise LockedConflict([dict(page_id=key,title=p["title"],fields=["layout"])])
+            alt=False
+            # Preserve explicit author overrides; validation will reject incompatible ones.
+            p.setdefault("fixes",[]).append("内容结构变化，请复核版式")
         p.update(page_id=key,alternate=alt,locked=locked,layout_override=override,
                  _identified_layout=p["layout"],content_digest=digest([p["match_digest"],p.get("source"),p.get("image")]))
         if alt:

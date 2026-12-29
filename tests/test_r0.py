@@ -1,7 +1,6 @@
 """R0 end-to-end boundaries. Browser and Office dependencies remain optional."""
 import base64
 from contextlib import nullcontext, redirect_stdout
-from importlib.util import find_spec
 import io
 import json
 import re
@@ -153,15 +152,15 @@ class Content(unittest.TestCase):
                 if not enabled:
                     self.assertGreaterEqual(layouts.count("table"), 5)
 
-    @unittest.skipUnless(find_spec("PIL"), "local photos require Pillow")
     def test_ordinary_cli_markdown_photo(self):
-        from PIL import Image
+        samples = ROOT/"assets/previews"
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root/"图").mkdir()
             md = root/"outline.md"
             for path in ("图/照片.jpg", "a.png", "b.jpeg"):
-                Image.new("RGB", (16,9)).save(root/path)
+                name = "bowls.png" if path.endswith(".png") else "blue_hour_lighthouse_coastal.jpg"
+                (root/path).write_bytes((samples/name).read_bytes())
                 md.write_text(f"![说明]({path})\n\n现场记录", "utf8")
                 page = self.plan(md)["pages"][1]
                 self.assertEqual(page["layout"], "photo")

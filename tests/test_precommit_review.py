@@ -1,4 +1,4 @@
-"""Regression tests for all pre-commit deep review security, runtime, PPTX, Stage & Studio fixes."""
+"""Regression tests for all pre-commit deep review security, runtime, PPTX, Stage fixes."""
 import base64
 from copy import deepcopy
 from http.client import HTTPConnection
@@ -362,7 +362,7 @@ class DeckProjectChartsAndEditsTests(unittest.TestCase):
             self.assertFalse((root / "media").exists())
 
 
-class PersonalImportsAndStudioTests(unittest.TestCase):
+class PersonalTemplateTests(unittest.TestCase):
     @unittest.skipUnless(find_spec("PIL"), "Pillow required")
     def test_parentheses_filename_exif_orientation_and_hardlink_fallback(self):
         from PIL import Image

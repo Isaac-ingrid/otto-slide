@@ -477,11 +477,11 @@
     }}
 
     body.capture-mode .deck-controls,
-    body.studio-embed .deck-controls,
+    body.stage-embed .deck-controls,
     body.capture-mode .deck-notes-hud,
-    body.studio-embed .deck-notes-hud,
+    body.stage-embed .deck-notes-hud,
     body.capture-mode .deck-overview,
-    body.studio-embed .deck-overview {{
+    body.stage-embed .deck-overview {{
       display: none !important;
     }}
 
@@ -520,7 +520,7 @@
     }}
 
     body.capture-mode .deck-tapzones,
-    body.studio-embed .deck-tapzones {{
+    body.stage-embed .deck-tapzones {{
       display: none !important;
     }}
 
@@ -1493,7 +1493,7 @@
 
       const params = new URLSearchParams(window.location.search);
       const comparing = editionMotion && window.parent !== window && params.has('compare');
-      if (comparing || (window.parent !== window && params.has('embed'))) document.body.classList.add('studio-embed');
+      if (comparing || (window.parent !== window && params.has('embed'))) document.body.classList.add('stage-embed');
       const slideParam = params.get('slide');
       const presenterParam = params.get('presenter');
       if (slideParam !== null) {{
@@ -1564,18 +1564,18 @@
       if (tapPrev) tapPrev.addEventListener('click', (e) => {{
         e.stopPropagation();
         if (Date.now() - lastSwipeAt < 350 || modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         prev();
       }});
       if (tapNext) tapNext.addEventListener('click', (e) => {{
         e.stopPropagation();
         if (Date.now() - lastSwipeAt < 350 || modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         next();
       }});
 
       document.addEventListener('touchstart', (e) => {{
-        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, dialog, .deck-dialog, [contenteditable="true"], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
         touchStartX = e.touches[0].clientX;
@@ -1586,7 +1586,7 @@
       document.addEventListener('touchend', (e) => {{
         if (!touchTracking) return;
         touchTracking = false;
-        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
@@ -1598,7 +1598,7 @@
       }}, {{ passive: true }});
 
       document.addEventListener('keydown', (e) => {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         if (modalOpen()) return;
         if (e.key === 'Escape' && editMode) {{
           e.preventDefault();
@@ -1682,7 +1682,7 @@
 
       document.addEventListener('click', (e) => {{
         if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('studio-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         const lbTarget = (e.altKey || e.ctrlKey || e.metaKey) && e.target && e.target.closest
           ? e.target.closest('.slide.is-active [data-lightbox]')
           : null;

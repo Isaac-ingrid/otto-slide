@@ -15,7 +15,7 @@ import _personal as personal
 import _relations as relations
 from _quick_charts import CHARTS
 from _quick_profile import validate_brand
-from _project_store import atomic_json, digest, identify
+from _project_store import atomic_json, digest, identify, LockedConflict
 
 VERSION = "1.0"
 LAYOUTS = {"cover","focus","rows","columns","split","paired","metric","ledger","bars",
@@ -137,6 +137,9 @@ def validate(deck, *, rehash=None):
     for key in ("intent","theme","assets"):
         if not isinstance(d.get(key),dict):
             raise ProjectError(key,"需要对象")
+    warnings=d.get("request_warnings",[])
+    if not isinstance(warnings,list) or not all(isinstance(w,str) for w in warnings):
+        raise ProjectError("request_warnings","需要告警文本数组")
     intent=d["intent"]={**DEFAULT_INTENT,**d["intent"]}
     for k,choices in (("delivery_mode",("presentation","editable")),("copy_policy",("strict","condense","editorial"))):
         if intent[k] not in choices:
@@ -392,9 +395,26 @@ def expand_tables(doc):
             kind=p["evidence"]["kind"]
             if kind=="summary":
                 new_rec,new_fld=len(rows)-1,len(rows[0])
-                if p["evidence"].get("records")!=new_rec or p["evidence"].get("fields")!=new_fld:
+                old_rec=p["evidence"].get("records")
+                old_fld=p["evidence"].get("fields")
+                # Recognize only the exact legacy generated suffix.
+                suffix=f"共 {old_rec} 条明细"
+                if "auto_summary" not in p and p["headline"].endswith(suffix):
+                    p["auto_summary"]=p["headline"][:-len(suffix)]
+                if old_rec!=new_rec or old_fld!=new_fld:
+                    base=p.get("auto_summary")
+                    if isinstance(base,str) and p["headline"]==base+suffix:
+                        p["headline"]=relations.summary(base,rows)["title"]
+                    else:
+                        stale=[n for n,m in ((old_rec,new_rec),(old_fld,new_fld)) if n is not None and n!=m
+                               and re.search(rf"(?<!\d){re.escape(str(n))}(?!\d)",p["headline"])]
+                        if stale:
+                            p["summary_review"]=stale
                     p["evidence"].update(records=new_rec,fields=new_fld)
                     p["content_digest"]=content_digest(p,assets)
+                if "summary_review" in p and not any(re.search(rf"(?<!\d){re.escape(str(n))}(?!\d)",p["headline"])
+                                                       for n in p["summary_review"]):
+                    del p["summary_review"]
                 groups.setdefault(ref,[])
             if kind=="table" and (len(rows)>6 or sum(max(4,max(map(brief.units,c)))*24+48 for c in zip(*rows))>990):
                 raise ProjectError("dataset_ref","证据表过密，请精简字段或使用摘要与附录",p["id"])
@@ -417,7 +437,7 @@ def expand_tables(doc):
         title=p["headline"]
         info=relations.summary(title,rows)
         p.update(layout="thesis_evidence",role="thesis_evidence",layout_override=None,headline=info["title"],
-                 evidence=info["evidence"],explanation=info["explanation"],action=info["action"])
+                 auto_summary=title,evidence=info["evidence"],explanation=info["explanation"],action=info["action"])
         p["content_digest"]=content_digest(p,assets)
         if ref not in emitted:
             emitted.add(ref)
@@ -436,7 +456,7 @@ def expand_tables(doc):
         if not specs or len({s["cap"] for s in specs})!=1 or [s["index"] for s in specs]!=list(range(expected)):
             raise ProjectError("table_slice","附录不完整、重复或顺序有误，请重新分页 "+ref)
     doc["pages"].extend(extra)
-    if (groups or extra) and "source_tables" not in doc:
+    if groups or extra:
         refs={p["dataset_ref"] for p in doc["pages"] if p.get("dataset_ref")}
         doc["source_tables"]=dict(tables=len(refs),cells=sum(len(r) for ref in refs for r in assets["datasets"][ref]["rows"]))
 
@@ -479,6 +499,26 @@ def bind_digests(doc,root):
             p["content_digest"]=content_digest(p,doc["assets"])
 
 
+def borrowed_photo(doc):
+    from _review import lead_photo
+    pages=doc["pages"]
+    index=lead_photo([dict(layout=p.get("layout_override") or p.get("layout") or kind(p), title=p["headline"],
+                           alternate=p.get("alternate"),lines=page_lines(p)) for p in pages],brief.units)
+    if index is not None:
+        owner=pages[index]
+        ref=image_ids(owner)[0]
+        asset=doc["assets"]["images"][ref]
+        return dict(page_id=owner["id"],image_ref=ref,identity=asset.get("sha256") or asset["path"])
+
+
+def protect_cover(old,new):
+    cover=old["pages"][0]
+    if (cover.get("locked") and (cover.get("layout_override") or cover.get("layout") or cover.get("role"))=="cover"
+            and new["pages"][0].get("locked")
+            and borrowed_photo(old)!=borrowed_photo(new)):
+        raise LockedConflict([dict(page_id=cover["id"],title=cover["headline"],fields=["lead_photo"])])
+
+
 def can_replace_image(doc, page_id, ref=None):
     page=next((p for p in doc["pages"] if p["id"]==page_id),None)
     if page is None:
@@ -489,6 +529,11 @@ def can_replace_image(doc, page_id, ref=None):
     target=ref or next(iter(refs),None)
     if target not in refs:
         raise ProjectError("action","请提供页面已有图片引用与替换图",page_id)
+    if doc["pages"][0].get("locked"):
+        lead=borrowed_photo(doc)
+        if lead and (lead["page_id"],lead["image_ref"])==(page_id,target):
+            cover=doc["pages"][0]
+            raise LockedConflict([dict(page_id=cover["id"],title=cover["headline"],fields=["lead_photo"])])
     return target
 
 
@@ -533,6 +578,7 @@ def patch_page(path, page_id, changes):
         updated_doc=validate(raw,rehash=page_id)
         if any(k in changes for k in ("image_ref","image_refs")):
             bind_digests(updated_doc,path.parent)
+        protect_cover(before,updated_doc)
         atomic_json(path,updated_doc)
         return next(p for p in updated_doc["pages"] if p["id"]==page_id)
     raise ProjectError("page","找不到目标页面",page_id)
@@ -543,11 +589,11 @@ def sha(path):
 
 
 def from_plan(plan, media=None, *, previous=None, brand=None, template=None, project_id=None):
-    """Adapt deterministic Markdown/Studio intake once. Compilers consume structured pages."""
+    """Adapt deterministic Markdown intake once. Compilers consume structured pages."""
     media=media or {}
     pages=plan["pages"]
     if not all(p.get("page_id") for p in pages):
-        identify(pages,{},history(previous) if previous else [])
+        identify(pages,{},history(previous) if previous else [],defer_lock_check=True)
     theme=dict(key=plan["themes"][0],motion=plan["motion"],transition=plan["transition"],
                density=plan["density"],brand={k:v for k,v in (brand or {}).items() if k!="logo"})
     if template:
@@ -557,16 +603,21 @@ def from_plan(plan, media=None, *, previous=None, brand=None, template=None, pro
         assets["images"]["logo"]=dict(path="media/brand.png",sha256=sha(Path(brand["logo"])))
         theme["logo_ref"]="logo"
     doc=dict(schema_version=VERSION,project_id=project_id or "deck-"+secrets.token_hex(10),
-             title=pages[0]["title"],intent=dict(DEFAULT_INTENT,copy_policy="strict" if plan.get("full_text") else "condense"),
+             title=pages[0]["title"],intent=dict(DEFAULT_INTENT),
+             request_warnings=list(plan.get("request_warnings",[])),
              theme=theme,assets=assets,pages=[],scene=plan["scene"],scaffold=plan.get("scaffold",False))
+    if plan.get("full_text") is False:
+        doc["intent"]["copy_policy"]="condense"
     doc["intent"].update(plan.get("intent",{}))
     if "source_tables" in plan:
         doc["source_tables"]=plan["source_tables"]
     if previous:
-        doc.update(project_id=previous["project_id"],intent=previous["intent"],theme=previous["theme"])
+        doc.update(project_id=previous["project_id"],intent=deepcopy(previous["intent"]),theme=previous["theme"])
         if previous["theme"].get("logo_ref"):
             ref=previous["theme"]["logo_ref"]
             assets["images"][ref]=previous["assets"]["images"][ref]
+    if "copy_policy" in plan:
+        doc["intent"]["copy_policy"]=plan["copy_policy"]
     old_pages={p["id"]:p for p in previous["pages"]} if previous else {}
     datasets={}
     for p in pages:
@@ -577,9 +628,29 @@ def from_plan(plan, media=None, *, previous=None, brand=None, template=None, pro
                   headline=p["title"],note=p.get("original_note",p.get("note","")),
                   notes=p.get("source",old.get("notes","")),source_refs=old.get("source_refs",[]),
                   **{k:p.get(k) for k in DESIGN})
+        if old:
+            # Extracted prose is not a new speaker note. Keep author notes alongside it.
+            old_notes=old.get("notes","")
+            if p.get("runs") and old_notes:
+                prior_source=old.get("source_note_digest")
+                prior_auto=(digest(old_notes)==prior_source or
+                            "".join(old_notes.split())=="".join("".join(page_lines(old)).split()))
+                if not prior_auto:
+                    item["notes"]=old_notes
+            for key in ("protected_terms","locked","layout_override","source_refs"):
+                if key in old:
+                    item[key]=deepcopy(old[key])
+        if p.get("runs") and p.get("source"):
+            item["source_note_digest"]=digest(p["source"])
+        if p.get("runs") and "".join(p.get("source","").split())!="".join("".join(p["runs"]).split()):
+            if p["source"] not in item["notes"]:
+                item["notes"]=item["notes"]+"\n"+p["source"]
+            item["condensed_source"]=digest(item["notes"].strip())
         if "role" in p:
             item["role"]=p["role"]
         item.update({k:p[k] for k in relations.FIELDS if k in p and k!="source"})
+        if "auto_summary" in p:
+            item["auto_summary"]=p["auto_summary"]
         if "summary_ref" in p:
             if "summary_rows" in p:
                 ref=datasets[p["summary_ref"]]=old.get("dataset_ref","data-"+pid)
@@ -596,20 +667,59 @@ def from_plan(plan, media=None, *, previous=None, brand=None, template=None, pro
         else:
             item["items"]=p.get("runs",p["lines"])
         if layout=="photo":
+            if "image_marker" in p:
+                item["image_marker"]=p["image_marker"]
             name=p["image"]["file"]
             ref=old.get("image_ref","image-"+pid)
             assets["images"][ref]=dict(path="media/"+name,sha256=sha(media[name]))
             item["image_ref"]=ref
         if "second" in p:
             item["second"]=p["second"]
-        hints={k:p[k] for k in ("peak","limits","columns","continuation","emphasis","creative_spread","reverse") if k in p}
+        hints={k:p[k] for k in ("peak","limits","columns","continuation","emphasis","creative_spread","reverse","ending") if k in p}
         if hints:
             item["hints"]=hints
         if any("结构变化" in message for message in p.get("fixes",[])):
-            item["review"]=["内容结构变化，已重新选择适用版式"]
+            item["review"]=["内容结构变化，请复核版式"]
         item["content_digest"]=p["content_digest"]=content_digest(item,assets)
         doc["pages"].append(item)
+    if previous:
+        check_reimport(previous,doc)
     return validate(doc)
+
+
+def check_reimport(before, after):
+    """Compare matched semantic content including the bytes behind reused IDs."""
+    incoming={p["id"]:p for p in after["pages"]}
+    conflicts=[]
+    for p in before["pages"]:
+        if not p["locked"]:
+            continue
+        q=incoming.get(p["id"])
+        changed=[]
+        if not q:
+            changed=["deleted"]
+        else:
+            for key in (*SEMANTIC,"layout","layout_override","alternate"):
+                if key in ("items","body"):
+                    continue
+                if p.get(key)!=q.get(key) and (p.get(key) or q.get(key)):
+                    changed.append(key)
+            if p.get("source_note_digest") and p["source_note_digest"]!=q.get("source_note_digest"):
+                changed.append("source")
+            if page_lines(p)!=page_lines(q):
+                changed.append("items")
+            if p.get("dataset_ref") and (before["assets"]["datasets"][p["dataset_ref"]]
+                    !=after["assets"]["datasets"].get(q.get("dataset_ref"))):
+                changed.append("dataset")
+            if (p.get("image_marker") and p.get("image_marker")!=q.get("image_marker") or
+                    any(before["assets"]["images"][ref].get("sha256") !=
+                        after["assets"]["images"].get(ref,{}).get("sha256") for ref in image_ids(p))):
+                changed.append("image")
+        if changed:
+            conflicts.append(dict(page_id=p["id"],title=p["headline"],fields=changed))
+    if conflicts:
+        raise LockedConflict(conflicts)
+    protect_cover(before,after)
 
 
 def history(deck):
@@ -619,14 +729,20 @@ def history(deck):
             for p in deck["pages"]]
 
 
-def from_markdown(path,out,request="",existing=None):
+def from_pptx(path,out):
+    from _pptx_import import import_project
+    return import_project(Path(path),Path(out))
+
+
+def from_markdown(path,out,request="",existing=None,copy_policy="strict"):
     if path.resolve()==out.resolve():
         raise ValueError("项目输出不能覆盖原始 Markdown")
     text=path.read_text("utf-8-sig")
     old=load(existing) if existing else None
     plan=brief.route(request,text,density=old["theme"].get("density","自动") if old else "自动",
                      theme=old["theme"]["key"] if old else None)
-    plan.update(auto_charts=True,intent=old["intent"] if old else {},full_text=bool(old and old["intent"]["copy_policy"]=="strict"))
+    plan.update(auto_charts=True,intent=old["intent"] if old else {},
+                full_text=copy_policy!="condense",copy_policy=copy_policy)
     images,media=personal.images(text,path.parent)
     plan["pages"],plan["scaffold"]=brief.paginate(request,text,plan,images)
     doc=from_plan(plan,media,previous=old)
@@ -669,7 +785,8 @@ def to_plan(deck, root=None, compare=False):
                      transition=t.get("transition","自动"),density=t.get("density","标准"),
                      scene=d.get("scene","工作汇报"))
     plan.update(pages=[],project_id=d["project_id"],scaffold=bool(d.get("scaffold")),checks=[],
-                full_text=d["intent"]["copy_policy"]=="strict",brand=t.get("brand",{}))
+                full_text=d["intent"]["copy_policy"]!="condense",copy_policy=d["intent"]["copy_policy"],
+                request_warnings=list(d.get("request_warnings",[])),brand=t.get("brand",{}))
     plan["protected_terms"]=t.get("protected_terms",[])
     if "source_tables" in d:
         plan["source_tables"]=d["source_tables"]
@@ -692,6 +809,7 @@ def to_plan(deck, root=None, compare=False):
         info=personal.probe_image(path,f"assets.images.{ref} 配图")
         name="figure-"+str(len(media)+1)+info["ext"]
         pictures[ref]=dict(file=name,ratio=info["ratio"])
+        plan.setdefault("media_files",{})[ref]=name
         media[name]=path
     for p in d["pages"]:
         layout=p["layout_override"] or p["layout"]
@@ -700,6 +818,9 @@ def to_plan(deck, root=None, compare=False):
                   content_digest=p["content_digest"],alternate=p["alternate"],locked=p["locked"],
                   layout_override=p["layout_override"],fixes=[],lines=page_lines(p))
         page.update({k:p[k] for k in (*relations.FIELDS,"role","source_refs") if k in p and k!="source"})
+        extra=relations.supplement(p,layout,page["lines"])
+        if extra:
+            page["supplement"]=extra
         if layout=="thesis_evidence":
             page.update(evidence_kind=p["evidence"]["kind"],source_label=p.get("source",""))
             if "chart" in p:
@@ -707,8 +828,8 @@ def to_plan(deck, root=None, compare=False):
         if p.get("metric_focus"):
             page["metric_focus"]=p["metric_focus"]
         if p.get("review"):
-            page["fixes"].append("内容结构变化，已重新选择适用版式")
-        for k in ("peak","limits","columns","continuation","emphasis","creative_spread","reverse"):
+            page["fixes"].append("内容结构变化，请复核版式")
+        for k in ("peak","limits","columns","continuation","emphasis","creative_spread","reverse","ending"):
             if k in hints:
                 page[k]=hints[k]
         if p.get("second"):
@@ -761,6 +882,8 @@ def to_plan(deck, root=None, compare=False):
 def portable(deck,plan,out,media,brand=None):
     """Write a self-contained project tree with one copy per image ref."""
     d=deepcopy(deck)
+    for ref,name in plan.get("media_files",{}).items():
+        d["assets"]["images"][ref]["path"]="media/"+name
     for p,page in zip(d["pages"],plan["pages"],strict=True):
         refs=image_ids(p)
         if refs:
@@ -805,6 +928,7 @@ def commit_edit(path,original,updated):
     to_plan(updated,path.parent)
     if original!=load(path):
         raise ProjectError("project_id","保存期间项目已更新，请重新加载")
+    protect_cover(original,updated)
     delta=diff_projects(original,updated)
     atomic_json(path,updated)
     return delta

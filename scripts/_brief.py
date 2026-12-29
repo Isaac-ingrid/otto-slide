@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from _asset_root import ASSETS
 import re
+from _project_store import digest
 from itertools import groupby
 import unicodedata
 
@@ -206,7 +207,7 @@ def paginate(brief, content, plan, images=None):
     requests = ChartRequests(re.split(r"(?:原文|素材|原始数据|以下数据|材料)[：:]", brief, maxsplit=1)[0])
     images = images or {}
     if "![" in brief or any("![" in s and s.strip() not in images for s in content.splitlines()):
-        raise ValueError("未绑定的 Markdown 配图。请用 --content 指定图片所在目录的大纲，或在 Studio 内插入图片。")
+        raise ValueError("未绑定的 Markdown 配图。请用 --content 指定图片所在目录的大纲，并核对相对路径。")
     content = plain_outline(content)
     title, intro, sections = "", [], []
     for line in outline_lines(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]","",content)):
@@ -256,7 +257,7 @@ def paginate(brief, content, plan, images=None):
         if body and body[0] in images:
             marker, *body = body
             lines = [part for line in body for part in split_line(line, 40)]
-            pages.append(dict(layout="photo",title=heading,lines=lines[:3],image=images[marker]))
+            pages.append(dict(layout="photo",title=heading,lines=lines[:3],image=images[marker],image_marker=digest(marker)))
             body = lines[3:]
             if not body:
                 continue

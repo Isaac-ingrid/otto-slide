@@ -1,4 +1,4 @@
-"""Content and layout checks shared by Studio and command-line export."""
+"""Content and layout checks for preview and command-line export."""
 from decimal import Decimal
 from io import BytesIO
 from pathlib import PurePosixPath
@@ -71,6 +71,14 @@ def chart_insight(rows):
                         f"{rows[0][-1]}，{category}最高，为 {value}。")
 
 
+def lead_photo(pages,units):
+    cover=pages[0]
+    photos=[i for i,p in enumerate(pages) if p["layout"]=="photo"]
+    if (not cover.get("alternate") and cover.get("layout")=="cover" and len(pages)>1 and photos and photos[0]==1 and len(photos)>=2
+            and units(cover["title"])<=14 and all(isinstance(s,str) and units(s)<23 for s in cover["lines"])):
+        return photos[-1] if all(not pages[i]["lines"] for i in photos) else photos[0]
+
+
 def review_pages(pages,units):
     for page in pages:
         layout=page["layout"]
@@ -105,10 +113,9 @@ def review_pages(pages,units):
         elif layout=="table" and len(page["lines"])<=4:
             fixes.append("增加短表行距，统一数值列对齐")
     cover=pages[0]
-    photos=[i for i,p in enumerate(pages) if p["layout"]=="photo"]
-    if (cover.get("layout")=="cover" and len(pages)>1 and photos and photos[0]==1 and len(photos)>=2
-            and units(cover["title"])<=14 and all(isinstance(s,str) and units(s)<23 for s in cover["lines"])):
-        cover["lead_photo"]=photos[-1] if all(not pages[i]["lines"] for i in photos) else photos[0]
+    index=lead_photo(pages,units)
+    if index is not None:
+        cover["lead_photo"]=index
         cover["fixes"].append("选用正文配图，按可用宽度调整封面标题")
     if cover["title"]=="数据对比" and not cover["lines"]:
         subjects=list(dict.fromkeys(p["title"] for p in pages[1:] if p.get("automatic")))

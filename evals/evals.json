@@ -80,7 +80,9 @@
       "name": "meeting-six-pages",
       "prompt": "把约 3000 字会议纪要压成 6 页，负责人、期限、金额和未决事项不能丢。",
       "expected_output": "主讲页以决议与行动分层，超出的原文移入备注。",
-      "files": [],
+      "files": [
+        "evals/fixtures/meeting-memo.md"
+      ],
       "expectations": [
         "核对 6 页主讲和逐项约束，遇到严格逐字要求时说明容量差异",
         "逐页对照纪要，未决事项不得升级为决议"
@@ -91,7 +93,9 @@
       "name": "wide-audit",
       "prompt": "52 行 10 列巡检表只给我 3 分钟讲，明细要留齐。",
       "expected_output": "用主讲摘要和可编辑附录保留原始数据。",
-      "files": [],
+      "files": [
+        "evals/fixtures/wide-audit-52x10.md"
+      ],
       "expectations": [
         "含表头共 530 个源单元格，按列带和行序复原",
         "不得合计比率、编号，缺失分片必须失败"
@@ -99,23 +103,28 @@
     },
     {
       "id": "9",
-      "name": "mixed-local-intake",
-      "prompt": "把访谈.docx、指标.xlsx、说明.pdf 和现场照片一起导入工作台，不上传材料。",
-      "expected_output": "在本机按材料类型检查能力并核对导入内容。",
-      "files": [],
+      "name": "local-input-fallback",
+      "prompt": "本地有访谈.docx、指标.xlsx、说明.pdf 和照片，如何离线制作汇报？请先检查能读取哪些材料。按附件的口径用已核对的 metrics.json 先写出可用的大纲。",
+      "expected_output": "运行 doctor.py --json，披露当前版本的导入限制，给出 Markdown 大纲、表格和相对路径配图示例。",
+      "files": [
+        "evals/fixtures/local-mixed-brief.md",
+        "evals/fixtures/metrics.json"
+      ],
       "expectations": [
-        "缺组件时报出文件和处理办法，扫描件披露 OCR 不确定性",
-        "检查单位、图片比例和多文件顺序，导出前核对摘要"
+        "区分已安装依赖与实际导入能力，不声称已读取或识别未处理的文件",
+        "说明如何在本机转为文本、核对单位和扫描件识别结果，再用 from-markdown 建项"
       ]
     },
     {
       "id": "10",
-      "name": "cli-studio-parity",
-      "prompt": "我在命令行做过一个项目，在 Studio 里打开后按原来的主题和版式导出。",
-      "expected_output": "两个入口使用同一份共享项目和素材。",
-      "files": [],
+      "name": "deck-save-reopen",
+      "prompt": "用 quick_start.py --project quarter-deck.json 生成并保存季度汇报，再用 deck_project.py export 重开保存的 deck.json，核对交付结果。",
+      "expected_output": "同一环境下复用已保存项目和素材，比较首次与重开后的交付清单。",
+      "files": [
+        "evals/fixtures/quarter-deck.json"
+      ],
       "expectations": [
-        "页序、稳定 ID、选型和图表数据相同",
+        "页序、稳定 ID、主题、版式、文案策略、告警和图表核验数相同",
         "快速预览不启动浏览器，导出通过 HTML 与 PPTX 对账"
       ]
     },
@@ -124,7 +133,9 @@
       "name": "stable-number-revision",
       "prompt": "第四页把 94.5% 改成 94.1%，保留这页选的版式，其他页不动。",
       "expected_output": "检查数字来源，绑定数据时修改数据集。",
-      "files": [],
+      "files": [
+        "evals/fixtures/quarter-deck.json"
+      ],
       "expectations": [
         "第四页 ID、版式保留，diff 只包含受影响页",
         "原生图表缓存和工作簿同步，核对静态解读"
@@ -146,7 +157,9 @@
       "name": "legacy-assets",
       "prompt": "把老版带组合形状、图表、图片、外链和动画的 PPTX 翻新，不要覆盖原稿。",
       "expected_output": "先逐页展示 conservation_manifest，说明可恢复范围。",
-      "files": [],
+      "files": [
+        "evals/fixtures/legacy-assets.pptx"
+      ],
       "expectations": [
         "区分提取、转换、未恢复和待核对的资产",
         "不得执行宏或下载外链，缓存不能声称为原工作簿"
@@ -157,7 +170,10 @@
       "name": "tomorrow-proofread",
       "prompt": "昨天保存的工程今天继续做，把舞台上 E 校对的文字写回去，发给客户。",
       "expected_output": "对原项目按 page_id 和 before 应用补丁，生成分享包和工程包。",
-      "files": [],
+      "files": [
+        "evals/fixtures/quarter-deck.json",
+        "evals/fixtures/proofread-patch.json"
+      ],
       "expectations": [
         "拒绝过期补丁、锁定页及绑定数值，保留其余页摘要",
         "分享包只含演示、被引用媒体与 PPTX，工程包能恢复原稿和校对结果"

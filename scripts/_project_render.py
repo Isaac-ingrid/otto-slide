@@ -1,4 +1,4 @@
-"""Shared preview, calibration and publication for Studio and the two CLIs."""
+"""Shared preview, calibration and publication for the two CLIs."""
 from contextlib import nullcontext
 from copy import deepcopy
 from html.parser import HTMLParser
@@ -8,6 +8,7 @@ import re
 
 import _deck_project as project
 from _project_store import atomic_json
+from _build_info import build_info
 from _output_run import staged_output
 from _quick_charts import CHARTS
 
@@ -102,13 +103,31 @@ def snapshot(path):
     return json.loads(path.read_text("utf-8-sig")) if path and path.is_file() else None
 
 
+def verification_layers(report, measured, preview, baseline):
+    """Record actual geometry measurements separately from screenshots and Office replay."""
+    layers=deepcopy(report.get("verification_layers",{}))
+    status="passed" if measured else "degraded_static_only"
+    layers["preview"]=dict(status=status,mode="calibrated" if measured else "static",
+                           baseline_compared=bool(baseline) and not preview)
+    html=layers.setdefault("html_stage",dict(structural_html="passed",browser_screenshots="skipped"))
+    html.update(status=status,mode="browser-dom" if measured else "static-only",
+                layout_measurement="passed" if measured else "skipped")
+    for layer in ("pptx_structure","office_render"):
+        layers.setdefault(layer,dict(status="skipped",reason="preview_only" if preview else "not_run"))
+    return layers
+
+
 def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=None,
-           previous=None,progress=None,build=None,require_browser=True):
+           previous=None,progress=None,build=None,require_browser=True,no_browser=False):
     import quick_start as quick
     from _review import fit_photos
     build=build or quick.build
     from _project_edits import fields
     plan["project_id"]=doc["project_id"]
+    plan["deck_title"]=doc["title"]
+    plan["copy_policy"]=doc["intent"]["copy_policy"]
+    plan["request_warnings"]=list(doc.get("request_warnings",[]))
+    plan["no_browser"]=no_browser
     plan["delivery_mode"]=doc["intent"].get("delivery_mode","editable")
     plan["size_preset"]=doc["intent"].get("size_preset","standard")
     for page,p in zip(plan["pages"],doc["pages"],strict=True):
@@ -117,14 +136,14 @@ def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=
     def notify(stage):
         if progress:
             progress(stage)
-    notify("快速预览" if preview else "启动浏览器")
+    notify("快速预览" if preview else "静态导出" if no_browser else "启动浏览器")
     plan["checks"]=[]
     resolved=dict(schema_version=project.VERSION,project_id=doc["project_id"],
                   stage="fast_preview" if preview else "calibrated_preview",
                   environment=dict(canvas=[1920,1080],mode="html-estimate",measured=False),
                   themes={},diff=[],tolerance_px=2)
-    with (nullcontext() if preview else quick.quick_browser()) as browser:
-        if not preview and not browser and require_browser:
+    with (nullcontext() if preview or no_browser else quick.quick_browser()) as browser:
+        if not (preview or no_browser) and not browser and require_browser:
             raise ValueError("无法完成浏览器校准，请运行 doctor.py --smoke，或使用 preview")
         for j,key in enumerate(plan["themes"],1):
             notify(f"排版 {j}/{len(plan['themes'])} · {key}")
@@ -132,8 +151,9 @@ def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=
             work=deepcopy(plan) if compare else plan
             records=[]
             options=dict(template=template,media=media,browser=browser,preview_only=preview,
-                         records=records,progress=progress)
+                         records=records,progress=progress,semantic_doc=doc)
             check=build(dest,key,work,brand,**options)
+            report={}
             if not preview and records:
                 notify("校验 PPTX 数据与文字")
                 from verify_deck import verify_deliverables
@@ -142,6 +162,10 @@ def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=
                     raise ValueError(f"{key} HTML/PPTX 对账未通过。{report['issues'][:3]}")
                 check["text_parity"]=report["pptx_text_parity"]
                 resolved["environment"].update(mode=check["mode"],measured=check["mode"].startswith("dom-"))
+            measured=check.get("mode","").startswith("dom-")
+            check["verification_layers"]=verification_layers(report,measured,preview,previous)
+            check["warnings"]=list(dict.fromkeys([*plan["request_warnings"],*check["warnings"],
+                                                 *report.get("warnings",[])]))
             for i,(rec,p) in enumerate(zip(records,doc["pages"]),1):
                 rec["image_refs"]=project.image_ids(p)
                 if rec["layout"]=="photo_compare" and len(rec["image_refs"])!=2:
@@ -167,7 +191,16 @@ def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=
             check["warnings"].extend(d["message"] for d in resolved["diff"] if d["theme"]==check.get("theme"))
     resolved["stage_history"]=(["fast_preview"] if preview else
         (["calibrated_preview"] if resolved["environment"]["measured"] else [])+["delivered"])
+    resolved["verification_layers"]=plan["checks"][0]["verification_layers"]
+    resolved["content_conservation"]=plan["checks"][0].get("content_conservation")
     checklist=[]
+    for i,p in enumerate(doc["pages"],1):
+        if p.get("summary_review"):
+            ev=p["evidence"]
+            message=f"第 {i} 页「{p['headline']}」标题含旧计数，请复核。当前为 {ev['records']} 条明细、{ev['fields']} 个字段。"
+            checklist.append(dict(page_id=p["id"],page=i,message=message))
+            for check in plan["checks"]:
+                check["warnings"].append(message)
     if any(check.get("native_charts") for check in plan["checks"]):
         for i,p in enumerate(doc["pages"],1):
             if (p.get("layout_override") or p["layout"]) in CHARTS or p.get("chart"):
@@ -184,11 +217,19 @@ def render(out,plan,doc,media,*,preview=False,compare=False,brand=None,template=
     return resolved
 
 
-def run(path,out,*,preview=False,compare=False,baseline=None,size_preset=None):
+def run(path,out,*,preview=False,compare=False,baseline=None,size_preset=None,no_browser=False,
+        require_browser=True,build=None,themes=None,install_charts=False,pack=False):
     doc=project.load(path)
     if size_preset:
         doc["intent"]["size_preset"]=size_preset
     plan,media=project.to_plan(doc,path.parent,compare)
+    if themes:
+        plan["themes"]=themes
+    if not preview and any(p["layout"] in CHARTS or p.get("evidence_kind")=="chart" for p in plan["pages"]):
+        from _first_run import prepare_charts
+        issue=prepare_charts(install_charts)
+        if issue:
+            plan["chart_warning"]=issue+" 本次保留可编辑的图形和文字，无内嵌工作簿。"
     cache=path.with_suffix(".preview.json")
     previous=None
     if not preview:
@@ -201,14 +242,41 @@ def run(path,out,*,preview=False,compare=False,baseline=None,size_preset=None):
                 previous=nearby
     with staged_output(out) as batch:
         result=render(batch.stage,plan,doc,media,preview=preview,compare=compare,
-                      brand=plan.get("brand") or None,template=doc["theme"].get("template"),previous=previous)
-    warnings=[w for check in plan["checks"] for w in check["warnings"]]
+                      brand=plan.get("brand") or (None if doc["theme"].get("template") else {}),
+                      template=doc["theme"].get("template"),previous=previous,build=build,
+                      require_browser=require_browser,no_browser=no_browser)
+        if pack:
+            from _delivery_pack import pack as build_packages,pack_outputs
+            audit=build_packages(path,batch.stage)
+    warnings=list(dict.fromkeys(w for check in plan["checks"] for w in check["warnings"]))
     if preview:
         try:
             atomic_json(cache,result)
         except OSError:
             warnings.append("原项目目录不可写，导出时请用 --baseline 指向预览的 resolved-layout.json")
-    return dict(ok=True,stage=result["stage"],out_dir=str(batch.path),pages=len(doc["pages"]),
-                viewer=str(batch.path/("compare.html" if compare else "index.html")),
-                checks=plan["checks"],diff=result["diff"],warnings=warnings)
-
+    root=batch.path
+    viewer=str(root/("compare.html" if compare else "index.html"))
+    outputs=dict(html=viewer,deck=str(root/"deck.json"),plan=str(root/"plan.json"),
+                 resolved_layout=str(root/"resolved-layout.json"))
+    if compare:
+        outputs["themes"]={key:dict(html=str(root/key/"index.html")) for key in plan["themes"]}
+    if not preview:
+        outputs["review"]=str(root/"审稿记录.txt")
+        if compare:
+            for key in plan["themes"]:
+                outputs["themes"][key]["pptx"]=str(root/key/"slides.pptx")
+        else:
+            outputs["pptx"]=str(root/"slides.pptx")
+    if pack:
+        outputs.update(pack_outputs(root,audit))
+        if compare:
+            for key in plan["themes"]:
+                outputs["themes"][key]["share_zip"]=outputs["share_zips"][key]
+    return dict(ok=True,privacy_audit=audit if pack else None,stage=result["stage"],out_dir=str(root),pages=len(doc["pages"]),viewer=viewer,
+                build=build_info(),outputs=outputs,copy_policy=plan["copy_policy"],
+                delivery_mode=plan["delivery_mode"],size_preset=plan["size_preset"],
+                native_charts=sum(c.get("native_charts",0) for c in plan["checks"]),
+                verified_values=sum(c.get("verified_values",0) for c in plan["checks"]),
+                verification_layers=result["verification_layers"],request_warnings=plan["request_warnings"],
+                checks=plan["checks"],diff=result["diff"],warnings=warnings,
+                content_conservation=result["content_conservation"],edit_sync_checklist=result["edit_sync_checklist"])

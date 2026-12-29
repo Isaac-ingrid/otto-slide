@@ -12,14 +12,16 @@ def main(argv=None):
     ru.configure_utf8_stdio()
     parser=argparse.ArgumentParser(description=__doc__)
     commands=parser.add_subparsers(dest="command",required=True)
-    for name in ("validate","from-markdown","patch","preview","export","action","diff","apply-proofread"):
+    for name in ("validate","from-markdown","from-pptx","pack","patch","preview","export","action","diff","apply-proofread"):
         sub=commands.add_parser(name)
         sub.add_argument("file",type=Path)
         sub.add_argument("--json",action="store_true")
-        if name=="from-markdown":
+        if name in ("from-markdown","from-pptx"):
             sub.add_argument("--out",type=Path,required=True)
+        if name=="from-markdown":
             sub.add_argument("--existing",type=Path)
             sub.add_argument("--brief",default="")
+            sub.add_argument("--copy-policy",choices=("strict","condense","editorial"),default="strict")
         if name=="diff":
             sub.add_argument("new",type=Path)
         if name=="apply-proofread":
@@ -40,12 +42,22 @@ def main(argv=None):
         if name in ("preview","export"):
             sub.add_argument("--out-dir",type=Path,required=True)
             sub.add_argument("--compare",action="store_true")
+        if name=="pack":
+            sub.add_argument("--from-dir",type=Path,required=True)
+            sub.add_argument("--out-dir",type=Path)
         if name=="export":
+            sub.add_argument("--pack",action="store_true",help="同时生成客户分享包和内部工程包")
+            sub.add_argument("--no-browser",action="store_true",help="仅做静态检查，跳过浏览器校准")
             sub.add_argument("--size-preset",choices=["light","standard","creative"])
             sub.add_argument("--baseline",type=Path,help="指定预览的 resolved-layout.json")
     args=parser.parse_args(argv)
     try:
-        if args.command=="diff":
+        if args.command=="pack":
+            from _delivery_pack import pack,pack_outputs
+            folder=(args.out_dir or args.from_dir).resolve()
+            audit=pack(args.file,args.from_dir,folder)
+            result=dict(ok=True,privacy_audit=audit,outputs=pack_outputs(folder,audit))
+        elif args.command=="diff":
             result=dict(ok=True,**project.diff_projects(project.load(args.file),project.load(args.new)))
         elif args.command in ("action","apply-proofread"):
             old=project.load(args.file)
@@ -66,17 +78,28 @@ def main(argv=None):
         elif args.command in ("preview","export"):
             from _project_render import run
             result=run(args.file,args.out_dir,preview=args.command=="preview",compare=args.compare,
-                       baseline=getattr(args,"baseline",None),size_preset=getattr(args,"size_preset",None))
+                       baseline=getattr(args,"baseline",None),no_browser=getattr(args,"no_browser",False),
+                       size_preset=getattr(args,"size_preset",None),pack=getattr(args,"pack",False))
         else:
             if args.command=="validate":
                 doc=project.load(args.file)
                 project.to_plan(doc,args.file.parent)
+            elif args.command=="from-pptx":
+                doc=project.from_pptx(args.file,args.out)
             else:
-                doc=project.from_markdown(args.file,args.out,args.brief,args.existing)
-            result=dict(ok=True,project_id=doc["project_id"],pages=len(doc["pages"]),
+                doc=project.from_markdown(args.file,args.out,args.brief,args.existing,args.copy_policy)
+            result=dict(ok=True,project_id=doc["project_id"],copy_policy=doc["intent"]["copy_policy"],
+                        request_warnings=doc.get("request_warnings",[]),pages=len(doc["pages"]),
                         path=str(getattr(args,"out",args.file)))
+            if args.command=="from-pptx":
+                result.update(conservation_manifest=doc["source_import"]["conservation_manifest"],
+                              warnings=doc["request_warnings"])
     except (ValueError,OSError,RuntimeError,ImportError) as err:
         result=dict(ok=False,error=str(err),field=getattr(err,"field",None),page_id=getattr(err,"page_id",None))
+        if hasattr(err,"content_conservation"):
+            result["content_conservation"]=err.content_conservation
+        if hasattr(err,"locked_conflicts"):
+            result["locked_conflicts"]=err.locked_conflicts
     if args.json:
         print(json.dumps(result,ensure_ascii=False,indent=2))
     elif not result["ok"]:

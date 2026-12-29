@@ -182,7 +182,7 @@ class TestV060M4MatrixAndDocs(unittest.TestCase):
     def test_t10_direct_finish_vs_preview_first_and_v060_docs_contract(self) -> None:
         """T10: Same story input supports preview-first (3 candidates) and direct-finish delivery; v0.6.0 docs align."""
         skill_text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn('version: "0.6.0"', skill_text)
+        self.assertIn('version: "0.7.0"', skill_text)
         for step_kw in ("### 1. 需求", "### 2. 事实", "### 3. 选型", "### 4. 生成", "### 5. 验收", "### 6. 交付"):
             self.assertIn(step_kw, skill_text)
         self.assertTrue((ROOT / "references" / "story-cjk-and-layouts.md").is_file())

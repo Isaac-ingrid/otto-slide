@@ -14,7 +14,6 @@ import importlib.util
 import json
 import os
 import platform
-import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -26,6 +25,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import _runtime_utils as ru
+from _build_info import build_info
 from _first_run import installation, workbook_status
 
 
@@ -41,28 +41,38 @@ def _probe_pkg(module_name: str, dist_name: str) -> dict[str, Any]:
     return {"installed": True, "version": version}
 
 
-def _version_alignment() -> dict[str, Any]:
-    def version(path):
-        try:
-            text = path.read_text("utf-8-sig")
-        except (OSError, UnicodeError):
-            return None
-        match = re.search(r"""(?m)^\s*version:\s*['"]?([\w.+-]+)""", text)
-        return match[1] if match else None
-
-    local = _SCRIPTS_DIR.parent / "SKILL.md"
-    current = version(local)
+def _version_alignment(local=None) -> dict[str, Any]:
+    root = _SCRIPTS_DIR.parent.resolve()
+    local = local or build_info(root, include_files=True)
     copies, warnings = {}, []
     for host in (".agents", ".codex", ".claude"):
-        relative = Path(host) / "skills/otto-slide/SKILL.md"
+        relative = Path(host) / "skills/otto-slide"
         path = Path.home() / relative
-        installed = version(path)
-        if not installed or path.resolve() == local.resolve():
+        if not (path / "SKILL.md").is_file():
             continue
-        copies[relative.as_posix()] = installed
-        if current and current != installed:
-            warnings.append(f"版本不一致，当前仓库 {current}，~/{relative.as_posix()} 为 {installed}。请核对宿主加载的技能版本。")
-    return dict(current=current, installed=copies, warnings=warnings)
+        key = relative.as_posix()
+        try:
+            same = path.samefile(root)
+            other = local if same else build_info(path, include_files=True)
+        except (OSError, ValueError) as exc:
+            warnings.append(f"无法检查 ~/{key}，{exc}")
+            continue
+        entry = copies[key] = dict(same_target=same, version=other["version"],
+                                  runtime_digest=other["runtime_digest"])
+        if same:
+            continue
+        if local["version"] != other["version"]:
+            warnings.append(f"版本不一致，当前 {local['version']}，~/{key} 为 {other['version']}。")
+        if local["runtime_digest"] != other["runtime_digest"]:
+            a, b = local["files"], other["files"]
+            changed = sorted(k for k in a.keys() & b.keys() if a[k] != b[k])
+            entry.update(differing_scripts=[k for k in changed if k.startswith("scripts/")],
+                         missing_scripts=sorted(a.keys() - b.keys()), extra_scripts=sorted(b.keys() - a.keys()),
+                         skill_changed="SKILL.md" in changed)
+            names = changed + entry["missing_scripts"] + entry["extra_scripts"]
+            prefix = "版本相同但" if local["version"] == other["version"] else ""
+            warnings.append(f"~/{key} {prefix}运行内容不一致（runtime_digest），请核对 " + "、".join(names))
+    return dict(current=local["version"], installed=copies, warnings=warnings)
 
 
 def smoke_browser() -> dict[str, Any]:
@@ -146,22 +156,37 @@ def collect_environment_report() -> dict[str, Any]:
             missing.append("Python >= 3.10")
         return {"ready": not missing, "missing": missing}
 
+    def import_capability(*requirements):
+        result = capability(*requirements)
+        available = (_SCRIPTS_DIR / "_imports.py").is_file()
+        result.update(available_in_edition=available,
+                      packages_installed=all(pkgs[name]["installed"] for name in requirements))
+        if not available:
+            result.update(ready=False, reason="not_in_public_edition")
+        return result
+
+    image_probe = dict(capability(), formats=["PNG","JPEG"],
+                       probe="pillow" if has_pillow else "stdlib_headers", requires_pillow=False)
+    build = build_info(_SCRIPTS_DIR.parent, include_files=True)
+    alignment = _version_alignment(build)
+    del build["files"]
     skill = installation()
     charts = workbook_status()
     return {
         "ok": py_ok and skill["ready"],
         "skill": skill,
         "chart_workbooks": charts,
-        "version_alignment": _version_alignment(),
+        "build": build,
+        "version_alignment": alignment,
         "capabilities": {
             "native_pptx_shapes_text": capability(),
             "editable_chart_workbooks": capability("python_pptx", "xlsxwriter", "lxml", "pillow"),
             "extract_pptx": capability(),
-            "import_pptx_images": capability("pillow"),
-            "import_docx": capability("pillow", "defusedxml"),
-            "import_xlsx": capability("pillow", "openpyxl", "defusedxml"),
-            "import_pdf": capability("pillow", "pypdfium2"),
-            "markdown_images": capability("pillow"),
+            "import_pptx_images": image_probe,
+            "import_docx": import_capability("pillow", "defusedxml"),
+            "import_xlsx": import_capability("pillow", "openpyxl", "defusedxml"),
+            "import_pdf": import_capability("pillow", "pypdfium2"),
+            "markdown_images": image_probe,
         },
         "python_version": platform.python_version(),
         "platform": sys.platform,
@@ -229,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  LibreOffice (soffice):                            {report['binaries']['soffice'] or 'not found'}")
         print(f"  Optional Image API env:                           {report['image_api']['status']}")
         for task, status in report["capabilities"].items():
-            print(f"  {task}: " + ("READY" if status["ready"] else "MISSING " + ", ".join(status["missing"])))
+            print(f"  {task}: " + ("READY" if status["ready"] else status.get("reason") or "MISSING " + ", ".join(status["missing"])))
         for message in report["version_alignment"]["warnings"]:
             print("  " + message)
         if args.smoke:

@@ -1,0 +1,209 @@
+{
+  "schema_version": "1.0",
+  "project_id": "jiangwan-q3",
+  "title": "江湾书店第三季度经营复盘",
+  "intent": {
+    "copy_policy": "strict",
+    "delivery_mode": "editable"
+  },
+  "theme": {
+    "key": "consult"
+  },
+  "assets": {
+    "images": {},
+    "datasets": {
+      "channels": {
+        "rows": [
+          [
+            "渠道",
+            "上季度",
+            "本季度"
+          ],
+          [
+            "门店",
+            "672",
+            "719"
+          ],
+          [
+            "电话",
+            "421",
+            "457"
+          ],
+          [
+            "线上",
+            "459",
+            "558"
+          ]
+        ]
+      },
+      "survey": {
+        "rows": [
+          [
+            "月份",
+            "满意度"
+          ],
+          [
+            "7月",
+            "92.3%"
+          ],
+          [
+            "8月",
+            "93.7%"
+          ],
+          [
+            "9月",
+            "94.5%"
+          ]
+        ]
+      },
+      "variance": {
+        "rows": [
+          [
+            "门店",
+            "偏差"
+          ],
+          [
+            "江湾",
+            "+3.2%"
+          ],
+          [
+            "河畔",
+            "-2.6%"
+          ],
+          [
+            "城南",
+            "+1.8%"
+          ]
+        ]
+      }
+    }
+  },
+  "pages": [
+    {
+      "layout": "cover",
+      "headline": "江湾书店第三季度经营复盘",
+      "items": [
+        "运营中心 · 示例数据"
+      ],
+      "id": "p-0001"
+    },
+    {
+      "layout": "rows",
+      "headline": "会员回访与到店服务仍有改进空间",
+      "items": [
+        "线上咨询增多，周末集中在午后",
+        "河畔店活动散场时排队较长"
+      ],
+      "notes": "内部记录 SECRET_NOTE_QUARTER，访谈名单另存。",
+      "id": "p-0002"
+    },
+    {
+      "layout": "comparison",
+      "headline": "各渠道完成工单量",
+      "dataset_ref": "channels",
+      "id": "p-0003"
+    },
+    {
+      "layout": "trend",
+      "headline": "回访满意度月度走势",
+      "dataset_ref": "survey",
+      "chart": {
+        "kind": "trend"
+      },
+      "alternate": true,
+      "source_refs": [
+        "第三季度回访问卷"
+      ],
+      "id": "p-0004"
+    },
+    {
+      "layout": "diverging",
+      "headline": "各门店相对目标的偏差",
+      "dataset_ref": "variance",
+      "id": "p-0005"
+    },
+    {
+      "layout": "thesis_evidence",
+      "headline": "门店的主要压力集中在午后",
+      "evidence": {
+        "label": "周末午后咨询占比",
+        "value": "42%"
+      },
+      "explanation": "统计时段为下午两点至五点",
+      "action": "调整周末轮班",
+      "source": "门店值班记录",
+      "id": "p-0006"
+    },
+    {
+      "layout": "before_after",
+      "headline": "交接流程减少一次转录",
+      "before": "值班员手写后交由组长录入",
+      "after": "值班员直接登记，组长复核",
+      "id": "p-0007"
+    },
+    {
+      "layout": "tradeoff",
+      "headline": "比较周末排班方案",
+      "dimensions": [
+        "响应速度",
+        "排班弹性"
+      ],
+      "options": [
+        {
+          "name": "固定窗口",
+          "dimensions": [
+            "快",
+            "低"
+          ]
+        },
+        {
+          "name": "跨店支援",
+          "dimensions": [
+            "中",
+            "高"
+          ]
+        }
+      ],
+      "id": "p-0008"
+    },
+    {
+      "layout": "process",
+      "headline": "异常工单闭环",
+      "steps": [
+        "登记",
+        "指派",
+        "回访",
+        "复核"
+      ],
+      "id": "p-0009"
+    },
+    {
+      "layout": "timeline",
+      "headline": "下季度试点安排",
+      "milestones": [
+        "10月 培训",
+        "11月 试点",
+        "12月 复核"
+      ],
+      "id": "p-0010"
+    },
+    {
+      "layout": "causality",
+      "headline": "活动散场后等待时间变长",
+      "chain": [
+        "活动同时散场",
+        "咨询集中到达",
+        "等候队列增长"
+      ],
+      "id": "p-0011"
+    },
+    {
+      "layout": "focus",
+      "headline": "首轮排班先覆盖河畔店",
+      "items": [
+        "陈宁在 10 月 15 日前提交轮班表。"
+      ],
+      "id": "p-0012"
+    }
+  ]
+}

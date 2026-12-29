@@ -3,6 +3,8 @@ import base64
 import json
 from pathlib import Path
 import re
+import struct
+import zlib
 from tempfile import NamedTemporaryFile
 
 from _brief import MOTIONS, TRANSITIONS, DENSITIES
@@ -149,6 +151,54 @@ def presentation(spec, plan, brand=None):
     return {**brand_of(unbranded(spec)),**brand}
 
 
+def _exif_swaps_axes(data):
+    """Read only the IFD0 Orientation SHORT, ignoring malformed optional EXIF."""
+    if not data.startswith(b"Exif\0\0") or data[6:8] not in (b"II", b"MM"):
+        return False
+    tiff = data[6:]
+    order = "little" if tiff[:2] == b"II" else "big"
+    def number(offset, size=2):
+        return int.from_bytes(tiff[offset:offset+size], order)
+    start = number(4, 4)
+    if number(2) != 42 or not 8 <= start <= len(tiff)-2:
+        return False
+    for pos in range(start+2, min(start+2+12*number(start), len(tiff)-11), 12):
+        if number(pos) == 0x112 and number(pos+2) == 3 and number(pos+4, 4) == 1:
+            return number(pos+8) in (5, 6, 7, 8)
+    return False
+
+
+def _header_size(data):
+    if data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") and len(data) >= 45:
+        if (zlib.crc32(data[12:29]) == int.from_bytes(data[29:33], "big")
+                and b"IDAT" in data[33:] and b"IEND\xaeB\x60\x82" in data[33:]):
+            return "PNG", *struct.unpack_from(">II", data, 16)
+    if data.startswith(b"\xff\xd8") and data.rfind(b"\xff\xd9") > 2:
+        pos, size, swap = 2, None, False
+        while pos+4 <= len(data) and data[pos] == 255:
+            while pos < len(data) and data[pos] == 255:
+                pos += 1
+            if pos+3 > len(data):
+                break
+            marker, length = struct.unpack_from(">BH", data, pos)
+            pos += 1
+            if marker in range(0xd0, 0xd8) or marker == 1:
+                continue
+            if length < 2 or pos+length > len(data):
+                break
+            if marker == 0xe1:
+                swap |= _exif_swaps_axes(data[pos+2:pos+length])
+            elif 0xc0 <= marker <= 0xcf and marker not in (0xc4, 0xc8, 0xcc) and length >= 8:
+                height, width = struct.unpack_from(">HH", data, pos+3)
+                size = (width, height)
+            elif marker == 0xda:
+                if size and pos+length < data.rfind(b"\xff\xd9"):
+                    return "JPEG", *(size[::-1] if swap else size)
+                break
+            pos += length
+    raise ValueError("无法识别完整的 PNG 或 JPEG 文件头")
+
+
 def probe_image(path, prefix="配图"):
     """Validate a local PNG/JPEG directly (handles parentheses in filenames and EXIF rotation)."""
     path = Path(path)
@@ -158,8 +208,11 @@ def probe_image(path, prefix="配图"):
         raise ValueError(prefix+"超过 20 MB，请压缩图片。")
     try:
         from PIL import Image, ImageOps
-    except ImportError as exc:
-        raise ValueError(prefix+"需要 Pillow，请先安装后再生成。") from exc
+    except ImportError:
+        fmt, width, height = _header_size(path.read_bytes())
+        if not width or not height or width * height > 32_000_000:
+            raise ValueError(prefix+"尺寸无效或超过 3200 万像素。")
+        return dict(ratio=width/height, format=fmt, ext=".png" if fmt=="PNG" else ".jpg")
     try:
         with Image.open(path) as im:
             fmt = im.format

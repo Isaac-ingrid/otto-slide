@@ -4,7 +4,7 @@ description: >-
   制作与翻新多页幻灯片及图文组卡（16:9/3:4/9:16/1:1），支持从旧 PPTX、参考图或描述创建、选样和复用个人模板，支持双轨排版、离线 HTML 与可编辑 PPTX 导出。做汇报路演、课件、小红书组图或翻新旧 PPT 时使用；不用于单张图谱（otto-diagram-studio）、Web 应用（otto-ui-craft）、提示词（otto-prompt-ui）或润色（otto-humanize）。
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   compatibility: >-
     宿主中立，兼容任意支持 SKILL.md 的智能体；Tier 0 核心层（环境探测、16x8 WCAG 与 OKLCH 感知配色校准、存量 PPTX 拆解、同题三方向故事看样与 9x8 同稿选样、中文避头尾断行与行框量测、含 96 图标单色/Duotone 内联展开与离线二维码的 HTML 双窗演讲舞台组装、单页稳定 ID 局部改稿、SVG 四维几何体检、原生可编辑 OOXML PPTX 编译及本机 Chrome/Edge 免包 CDP 量测）仅依赖 Python 3.10+ 标准库，零第三方包。Tier 1 高保真图像裁切、像素骨架量测与缩略总览拼接按需使用 Pillow，可选 Playwright 与 LibreOffice。已在 Windows 实测单元测试，macOS 与 Linux 遵循标准库路径语义。
 ---
@@ -22,9 +22,9 @@ metadata:
 
 | 用户意图 | 默认下一步 | 交付 |
 | --- | --- | --- |
-| ① 直接做一份 | Agent 根据真实材料直接写 [deck.json](references/deck-project.md)，执行 `deck_project.py validate deck.json --json` 和 `deck_project.py export deck.json --out-dir draft --json`。现成中文大纲可直接用 `quick_start.py --content outline.md --out-dir draft` | 直接完成，核验后交付 HTML、可编辑 PPTX 和可继续修改的项目 |
+| ① 直接做一份 | Agent 根据真实材料直接写 [deck.json](references/deck-project.md)，执行 `deck_project.py validate deck.json --json` 和 `deck_project.py export deck.json --out-dir draft --json`。现成中文大纲需要保留原文时可用 `quick_start.py --content outline.md --full-text --out-dir draft` | 直接完成，核验后交付 HTML、可编辑 PPTX 和可继续修改的项目 |
 | ② 先看几个方案 | 用同一份项目执行 `deck_project.py preview deck.json --compare --out-dir options --json`，或给普通大纲加 `--preview-only --compare` | 先看方案，打开 `compare.html`，确认主题及单页选择后再导出。快速预览尚未经浏览器校准 |
-| ③ 翻新已有演示 | 用 `extract_pptx_lite.py` 清点旧稿、图表、表格、备注和图片，按第 2 步保护原文，再整理到共享项目。参考图与整页图片按第 3 步的双轨流程处理 | 逐页复核内容与可编辑性，保留原件 |
+| ③ 翻新已有演示 | 运行 `deck_project.py from-pptx old.pptx --out project/deck.json --json`，逐页核对保全清单，再预览和导出。原生图表仅恢复分类与数值缓存，未恢复原 Excel 工作簿与公式。参考图与整页图片按第 3 步的双轨流程处理 | 逐页复核内容与可编辑性，保留原件 |
 | ④ 修改已有项目 | 优先读 `deck.json`，按稳定 ID 执行 `deck_project.py patch deck.json --page p-0004 --patch-file edit.json --json`，预览后导出。旧版 story 工程继续用第 4 步的 `--update-page` | 保持未改页的选型和锁定状态，报告重折行、数据和图片变化 |
 
 **改稿和交付约定**
@@ -47,7 +47,7 @@ metadata:
   <python> "<SKILL_DIR>/scripts/extract_pptx_lite.py" "<旧稿.pptx>" --out-dir assets/media/pptx-import --write-manifest --json
   ```
 - **先写清逐页传达目标**：大纲记录受众、时长或阅读方式、目标行动、必留信息与来源；每页明确用途、标题、证据、观众记忆点与表达形式（详见 [叙事选型、中文排版与版式规范](references/story-cjk-and-layouts.md)）。
-- **事实与文案保护**：默认锁定原文（`copy_policy: "strict"`），保护品牌名、专有词、限定词+数字+单位、年份区间与无空格英文标识；未经证实的数据、品牌标志或缺失实拍图须标明缺口或走纯文字排印回退，严禁虚构跑分、百分比、地区结论或失真 Logo。
+- **事实与文案保护**：共享项目和 `deck_project.py from-markdown` 默认保留原文（`strict`）。可用 `--copy-policy condense` 授权提炼并保留原文备注，或用 `--copy-policy editorial` 标明人工编排，导入时保留原文。快捷入口 `quick_start.py` 为兼容既有命令默认使用 `condense`，加 `--full-text` 切换为 `strict`。两条路径都将生效策略写入 `deck.json` 和 `--json` 输出。保护品牌名、专有词、限定词+数字+单位、年份区间与无空格英文标识；未经证实的数据、品牌标志或缺失实拍图须标明缺口或走纯文字排印回退，严禁虚构跑分、百分比、地区结论或失真 Logo。
 
 ### 3. 选型：视觉轨道与三方向同题看样
 
@@ -78,6 +78,10 @@ metadata:
 
 ### 5. 验收：静态门禁、中文可读性与原生 PPTX 对账
 
+**共享项目**直接运行 `deck_project.py export deck.json --out-dir delivery --json`。该命令已内置内容保全、浏览器校准、原生图表工作簿编译与对账。检查 `native_charts`、`verified_values`、`warnings` 和四层验证结果。不要再单独运行 `html_to_pptx.py` 覆盖成品，否则会丢失项目专用的原生工作簿。显式加 `--no-browser` 仅做静态导出，仍核对 PPTX 结构与数据。
+
+以下两步适用于单独组装的 HTML 分片。
+
 1. 必跑离线静态与排版门禁（禁止手改组装后的 `web/index.html`；若有报错或警告，对照 [10 大失败模式与门禁铁律](references/failure-modes-and-gates.md) 修分片重跑，严禁用省略号或隐藏溢出掩盖裁切）：
    ```text
    <python> "<SKILL_DIR>/scripts/lint_deck.py" web/index.html --offline --strict-svg --json
@@ -90,6 +94,7 @@ metadata:
 
 ### 6. 交付：写安全、四层证据披露与候选下一步
 
+- **离线分享**：在单主题 `deck_project.py export` 后加 `--pack`，或用 `deck_project.py pack deck.json --from-dir delivery --json`。核对 `privacy_audit.ok`，只对外发送 `share.zip`。含原文、备注、未引用素材的 `project.zip` 留作内部续编。分享前人工复核可见内容、图片和图表工作簿中的数据。
 - **写安全与失败回退**：覆盖既有用户交付物前先获确认；全程脱敏环境变量密钥；任一候选、过期预览、手改冲突或局部改稿阻断时保留旧产物并给出页 ID、原因与修复建议。
 - **诚实披露四层验证结果**：按顺序向用户呈现成品入口与缩略总览、可编辑范围、关键假设与 `verification_layers`（**预览层 `preview`、HTML 舞台 `html_stage`、PPTX 结构 `pptx_structure`、Office 实机 `office_render`** 分别报告 `passed / degraded_static_only / skipped(reason) / failed`；无浏览器降级仅做静态容量检查并标 `degraded_static_only`/`static-ooxml` 与 `skipped`，明确 `browser_screenshots` 仅为 HTML 舞台截图，不外推未执行的 PowerPoint/WPS 实机放映）。
 - **按需提供 2–3 条下一步**（停在选样确认点时不列）：按稳定页 ID 微调单页文案或切换版式；导出原生 `.pptx` 或浏览器打印矢量 PDF；复用同套 OKLCH 配色派生 `3:4` 竖版摘要卡。

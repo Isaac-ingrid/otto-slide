@@ -1,6 +1,9 @@
 """Offline consistency checks for the public quick-start page and install ZIP."""
 from pathlib import Path
 import hashlib
+import io
+import json
+import subprocess
 import re
 import unittest
 import zipfile
@@ -38,12 +41,22 @@ class QuickStartReleaseTest(unittest.TestCase):
                 self.assertNotIn('\\', name)
                 self.assertIn(name.split('/')[1], {
                     'LICENSE', 'SKILL.md', 'README.md', 'THIRD_PARTY_LICENSES.txt',
-                    'scripts', 'assets', 'references'})
-            for path in [*sorted((ROOT / 'scripts').glob('*.py')),
-                         ROOT / 'LICENSE', ROOT / 'THIRD_PARTY_LICENSES.txt']:
-                name = 'otto-slide/' + path.relative_to(ROOT).as_posix()
-                self.assertEqual(package.read(name).replace(b'\r\n', b'\n'),
-                                 path.read_bytes().replace(b'\r\n', b'\n'), name)
+                    'scripts', 'assets', 'references', 'build-info.json'})
+            # Compare a published ZIP with its committed sources, including during
+            # development between releases. Older packages predate build-info.json.
+            meta = 'otto-slide/build-info.json'
+            ref = (json.loads(package.read(meta))['source_commit'] if meta in paths else
+                   subprocess.check_output(['git', 'log', '-1', '--format=%H', '--', 'docs/otto-slide.zip'],
+                                           cwd=ROOT, text=True).strip())
+            self.assertRegex(ref, r'^[0-9a-f]{40,64}$')
+            snapshot = subprocess.check_output(['git', 'archive', '--format=zip', ref, '--',
+                                                'scripts', 'LICENSE', 'THIRD_PARTY_LICENSES.txt'], cwd=ROOT)
+            with zipfile.ZipFile(io.BytesIO(snapshot)) as source:
+                scripts = {n for n in source.namelist() if n.endswith('.py')}
+                self.assertEqual(scripts, {n.removeprefix('otto-slide/') for n in paths if n.endswith('.py')})
+                for name in scripts | {'LICENSE', 'THIRD_PARTY_LICENSES.txt'}:
+                    self.assertEqual(package.read('otto-slide/' + name).replace(b'\r\n', b'\n'),
+                                     source.read(name).replace(b'\r\n', b'\n'), name)
             self.assertIn('otto-slide/assets/previews/bowls.png', paths)
             self.assertEqual(sum(n.endswith('/hero.png') for n in paths), 9)
         with zipfile.ZipFile(DOC / 'demo.pptx') as sample:

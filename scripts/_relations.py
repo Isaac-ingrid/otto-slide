@@ -48,7 +48,7 @@ def compact_table(rows,parts,intent):
 
 
 def summary(title,rows,note=""):
-    return dict(layout="thesis_evidence",title=f"{title}共 {len(rows)-1} 条明细",lines=[],
+    return dict(layout="thesis_evidence",auto_summary=title,title=f"{title}共 {len(rows)-1} 条明细",lines=[],
                 evidence=dict(kind="summary",records=len(rows)-1,fields=len(rows[0])),
                 evidence_kind="summary",explanation="、".join(rows[0][:4])+(" 等字段" if len(rows[0])>4 else ""),
                 action="完整记录见附录",note=note)
@@ -100,7 +100,10 @@ def normalize(p,fail):
         if not p.get("layout"):
             p["layout"]=layout
         if any(isinstance(v,dict) for v in p.get("items",[])):
-            p[{"process":"steps","timeline":"milestones","causality":"chain"}[layout]]=p.pop("items")
+            key={"process":"steps","timeline":"milestones","causality":"chain"}[layout]
+            if key in p:
+                fail("items","已提供有序节点，补充正文请使用文本")
+            p[key]=p.pop("items")
         legacy=(layout!="causality" and len(p.get("items",[]))==(3 if layout=="process" else 2)
                 and all(isinstance(s,str) and re.match(r".+?[：:].+",s) for s in p["items"]))
         if not legacy or any(k in p for k in ("orientation","steps","milestones","chain")) or p.get("ordered"):
@@ -130,7 +133,7 @@ def normalize(p,fail):
         if k not in ("chart","table","metric","photo","summary"):
             fail("evidence.kind","需要图表、精简表、指标或图片")
         p["evidence"]=dict(evidence,kind=k)
-        if k=="metric" and (evidence.get("value") is None or not str(evidence.get("value")).strip()) and not p.get("items"):
+        if k=="metric" and (evidence.get("value") is None or not str(evidence.get("value")).strip()) and not (p.get("items") or p.get("body")):
             fail("evidence.value","请提供指标或证据，不自动推断结论")
         if k in ("metric","photo") and p.get("dataset_ref"):
             fail("dataset_ref","指标或照片页不能隐藏数据集，请选择图表或精简表")
@@ -155,7 +158,7 @@ def normalize(p,fail):
     if layout=="photo_compare":
         raw_lines=p.get("items",p.get("body",[]))
         line_list=raw_lines if isinstance(raw_lines,list) else ([raw_lines] if raw_lines else [])
-        if len(line_list) not in (0,2):
+        if not p.get("captions") and len(line_list) not in (0,2):
             fail("items","请提供两条图注")
     if layout=="photo_compare" and (not isinstance(p.get("captions",[]),list) or len(p.get("captions",[])) not in (0,2)):
         fail("captions","请提供两条独立图注")
@@ -176,6 +179,9 @@ def draw_relation(page,theme,key,label,rect,picture,decorations,parts,anim):
         label(s,x,y,w,min(cap,size),color,bold,align,group=group)
     write(page["title"],128,148,1664,68,bold=True)
     note=page.get("note","")
+    extra=page.get("supplement",[])
+    if extra and layout!="thesis_evidence":
+        note=text([*extra,*([note] if note else [])])
     if layout in ("process","timeline","causality"):
         entries=steps(page)
         vertical=page.get("orientation","vertical" if max(units(a+b) for a,b in entries)>25 else "horizontal")=="vertical"
@@ -302,15 +308,36 @@ def draw_relation(page,theme,key,label,rect,picture,decorations,parts,anim):
                 write(name,x,610,455,38,"ink_muted",group="visual")
         else:
             write(ev.get("label",""),128,332,960,39,"ink_muted",group="visual")
-            write(ev.get("value",page["lines"]),128,447,960,115,"accent",True,2,group="visual")
+            write(ev["value"] if ev.get("value") is not None else page["lines"],128,447,960,115,"accent",True,2,group="visual")
         rect(1165,301,3,532,"rule",group="visual")
         for i,(name,title) in enumerate((("explanation","依据与说明"),("action","下一步行动"))):
-            if not page.get(name):
+            content=page.get(name)
+            if name=="explanation" and extra:
+                content=[*([content] if content else []),*extra]
+            if not content:
                 continue
             g=f"part-{i}"
             y=299+i*279
             write(title if kind!="summary" else ("字段示例","查阅明细")[i],1212,y,574,31,"accent",True,group=g)
-            write(page[name],1212,y+66,574,34,"ink",True,4,group=g)
+            write(content,1212,y+66,574,34,"ink",True,4,group=g)
         note="　".join(text(s) for s in (note,page.get("source_label") or page.get("source_refs"),page.get("scope"),page.get("conditions")) if s)
     write(note,128,894,1664,28,"ink_muted")
+
+
+def supplement(p, layout, lines):
+    """Keep generic copy separate from table rows and ordered nodes."""
+    key={"process":"steps","timeline":"milestones","causality":"chain","photo_compare":"captions",
+         "before_after":"before","thesis_evidence":"evidence","tradeoff":"options"}.get(layout)
+    if not lines or not key or not p.get(key):
+        return []
+    if layout=="thesis_evidence":
+        ev=p["evidence"]
+        if ev["kind"]=="metric" and ev.get("value") is None:
+            return []
+        existing=[p.get("explanation"),ev.get("value"),p.get("action")]
+    elif layout=="before_after":
+        existing=[p["before"],p.get("after")]
+    else:
+        existing=p[key]
+    return [line for line in lines if line not in existing]
 

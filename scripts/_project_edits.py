@@ -13,11 +13,24 @@ TEXT=("focus","rows","columns","split","prose","ledger")
 NUMBER=re.compile(r"[+−-]?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:[%％]|[a-zA-Z]+|万元|亿元|分钟|毫秒|秒|天|元))?")
 
 
-def difference(old,new):
+def diff_projects(old,new):
     a,b=map(dp.validate,(old,new))
     before={p["id"]:(i,p) for i,p in enumerate(a["pages"])}
     after={p["id"]:(i,p) for i,p in enumerate(b["pages"])}
+    changeset={}
+    for key,previous,current in (("theme",a["theme"],b["theme"]),("title",a["title"],b["title"]),
+                                 ("page_count",len(before),len(after))):
+        if previous!=current:
+            changeset[key]=dict(before=previous,after=current)
+    old_data,new_data=a["assets"]["datasets"],b["assets"]["datasets"]
+    datasets=sorted(k for k in old_data.keys() | new_data.keys() if old_data.get(k)!=new_data.get(k))
+    if datasets:
+        changeset["datasets"]=datasets
+    previous_photo,current_photo=dp.borrowed_photo(a),dp.borrowed_photo(b)
+    if previous_photo!=current_photo:
+        changeset["lead_photo"]=dict(before=previous_photo,after=current_photo)
     pages=[]
+    derived=[]
     for pid in dict.fromkeys([*before,*after]):
         i,p=before.get(pid,(None,{}))
         j,q=after.get(pid,(None,{}))
@@ -27,15 +40,27 @@ def difference(old,new):
         else:
             if p["content_digest"]!=q["content_digest"]:
                 changes.append("content")
-            if any(p.get(k)!=q.get(k) for k in (*dp.DESIGN,"hints") if k!="locked") or a["theme"]!=b["theme"]:
+            if any(p.get(k)!=q.get(k) for k in (*dp.DESIGN,"hints") if k!="locked"):
                 changes.append("layout")
             if p["locked"]!=q["locked"]:
                 changes.append("locked" if q["locked"] else "unlocked")
             if i!=j:
                 changes.append("moved")
-        pages.append(dict(page_id=pid,before=p.get("headline"),after=q.get("headline"),
+        dependencies=[reason for key,reason in (("theme","theme"),("title","footer_title"),("page_count","page_numbers"))
+                      if key in changeset]
+        if "lead_photo" in changeset and (i==0 or j==0):
+            dependencies.append("lead_photo")
+        for ref in sorted(set(datasets).intersection((p.get("dataset_ref"),q.get("dataset_ref")))):
+            dependencies.append("dataset:"+ref)
+        if dependencies:
+            derived.append(dict(page_id=pid,render_dependencies=dependencies))
+        pages.append(dict(page_id=pid,render_dependencies=dependencies,before=p.get("headline"),after=q.get("headline"),
                           changes=changes,unchanged=not changes,locked_preserved=bool(p.get("locked") and q.get("locked"))))
-    return dict(pages=pages,changed=sum(bool(r["changes"]) for r in pages),unchanged=sum(r["unchanged"] for r in pages))
+    return dict(pages=pages,deck_changes=changeset,derived_affected_pages=derived,
+                changed=sum(bool(r["changes"]) for r in pages),unchanged=sum(r["unchanged"] for r in pages))
+
+
+difference = diff_projects
 
 
 def fields(p):
@@ -98,6 +123,7 @@ def proofread(doc,patch):
             page[name]=new
         else:
             page[name][index]=new
+    dp.protect_cover(doc,d)
     return dp.validate(d)
 
 
@@ -232,5 +258,6 @@ def action(doc,pid,name,**args):
             p["layout_override"]=None
         else:
             fail("请在文字或数据图表页选择指标")
+    dp.protect_cover(doc,d)
     return dp.validate(d)
 

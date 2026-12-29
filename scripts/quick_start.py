@@ -2,7 +2,7 @@
 import argparse
 import sys
 from contextlib import contextmanager
-from _first_run import DEMO, DEMO_BRIEF, installation, prepare_charts
+from _first_run import DEMO, DEMO_BRIEF, installation
 from copy import deepcopy
 import math
 import shutil
@@ -30,7 +30,6 @@ import _theme_layout
 import _visual_report as editorial
 import _business_report as business
 import _personal as personal
-from _output_run import staged_output
 from _template_styles import body_palette
 from _brief import CREATIVE
 from _brief import (CATALOG, STYLES, NAMES, SCENES, MOTIONS, DENSITIES,
@@ -159,7 +158,7 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                 return (f' data-field-id="{k}" data-field-before="{escape(before,quote=True)}"'
                         f' data-field-start="{start}" data-field-end="{end}"')
         return ""
-    def label(text, x, y, w, size, color="ink", bold=False, align="left", tag="p", motion=None, group=None):
+    def label(text, x, y, w, size, color="ink", bold=False, align="left", tag="p", motion=None, group=None, chrome=False):
         if group:
             motion = grouped_motion(group,x,y)
         if page.get("compact") and 145<=y<955 and size>30:
@@ -184,6 +183,8 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                 attrs=' data-data-bound="true"'
             if page.get("locked"):
                 attrs+=' data-proof-locked="true"'
+        if chrome:
+            attrs+=' data-project-chrome="true"'
         parts.append(f'<{tag}{attrs} {motion or anim} style="{css}">{body}</{tag}>')
 
     brand = theme["brand"]
@@ -224,8 +225,8 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             parts.append('<img src="media/brand.png" alt="企业标志" style="position:absolute;left:128px;top:50px;'
                          'width:128px;height:76px;object-fit:contain">')
             decorations.clear()
-        label(brand.get("name", plan["scene"]), 280 if brand.get("logo") else 184 if decorations else 128, 68, 920, 30 if key in editorial.PLATES else 33, bold=True)
-        label(f"{number:02}  /  {total:02}", 1450, 68, 342, 31, "ink_muted", align="right")
+        label(brand.get("name", plan["scene"]), 280 if brand.get("logo") else 184 if decorations else 128, 68, 920, 30 if key in editorial.PLATES else 33, bold=True, chrome=True)
+        label(f"{number:02}  /  {total:02}", 1450, 68, 342, 31, "ink_muted", align="right", chrome=True)
         skyline = (key==_creative.SUN and (layout=="cover" or (number==total and layout in ("focus","split")))
                    and not page.get("lead_photo") and not page.get("compact") and not alt and not page.get("note")
                    and len(lines)<=1 and units(title)<=19)
@@ -234,9 +235,9 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             rect(128, 968, round(1664*number/total), 4, "flare" if skyline else "mark")
         if layout != "cover":
             if page.get("role")=="appendix":
-                label("附录",1210,72,210,29,"accent",True,"right")
-            label(brand.get("footer", plan["scene"] if brand.get("name") else plan["pages"][0]["title"][:35]),
-                  128, 990, 1480, 24, "paper" if skyline else "ink_muted")
+                label("附录",1210,72,210,29,"accent",True,"right",chrome=True)
+            label(brand.get("footer", plan["scene"] if brand.get("name") else plan.get("deck_title",plan["pages"][0]["title"])[:35]),
+                  128, 990, 1480, 24, "paper" if skyline else "ink_muted",chrome=True)
     align = "center" if centered else "left"
     note = page.get("note", "")
     def picture(image,x,y,w,h,group):
@@ -742,13 +743,13 @@ def _stage(name, hint):
 
 
 def build(folder, key, plan, brand=None, *, template=None, media=None, browser=_NEW_SESSION,
-          preview_only=False, records=None, progress=None):
+          preview_only=False, records=None, progress=None, semantic_doc=None):
     if preview_only:
         browser=None
     if browser is _NEW_SESSION:
         with quick_browser() as session:
             return build(folder, key, plan, brand, template=template, media=media, browser=session,
-                         records=records,progress=progress)
+                         records=records,progress=progress,semantic_doc=semantic_doc)
     from _review import fit_photos
     if (template or media) and (folder.is_symlink() or (folder.exists() and any(folder.iterdir()))):
         raise ValueError("模板导出需要独立空目录，避免覆盖输入或混入历史素材")
@@ -801,6 +802,10 @@ def build(folder, key, plan, brand=None, *, template=None, media=None, browser=_
             for spec in slides:
                 spec["html"]=spec["html"].replace("data-light-trail=","data-static-trail=")
         deck_shell.compose_deck_file(slides, html, theme=theme, title=pages[0]["title"], lang="zh-CN")
+        conservation=None
+        if semantic_doc is not None:
+            from _content_conservation import verify
+            conservation=verify(semantic_doc,html.read_text("utf-8-sig"))
         lint=lint_deck_file(html,offline=True,strict_svg=True)
         if lint["errors"]:
             raise ValueError(f"HTML 校验失败，请检查页面资源和标记。{lint['errors'][:3]}")
@@ -831,13 +836,14 @@ def build(folder, key, plan, brand=None, *, template=None, media=None, browser=_
         from _project_render import capture
         records.extend(capture(key,pages,slides,frames))
     if preview_only:
-        return dict(theme=key,mode="html-estimate",native_charts=0,verified_values=0,warnings=lint["warnings"])
+        return dict(theme=key,mode="html-estimate",content_conservation=conservation,native_charts=0,verified_values=0,warnings=lint["warnings"])
     if progress:
         progress(f"{key} · 编译 PPTX")
     measured = (browser[0], frames) if frames else None
     with _stage(f"{key} PPTX 编译", "请运行 doctor.py --smoke 检查导出环境。"):
+        options={"no_browser":True} if plan.get("no_browser") else {}
         result = compile_html_to_pptx(html, pptx, text_grouping="auto", size_preset=preset, do_audit=False,
-                                      measured=measured, probe_browser=browser is not None)
+                                      measured=measured, probe_browser=browser is not None, **options)
         if not result["ok"]:
             raise ValueError(result["audit"])
     with _stage(f"{key} 图表与动效写入", "请检查图表数据和动效设置。"):
@@ -864,7 +870,7 @@ def build(folder, key, plan, brand=None, *, template=None, media=None, browser=_
     if size>10_000_000:
         warnings.append(f"PPTX 为 {size/1e6:.2f} MB，转发时建议使用 light 静态底图预设。")
     return dict(theme=key,mode=result["mode"],text_grouping="auto",size_preset=preset,pptx_bytes=size,
-                native_charts=chart_count,verified_values=checked,warnings=warnings)
+                native_charts=chart_count,verified_values=checked,warnings=warnings,content_conservation=conservation)
 
 
 def check_layout(html, count, browser, frames, progress=None):
@@ -972,6 +978,8 @@ def comparison(out, plan, *, embed_previews=False, preview_only=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json",action="store_true",help="输出项目交付清单和实际文案策略")
+    parser.add_argument("--no-browser",action="store_true",help="静态导出，跳过浏览器校准")
     parser.add_argument("--demo", action="store_true", help="用内置书店数据生成三页样稿")
     parser.add_argument("--install-charts", action="store_true", help="若需要原生图表，在当前 Python 中安装缺少的 python-pptx")
     parser.add_argument("--brief", default="")
@@ -1011,7 +1019,11 @@ def main(argv=None):
         if args.content or args.brief or args.template or args.brand or args.theme or args.plan_only or args.remember or args.forget:
             parser.error("--project 从 deck.json 读取内容和设计，请直接修改项目")
         from _project_render import run as render_project
-        result=render_project(args.project,args.out_dir,preview=args.preview_only,compare=args.compare,size_preset=args.size_preset)
+        result=render_project(args.project,args.out_dir,preview=args.preview_only,compare=args.compare,
+                              size_preset=args.size_preset,no_browser=args.no_browser)
+        if args.json:
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return
         print(result["viewer"])
         for warning in result["warnings"]:
             print(warning)
@@ -1050,6 +1062,7 @@ def main(argv=None):
         plan["themes"]=list(business.THEMES if args.compare_business else editorial.PLATES if args.compare_visual else _theme_layout.DIRECTIONS)
         if plan["style"]=="创意":
             plan["style"]="自动"
+    plan["copy_policy"]="strict" if args.full_text else "condense"
     plan["full_text"] = args.full_text
     plan["auto_charts"]=args.auto_charts
     images,media=personal.images(content,args.content.parent) if args.content else ({},{})
@@ -1061,20 +1074,21 @@ def main(argv=None):
     if args.plan_only:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
-    if not args.preview_only and any(_series.chart_view(p)["layout"] in CHARTS for p in plan["pages"]):
-        issue = prepare_charts(args.install_charts)
-        if issue:
-            plan["chart_warning"] = issue + " 本次保留可编辑的图形和文字，无内嵌工作簿。"
-            print(plan["chart_warning"], file=sys.stderr, flush=True)
-    from _deck_project import from_plan
-    from _project_render import render
+    from _deck_project import from_plan, portable
+    from _project_render import run as render_project
     doc=from_plan(plan,media,brand=brand,template=template)
     if args.size_preset:
         doc["intent"]["size_preset"]=args.size_preset
-    with staged_output(args.out_dir) as run:
-        render(run.stage,plan,doc,media,preview=args.preview_only,compare=args.compare,
-               brand=brand,template=template,build=build,require_browser=False)
-    out = run.path
+    # Render the serialized project, including its portable media bindings. Only
+    # the complete, verified delivery is published by staged_output.
+    args.out_dir.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=args.out_dir.parent,prefix=".otto-source-") as temp:
+        root=Path(temp)
+        portable(doc,plan,root,media,brand)
+        result=render_project(root/"deck.json",args.out_dir,preview=args.preview_only,compare=args.compare,
+                              themes=plan["themes"],build=build,require_browser=False,
+                              no_browser=args.no_browser,install_charts=args.install_charts)
+    out=Path(result["out_dir"])
     if args.remember:
         # Parse only the preference part of the request, never the document text.
         requested = preference_text(args.brief)
@@ -1099,18 +1113,19 @@ def main(argv=None):
         if args.brand:
             defaults["brand"] = str(args.brand.resolve())
         remember(defaults)
+    if args.json:
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+        return
     print(out / ("compare.html" if args.compare else "index.html"))
     if plan["scaffold"]:
         print("提纲草稿，正文待补充")
-    for check in plan["checks"]:
-        for warning in check["warnings"]:
-            if warning != plan.get("chart_warning"):
-                print(check["theme"], warning)
+    for warning in result["warnings"]:
+        print(warning)
     if args.demo:
         if not args.compare:
             print(out / "slides.pptx")
         print(f"已检查 {len(plan['pages'])} 页 · 原生表格 {sum(p['layout']=='table' for p in plan['pages'])} 张"
-              f" · 已核对图表数据 {plan['checks'][0]['verified_values']} 个")
+              f" · 已核对图表数据 {result['checks'][0]['verified_values']} 个")
 
 
 if __name__ == "__main__":
