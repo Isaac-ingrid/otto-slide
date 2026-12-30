@@ -477,11 +477,11 @@
     }}
 
     body.capture-mode .deck-controls,
-    body.deck-embed .deck-controls,
+    body.stage-embed .deck-controls,
     body.capture-mode .deck-notes-hud,
-    body.deck-embed .deck-notes-hud,
+    body.stage-embed .deck-notes-hud,
     body.capture-mode .deck-overview,
-    body.deck-embed .deck-overview {{
+    body.stage-embed .deck-overview {{
       display: none !important;
     }}
 
@@ -520,7 +520,7 @@
     }}
 
     body.capture-mode .deck-tapzones,
-    body.deck-embed .deck-tapzones {{
+    body.stage-embed .deck-tapzones {{
       display: none !important;
     }}
 
@@ -605,6 +605,7 @@
       .deck-lightbox,
       .deck-blackout,
       .deck-presenter,
+      .deck-dialog,
       .deck-morph-underlay {{
         display: none !important;
       }}
@@ -643,7 +644,8 @@
     <button type="button" id="deck-prev" aria-label="Previous slide">&#8592;</button>
     <span class="ctrl-counter" id="deck-counter">01 / {total_slides:02d}</span>
     <button type="button" id="deck-next" aria-label="Next slide">&#8594;</button>
-{notes_btn_html}    <button type="button" id="deck-edit-btn" title="Inline proofread (E)" aria-label="Toggle inline proofreading">E</button>
+{notes_btn_html}    <button type="button" id="deck-help-btn" title="快捷键与文字阅读" aria-label="快捷键与文字阅读">?</button>
+    <button type="button" id="deck-edit-btn" title="Inline proofread (E)" aria-label="Toggle inline proofreading">E</button>
     <button type="button" id="deck-presenter-btn" title="Presenter view (P)" aria-label="Open dual-window presenter view">P</button>
     <button type="button" id="deck-grid-btn" title="Overview grid (O)" aria-label="Toggle slide overview">&#8862;</button>
   </nav>
@@ -1491,7 +1493,7 @@
 
       const params = new URLSearchParams(window.location.search);
       const comparing = editionMotion && window.parent !== window && params.has('compare');
-      if (comparing || (window.parent !== window && params.has('embed'))) document.body.classList.add('deck-embed');
+      if (comparing || (window.parent !== window && params.has('embed'))) document.body.classList.add('stage-embed');
       const slideParam = params.get('slide');
       const presenterParam = params.get('presenter');
       if (slideParam !== null) {{
@@ -1528,13 +1530,16 @@
         renderPresenterViews();
         const hello = {{ type: 'otto-deck:presenter-hello', sender: syncSenderId }};
         if (syncChannel) {{ try {{ syncChannel.postMessage(hello); }} catch (_e) {{}} }}
-        if (window.opener && !window.opener.closed) {{ try {{ window.opener.postMessage(hello, '*'); }} catch (_e) {{}} }}
+        const targetOrigin = (window.location && window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+        if (window.opener && !window.opener.closed) {{ try {{ window.opener.postMessage(hello, targetOrigin); }} catch (_e) {{}} }}
       }}
       pokeControls();
 
       window.addEventListener('resize', fitStage);
       window.addEventListener('mousemove', pokeControls, {{ passive: true }});
       window.addEventListener('beforeprint', () => {{
+        if (help && help.open) help.close();
+        if (reader && reader.open) reader.close();
         toggleEditMode(false);
         closeLightbox();
         toggleBlackout(false, true);
@@ -1555,22 +1560,23 @@
       if (notesBtn) notesBtn.addEventListener('click', (e) => {{ e.stopPropagation(); toggleNotes(); }});
       if (overviewClose) overviewClose.addEventListener('click', (e) => {{ e.stopPropagation(); toggleOverview(false); }});
       wireStageAddonControls();
+      const modalOpen = () => Boolean((help && help.open) || (reader && reader.open));
       if (tapPrev) tapPrev.addEventListener('click', (e) => {{
         e.stopPropagation();
-        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
+        if (Date.now() - lastSwipeAt < 350 || modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         prev();
       }});
       if (tapNext) tapNext.addEventListener('click', (e) => {{
         e.stopPropagation();
-        if (Date.now() - lastSwipeAt < 350 || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
+        if (Date.now() - lastSwipeAt < 350 || modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         next();
       }});
 
       document.addEventListener('touchstart', (e) => {{
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, dialog, .deck-dialog, [contenteditable="true"], .deck-controls, .deck-notes-hud, .deck-proofbar, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         if (!e.touches || e.touches.length !== 1) {{ touchTracking = false; return; }}
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
@@ -1580,7 +1586,7 @@
       document.addEventListener('touchend', (e) => {{
         if (!touchTracking) return;
         touchTracking = false;
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
+        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         if (!e.changedTouches || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - touchStartX;
         const dy = e.changedTouches[0].clientY - touchStartY;
@@ -1592,7 +1598,8 @@
       }}, {{ passive: true }});
 
       document.addEventListener('keydown', (e) => {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
+        if (modalOpen()) return;
         if (e.key === 'Escape' && editMode) {{
           e.preventDefault();
           toggleEditMode(false);
@@ -1600,6 +1607,12 @@
         }}
         const tag = (e.target && e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+        const hasMod = e.ctrlKey || e.metaKey || e.altKey;
+        if (!hasMod && e.key === '?' && !editMode && !overviewOpen && !lightboxOpen && !blackoutOpen && !presenterMode) {{
+          e.preventDefault();
+          help.showModal();
+          return;
+        }}
         if (e.key === 'Escape') {{
           if (lightboxOpen) {{ e.preventDefault(); closeLightbox(); return; }}
           if (blackoutOpen) {{ e.preventDefault(); toggleBlackout(false); return; }}
@@ -1607,6 +1620,7 @@
           if (notesOpen) {{ e.preventDefault(); toggleNotes(false); return; }}
           return;
         }}
+        if (hasMod) return;
         if (editMode) {{
           if (e.key === 'e' || e.key === 'E') {{ e.preventDefault(); toggleEditMode(false); }}
           return;
@@ -1645,7 +1659,7 @@
           return;
         }}
         if (overviewOpen) return;
-        if (editionMotion && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'r') {{
+        if (editionMotion && e.key.toLowerCase() === 'r') {{
           e.preventDefault();
           replay();
         }} else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {{
@@ -1667,8 +1681,8 @@
       }});
 
       document.addEventListener('click', (e) => {{
-        if (overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return;
+        if (modalOpen() || overviewOpen || lightboxOpen || blackoutOpen || presenterMode || editMode || Date.now() - lastSwipeAt < 350) return;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return;
         const lbTarget = (e.altKey || e.ctrlKey || e.metaKey) && e.target && e.target.closest
           ? e.target.closest('.slide.is-active [data-lightbox]')
           : null;
@@ -1678,7 +1692,7 @@
           openLightbox(lbTarget);
           return;
         }}
-        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, [contenteditable="true"], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-proofbar, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
+        if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, dialog, .deck-dialog, [contenteditable="true"], .deck-controls, .deck-tapzones, .deck-notes-hud, .deck-proofbar, .deck-overview, .deck-lightbox, .deck-blackout, .deck-presenter')) return;
         const ratio = e.clientX / Math.max(1, window.innerWidth);
         if (ratio < 0.25) prev();
         else next();
@@ -1692,7 +1706,11 @@
           handlePresenterSync(msg);
           return;
         }}
-        if (window.parent && window.parent !== window && e.source !== window.parent) return;
+        if (window.parent && window.parent !== window) {{
+          if (e.source !== window.parent) return;
+        }} else {{
+          if (e.source !== window && !isAuthorizedPresenterSource(e.source)) return;
+        }}
         if (msg.type === 'otto-deck:replay' && window.parent !== window && e.source === window.parent) {{
           if (Number.isInteger(msg.slide) && msg.slide !== currentIndex+1) goTo(msg.slide-1, {{ instant:true }});
           replay();
@@ -1735,7 +1753,7 @@
         settleSignatures: () => markSignaturesFinal(stage),
         toggleOverview,
         toggleNotes,
-        toggleEditMode,
+        toggleEditMode, proofreadPatch,
         isEditMode: () => editMode,
         editCount: () => countEditedNodes(),
         exportEditedHtml: buildExportedHtml,

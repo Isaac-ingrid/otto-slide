@@ -457,6 +457,8 @@ def assemble_deck_html(
         sl_pg_off = (sl_pg_raw is False) or (isinstance(sl_pg_raw, str) and sl_pg_raw.strip().lower() in ("off", "none", "false"))
         design = str(theme_cfg.get("visual_style") or "")
         attrs_extra = "".join([
+            f' data-page-id="{html_lib.escape(slide["page_id"], quote=True)}"' if slide.get("page_id") else "",
+            f' data-project-id="{html_lib.escape(slide["project_id"], quote=True)}"' if slide.get("project_id") else "",
             f' data-design="{html_lib.escape(design, quote=True)}"' if design else "",
             f' id="{html_lib.escape(slide_id_attr, quote=True)}"' if slide_id_attr else "",
             f' data-bg-alt="{html_lib.escape(slide_bg_alt, quote=True)}"' if slide_bg_alt else "",

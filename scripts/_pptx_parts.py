@@ -12,6 +12,42 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
 
+SAFE_ZIP_COMPRESS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
+
+
+def safe_zip_check(zf: zipfile.ZipFile, *, max_entries: int = 5000, max_total_bytes: int = 100_000_000) -> None:
+    infos = zf.infolist()
+    if len(infos) > max_entries:
+        raise ValueError("压缩包内文件过多，请拆分后再导入。")
+    total = 0
+    for info in infos:
+        if info.compress_type not in SAFE_ZIP_COMPRESS:
+            raise ValueError(f"不支持的压缩方式 ({info.compress_type})，请重新保存标准 ZIP。")
+        total += max(0, info.file_size)
+        if total > max_total_bytes:
+            raise ValueError("文档解压后过大，请按章节拆分。")
+
+
+def safe_zip_read(zf: zipfile.ZipFile, name: str, *, part_limit: int, total_state: list[int] | None = None, total_limit: int | None = None) -> bytes:
+    info = zf.getinfo(name)
+    if info.compress_type not in SAFE_ZIP_COMPRESS:
+        raise ValueError(f"不支持的压缩方式 ({info.compress_type})，请重新保存标准 ZIP。")
+    if info.file_size > part_limit:
+        raise ValueError(f"文件 {name} 超过大小限制。")
+    chunks, read_len = [], 0
+    prior = total_state[0] if total_state is not None else 0
+    with zf.open(info, "r") as fp:
+        while buf := fp.read(65536):
+            read_len += len(buf)
+            if read_len > part_limit:
+                raise ValueError(f"文件 {name} 实际解压大小超过限制。")
+            if total_limit is not None and prior + read_len > total_limit:
+                raise ValueError("文档解压后总大小超过限制，请按章节拆分。")
+            chunks.append(buf)
+    if total_state is not None:
+        total_state[0] = prior + read_len
+    return b"".join(chunks)
+
 import _color_oklch as okc
 from _deck_css import _split_css_top_level, iter_screen_css_rules, resolve_css_vars
 from _visual_styles import is_otto_style_plate_url
@@ -73,6 +109,8 @@ class BoundedOpcReader:
 
     def read_bytes(self, part_name: str, *, part_limit: int, is_media: bool = False) -> bytes:
         info = self.zf.getinfo(part_name)
+        if info.compress_type not in SAFE_ZIP_COMPRESS:
+            raise ValueError(f"PPTX part {part_name!r} uses unsupported compression type {info.compress_type}")
         if info.file_size > part_limit:
             raise ValueError(f"PPTX part {part_name!r} uncompressed size ({info.file_size} B) exceeds budget ({part_limit} B)")
         if self.total_read + info.file_size > self.max_total_bytes:

@@ -80,6 +80,20 @@ def _image(name):
     return base64.b64encode((ASSETS / "themes/creative" / (name+".png")).read_bytes()).decode("ascii")
 
 
+
+def _split_cover_title(text):
+    """Split long cover titles cleanly into two balanced lines for poster-grade hierarchy."""
+    if units(text) <= 10:
+        return (text, "")
+    for sep in ("暨", "：", ":", "—", " - "):
+        idx = text.find(sep)
+        if 3 <= idx <= len(text) - 3:
+            if sep == "暨":
+                return (text[:idx].strip(), text[idx:].strip())
+            return (text[:idx].strip(), text[idx + len(sep):].strip())
+    return (text, "")
+
+
 def fit(text, width, cap):
     return min(cap, int(width*.95 / max(1, units(text))))
 
@@ -154,10 +168,17 @@ def compose(page, key, theme, number, total, label, rect, parts, motion):
                 label(caption, 1154, 314, 635, fit(caption, 618, 67), bold=True, group="caption")
                 label(sub, 1154, 538, 630, 43, group="detail")
                 return True
-            rect(x, 299, width, 244, "ink", group="title-0")
-            label(value, x+28, 328, width-56, fit(value, width-65, 144), "bg", True,
-                  tag="h2" if close else "h1", group="title-0")
-            rect(x+2, 558, 221, 18, "flare", group="rule")
+            rect(x, 276, width, 268, "ink", group="title-0")
+            t1, t2 = _split_cover_title(value) if not close else (value, "")
+            if t2:
+                sz1 = fit(t1, width-68, 86)
+                sz2 = min(int(sz1 * 0.60), fit(t2, width-68, 48))
+                label(t1, x+32, 304, width-64, sz1, "bg", True, tag="h1", group="title-0")
+                label(t2, x+32, 304 + int(sz1 * 1.48), width-64, sz2, "bg", False, tag="p", group="title-0")
+            else:
+                label(value, x+28, 328, width-56, fit(value, width-65, 144), "bg", True,
+                      tag="h2" if close else "h1", group="title-0")
+            rect(x+2, 560, 221, 18, "flare", group="rule")
         elif key == SUN:
             if metric:
                 art("city", 887, 290, 986, 630)
@@ -182,10 +203,20 @@ def compose(page, key, theme, number, total, label, rect, parts, motion):
             label(caption, x, 179, width, fit(caption, width, 69), bold=True, align=align, group="caption")
             label(value, x, y, width, fit(value, width, 258), "accent", True, align, group="metric")
         elif key != PRESS:
-            label(value, x, y, width, fit(value, width, cap), bold=True, align=align,
-                  tag="h2" if close else "h1", group="title-0")
+            t1, t2 = _split_cover_title(value) if not close else (value, "")
+            if t2:
+                sz1 = fit(t1, width, min(cap, 92))
+                sz2 = min(int(sz1 * 0.60), fit(t2, width, 52))
+                top_y = y - 34 if key != SUN else y
+                label(t1, x, top_y, width, sz1, bold=True, align=align, tag="h1", group="title-0")
+                label(t2, x, top_y + int(sz1 * 1.48), width, sz2,
+                      color="ink_muted" if key == LIGHT else "ink", bold=False, align=align, tag="p", group="title-0")
+            else:
+                label(value, x, y, width, fit(value, width, cap), bold=True, align=align,
+                      tag="h2" if close else "h1", group="title-0")
         if sub:
-            label(sub, x, sub_y, width, min(48,fit(sub, width*2, 49)), "ink" if key!=LIGHT else "ink_muted",
+            sub_sz = min(32, fit(sub, width * 1.35, 34)) if not metric else min(46, fit(sub, width * 2, 46))
+            label(sub, x, sub_y, width, sub_sz, "ink" if key!=LIGHT else "ink_muted",
                   key in (PRESS, SUN), align, group="detail" if metric else "credit")
         return True
 

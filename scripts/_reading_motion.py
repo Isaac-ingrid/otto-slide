@@ -1,4 +1,5 @@
 """Reading order shared by HTML elements and editable slide objects."""
+import _relations as relations
 from _chart_motion import Cue
 from _theme_direction import DIRECTIONS
 from _edition_timing import NS
@@ -13,6 +14,9 @@ def reading_cues(page, key, duration):
     layout = page["layout"]
     if not duration:
         return {}
+    if relations.active(page):
+        names=["heading","visual","table",*(f"part-{i}" for i in range(6))]
+        return {name:Cue(i*130,285,"fade") for i,name in enumerate(names)}
     design = DIRECTIONS.get(key)
     if design and layout in ("ledger","rows","columns","focus","split"):
         rate = design.tempo * min(1.18,(duration/300)**.25)
@@ -124,21 +128,32 @@ def attributes(groups, name):
 
 
 def office_cues(root, groups, anchors, default_targets, default_duration, default_effect):
-    """Match emitted text and SVG shapes by origin; no dependence on Office shape order."""
+    """Match emitted text, grouped and SVG shapes by origin; no dependence on Office shape order."""
     assigned = {}
     if groups:
         for shape in root.find("p:cSld/p:spTree", NS):
-            identity = shape.find(".//p:cNvPr", NS)
+            is_grp = shape.tag.endswith("}grpSp")
+            identity = shape.find("p:nvGrpSpPr/p:cNvPr", NS) if is_grp else shape.find(".//p:cNvPr", NS)
             if identity is None:
                 continue
             group = None
             if shape.find(".//a:tbl", NS) is not None:
                 group = "table"
             elif anchors:
-                origin = shape.find("p:spPr/a:xfrm/a:off", NS)
-                if origin is not None:
-                    point = tuple(round(float(origin.get(axis))/EMU_PER_PX) for axis in ("x","y"))
-                    group = anchors.get(point)
+                if is_grp:
+                    matched = []
+                    for origin in shape.findall(".//p:spPr/a:xfrm/a:off", NS):
+                        point = tuple(round(float(origin.get(axis))/EMU_PER_PX) for axis in ("x","y"))
+                        if point in anchors:
+                            matched.append(groups[anchors[point]])
+                    if matched:
+                        assigned[identity.get("id")] = min(matched, key=lambda c: c.start)
+                        continue
+                else:
+                    origin = shape.find("p:spPr/a:xfrm/a:off", NS)
+                    if origin is not None:
+                        point = tuple(round(float(origin.get(axis))/EMU_PER_PX) for axis in ("x","y"))
+                        group = anchors.get(point)
             if group:
                 assigned[identity.get("id")] = groups[group]
     result = [(0, default_duration, target, default_effect)

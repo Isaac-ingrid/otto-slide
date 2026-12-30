@@ -3,6 +3,8 @@ import base64
 import json
 from pathlib import Path
 import re
+import struct
+import zlib
 from tempfile import NamedTemporaryFile
 
 from _brief import MOTIONS, TRANSITIONS, DENSITIES
@@ -72,15 +74,19 @@ def load(name):
 
 
 def write(spec, path=None, replace=False):
+    import os
     validate(spec)
     path=Path(path) if path else location(spec["name"])
     if path.suffix.lower()!=".json":
         raise ValueError("模板请导出为 .json")
     path.parent.mkdir(parents=True,exist_ok=True)
-    with NamedTemporaryFile(mode="w",encoding="utf8",dir=path.parent,delete=False) as f:
-        json.dump(spec,f,ensure_ascii=False,indent=2)
-    tmp=Path(f.name)
+    payload = json.dumps(spec,ensure_ascii=False,indent=2,allow_nan=False).encode("utf8")
+    tmp = None
     try:
+        with NamedTemporaryFile(mode="wb",dir=path.parent,delete=False) as f:
+            tmp=Path(f.name)
+            f.write(payload)
+            f.flush()
         if replace:
             tmp.replace(path)
         else:
@@ -88,8 +94,17 @@ def write(spec, path=None, replace=False):
                 path.hardlink_to(tmp)
             except FileExistsError:
                 raise ValueError("模板已存在，另取名称或明确使用 --replace") from None
+            except OSError:
+                # FAT32/exFAT/SMB/OneDrive volumes may disallow hardlinks; fall back to O_EXCL create.
+                try:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                except FileExistsError:
+                    raise ValueError("模板已存在，另取名称或明确使用 --replace") from None
+                with os.fdopen(fd, "wb") as out:
+                    out.write(payload)
     finally:
-        tmp.unlink(missing_ok=True)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
     return path
 
 
@@ -136,26 +151,109 @@ def presentation(spec, plan, brand=None):
     return {**brand_of(unbranded(spec)),**brand}
 
 
+def _exif_swaps_axes(data):
+    """Read only the IFD0 Orientation SHORT, ignoring malformed optional EXIF."""
+    if not data.startswith(b"Exif\0\0") or data[6:8] not in (b"II", b"MM"):
+        return False
+    tiff = data[6:]
+    order = "little" if tiff[:2] == b"II" else "big"
+    def number(offset, size=2):
+        return int.from_bytes(tiff[offset:offset+size], order)
+    start = number(4, 4)
+    if number(2) != 42 or not 8 <= start <= len(tiff)-2:
+        return False
+    for pos in range(start+2, min(start+2+12*number(start), len(tiff)-11), 12):
+        if number(pos) == 0x112 and number(pos+2) == 3 and number(pos+4, 4) == 1:
+            return number(pos+8) in (5, 6, 7, 8)
+    return False
+
+
+def _header_size(data):
+    if data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") and len(data) >= 45:
+        if (zlib.crc32(data[12:29]) == int.from_bytes(data[29:33], "big")
+                and b"IDAT" in data[33:] and b"IEND\xaeB\x60\x82" in data[33:]):
+            return "PNG", *struct.unpack_from(">II", data, 16)
+    if data.startswith(b"\xff\xd8") and data.rfind(b"\xff\xd9") > 2:
+        pos, size, swap = 2, None, False
+        while pos+4 <= len(data) and data[pos] == 255:
+            while pos < len(data) and data[pos] == 255:
+                pos += 1
+            if pos+3 > len(data):
+                break
+            marker, length = struct.unpack_from(">BH", data, pos)
+            pos += 1
+            if marker in range(0xd0, 0xd8) or marker == 1:
+                continue
+            if length < 2 or pos+length > len(data):
+                break
+            if marker == 0xe1:
+                swap |= _exif_swaps_axes(data[pos+2:pos+length])
+            elif 0xc0 <= marker <= 0xcf and marker not in (0xc4, 0xc8, 0xcc) and length >= 8:
+                height, width = struct.unpack_from(">HH", data, pos+3)
+                size = (width, height)
+            elif marker == 0xda:
+                if size and pos+length < data.rfind(b"\xff\xd9"):
+                    return "JPEG", *(size[::-1] if swap else size)
+                break
+            pos += length
+    raise ValueError("无法识别完整的 PNG 或 JPEG 文件头")
+
+
+def probe_image(path, prefix="配图"):
+    """Validate a local PNG/JPEG directly (handles parentheses in filenames and EXIF rotation)."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(prefix+"不存在，请检查相对路径及扩展名。")
+    if path.stat().st_size > 20_000_000:
+        raise ValueError(prefix+"超过 20 MB，请压缩图片。")
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        fmt, width, height = _header_size(path.read_bytes())
+        if not width or not height or width * height > 32_000_000:
+            raise ValueError(prefix+"尺寸无效或超过 3200 万像素。")
+        return dict(ratio=width/height, format=fmt, ext=".png" if fmt=="PNG" else ".jpg")
+    try:
+        with Image.open(path) as im:
+            fmt = im.format
+            if fmt not in ("PNG", "JPEG") or im.width * im.height > 32_000_000:
+                raise ValueError("图片格式或分辨率不支持")
+            im.verify()
+        with Image.open(path) as im:
+            im = ImageOps.exif_transpose(im)
+            ratio = im.width / im.height
+            ext = ".png" if fmt == "PNG" else ".jpg"
+            return dict(ratio=ratio, format=fmt, ext=ext)
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValueError(prefix+"无法读取，请换用有效的 PNG 或 JPEG，最多 3200 万像素。") from exc
+
+
 def images(content,parent):
     """Markdown images are explicit, local and relative to the user's outline."""
     sources={}
     records={}
-    for match in re.finditer(r"(?m)^!\[[^\]\n]*\]\(([^()\r\n]+)\)\s*$",content):
-        token=match[0].strip()
-        path=(parent/match[1]).resolve()
-        if (not path.is_relative_to(parent.resolve()) or path.suffix.lower() not in (".png",".jpg",".jpeg")
-                or not path.is_file() or path.stat().st_size>20_000_000):
-            raise ValueError("图片应为大纲目录下不超过 20 MB 的本地 PNG 或 JPEG")
+    root=parent.resolve()
+    for number,raw in enumerate(content.splitlines(),1):
+        token=raw.strip()
+        if "![" not in token or token in records:
+            continue
+        match=re.fullmatch(r"!\[[^\]]*\]\(([^()\r\n]+)\)",token)
+        prefix=f"大纲第 {number} 行配图"
+        if not match:
+            raise ValueError(prefix+"请单独写一行，例如 ![说明](images/photo.png)")
+        name=match[1].strip().replace("\\","/")
+        if (not name or name.startswith("/") or ":" in name or ".." in name.split("/")
+                or "\0" in name or Path(name).suffix.lower() not in (".png",".jpg",".jpeg")):
+            raise ValueError(prefix+"请使用大纲目录内的相对路径，只支持本地 PNG 或 JPEG。")
         try:
-            from PIL import Image
-        except ImportError as exc:
-            raise ValueError("读取图文稿需要安装 Pillow") from exc
-        with Image.open(path) as im:
-            if im.format not in ("PNG","JPEG") or im.width*im.height>32_000_000:
-                raise ValueError("图片格式或分辨率不支持")
-            filename="figure-"+str(len(sources)+1)+path.suffix.lower()
-            records[token]=dict(file=filename,ratio=im.width/im.height)
-            im.verify()
+            path=(root/name).resolve()
+            if not path.is_relative_to(root):
+                raise ValueError(prefix+"超出大纲目录，请将图片复制到同目录或子目录。")
+        except (OSError, RuntimeError) as exc:
+            raise ValueError(prefix+"无法访问，请检查相对路径和文件权限。") from exc
+        info = probe_image(path, prefix)
+        filename="figure-"+str(len(sources)+1)+info["ext"]
+        records[token]=dict(file=filename,ratio=info["ratio"])
         sources[filename]=path
     return records,sources
 

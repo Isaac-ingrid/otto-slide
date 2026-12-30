@@ -23,7 +23,7 @@ def plain_outline(content):
     first = used[0]
     for i in used[:-1]:
         line = lines[i].strip()
-        if len(line)>36 or re.search(r"[。，：:；！|【\t]",line):
+        if line.startswith("![") or len(line)>36 or re.search(r"[。，：:；！|【\t]",line):
             continue
         if i==first and re.search(r"(?:报告|总结|方案|纪要|手册|计划|记录|简报|复盘|培训|课程|笔记|作品集)$",line):
             lines[i]="# "+line

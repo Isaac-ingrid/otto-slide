@@ -154,8 +154,9 @@ def read_pptx_app_metadata(pptx_path: Path) -> dict[str, Any]:
                 raw_tags = [t.strip() for t in root.findtext("{*}Company", "").split(";") if t.strip()]
                 tags = set(raw_tags)
                 out["step_expanded"] = "otto-slide:steps-expanded" in tags
+                out["static_trails"]="otto-slide:static-trails" in tags
                 out["ambient_bg_baked"] = "otto-slide:ambient-bg-baked" in tags
-                groupings = {g for g in ("line", "block") if f"otto-slide:text-grouping={g}" in tags}
+                groupings = {g for g in ("line", "block", "auto") if f"otto-slide:text-grouping={g}" in tags}
                 if len(groupings) == 1:
                     out["dom_text_grouping"] = groupings.pop()
                 bg_map_tags = [t for t in raw_tags if t.startswith("otto-slide:bg-map=")]
@@ -213,76 +214,123 @@ def audit_ooxml_slide_overlaps(
 ) -> list[str]:
     """Detect overlapping or out-of-canvas editable text boxes and tables in a compiled `slideN.xml`."""
     boxes: list[dict[str, Any]] = []
-    for sp in sroot.findall(".//p:sp", ns):
-        xfrm = sp.find("p:spPr/a:xfrm", ns)
-        off = xfrm.find("a:off", ns) if xfrm is not None else None
-        ext = xfrm.find("a:ext", ns) if xfrm is not None else None
+
+    def _compose_rect(xfrm: ET.Element | None, chain: list[tuple[float, float, float, float, float, float]]) -> tuple[float, float, float, float] | None:
+        if xfrm is None:
+            return None
+        off, ext = xfrm.find("a:off", ns), xfrm.find("a:ext", ns)
         if off is None or ext is None:
-            continue
-        paras, max_sz, any_bold, algn = [], 0.0, False, "l"
-        for p_el in sp.findall(".//a:p", ns):
-            p_pr = p_el.find("a:pPr", ns)
-            if p_pr is not None and p_pr.get("algn"):
-                algn = p_pr.get("algn", "l")
-            p_chunks: list[str] = []
-            for r_el in p_el.findall("a:r", ns):
-                r_pr = r_el.find("a:rPr", ns)
-                if r_pr is not None:
-                    max_sz = max(max_sz, safe_float(r_pr.get("sz"), 0.0))
-                    if r_pr.get("b") in ("1", "true"):
-                        any_bold = True
-                t_el = r_el.find("a:t", ns)
-                if t_el is not None and t_el.text:
-                    p_chunks.append(t_el.text)
-            if not p_chunks:
-                p_chunks = [t_el.text for t_el in p_el.findall(".//a:t", ns) if t_el.text]
-            if p_txt := " ".join("".join(p_chunks).split()):
-                paras.append(p_txt)
-        if not paras:
-            continue
+            return None
+        x, y = safe_float(off.get("x")), safe_float(off.get("y"))
+        w, h = safe_float(ext.get("cx")), safe_float(ext.get("cy"))
+        for gx, gy, gw, gh, chx, chy, chw, chh in reversed(chain):
+            sx = (gw / chw) if chw > 0 else 1.0
+            sy = (gh / chh) if chh > 0 else 1.0
+            x = gx + (x - chx) * sx
+            y = gy + (y - chy) * sy
+            w *= sx
+            h *= sy
+        return x / EMU_PER_PX, y / EMU_PER_PX, w / EMU_PER_PX, h / EMU_PER_PX
 
-        x, y = safe_float(off.get("x")) / EMU_PER_PX, safe_float(off.get("y")) / EMU_PER_PX
-        w, h = safe_float(ext.get("cx")) / EMU_PER_PX, safe_float(ext.get("cy")) / EMU_PER_PX
-        if w <= 1.0 or h <= 1.0:
-            continue
-        fs_px = (max_sz / 50.0) if max_sz > 0.0 else 28.0
-        body_pr = sp.find("p:txBody/a:bodyPr", ns)
-        wrap = (body_pr.get("wrap", "square") if body_pr is not None else "square").lower()
-        cnv = sp.find("p:nvSpPr/p:cNvPr", ns)
-        name = cnv.get("name", "TextBox") if cnv is not None else "TextBox"
+    def _walk_shapes(container: ET.Element, chain: list[tuple[float, ...]]) -> None:
+        for child in list(container):
+            local = child.tag.split("}")[-1]
+            if local == "grpSp":
+                gxf = child.find("p:grpSpPr/a:xfrm", ns)
+                nxt = chain
+                if gxf is not None:
+                    go, ge = gxf.find("a:off", ns), gxf.find("a:ext", ns)
+                    co, ce = gxf.find("a:chOff", ns), gxf.find("a:chExt", ns)
+                    if go is not None and ge is not None:
+                        gw, gh = safe_float(ge.get("cx")), safe_float(ge.get("cy"))
+                        gx, gy = safe_float(go.get("x")), safe_float(go.get("y"))
+                        chx = safe_float(co.get("x"), gx) if co is not None else gx
+                        chy = safe_float(co.get("y"), gy) if co is not None else gy
+                        chw = safe_float(ce.get("cx"), gw) if ce is not None else gw
+                        chh = safe_float(ce.get("cy"), gh) if ce is not None else gh
+                        nxt = [*chain, (gx, gy, gw, gh, chx, chy, chw, chh)]
+                _walk_shapes(child, nxt)
+                continue
+            if local == "sp":
+                rect = _compose_rect(child.find("p:spPr/a:xfrm", ns), chain)
+                if rect is None:
+                    continue
+                paras, max_sz, any_bold, algn = [], 0.0, False, "l"
+                for p_el in child.findall(".//a:p", ns):
+                    p_pr = p_el.find("a:pPr", ns)
+                    if p_pr is not None and p_pr.get("algn"):
+                        algn = p_pr.get("algn", "l")
+                    line_chunks: list[list[str]] = [[]]
+                    for node in list(p_el):
+                        ntag = node.tag.split("}")[-1]
+                        if ntag == "br":
+                            line_chunks.append([])
+                        elif ntag == "r":
+                            r_pr = node.find("a:rPr", ns)
+                            if r_pr is not None:
+                                max_sz = max(max_sz, safe_float(r_pr.get("sz"), 0.0))
+                                if r_pr.get("b") in ("1", "true"):
+                                    any_bold = True
+                            t_el = node.find("a:t", ns)
+                            if t_el is not None and t_el.text:
+                                line_chunks[-1].append(t_el.text)
+                        elif ntag == "fld":
+                            t_el = node.find("a:t", ns)
+                            if t_el is not None and t_el.text:
+                                line_chunks[-1].append(t_el.text)
+                    added = False
+                    for chunk_list in line_chunks:
+                        if p_txt := " ".join("".join(chunk_list).split()):
+                            paras.append(p_txt)
+                            added = True
+                    if not added:
+                        fallback = [t_el.text for t_el in p_el.findall(".//a:t", ns) if t_el.text]
+                        if p_txt := " ".join("".join(fallback).split()):
+                            paras.append(p_txt)
+                if not paras:
+                    continue
 
-        if wrap == "none" and len(paras) == 1:
-            est_w = min(w, estimate_text_width_px(paras[0], fs_px, bold=any_bold))
-            cy, ink_h = y + min(h, fs_px * 1.32) * 0.5, min(h, fs_px * 0.84)
-            y0, y1 = cy - ink_h * 0.5, cy + ink_h * 0.5
-        else:
-            lines = paras if wrap == "none" else [ln for p in paras for ln in estimate_wrapped_lines(p, fs_px, w, bold=any_bold)]
-            n_lines = max(1, len(lines))
-            raw_max_w = max(estimate_text_width_px(ln, fs_px, bold=any_bold) for ln in lines)
-            est_w = raw_max_w if wrap == "none" else min(w, raw_max_w)
-            y0, y1 = y + fs_px * 0.12, y + fs_px * (1.26 * (n_lines - 1) + 0.98)
+                x, y, w, h = rect
+                if w <= 1.0 or h <= 1.0:
+                    continue
+                fs_px = (max_sz / 50.0) if max_sz > 0.0 else 28.0
+                body_pr = child.find("p:txBody/a:bodyPr", ns)
+                wrap = (body_pr.get("wrap", "square") if body_pr is not None else "square").lower()
+                cnv = child.find("p:nvSpPr/p:cNvPr", ns)
+                name = cnv.get("name", "TextBox") if cnv is not None else "TextBox"
 
-        x0 = (x + (w - est_w) * 0.5) if algn == "ctr" else ((x + w - est_w) if algn == "r" else x)
-        label = " ".join(" ".join(paras).split())
-        boxes.append({
-            "name": name, "label": (label[:33] + "...") if len(label) > 36 else label,
-            "x0": x0, "y0": y0, "x1": x0 + est_w, "y1": y1,
-        })
+                if wrap == "none" and len(paras) == 1:
+                    est_w = min(w, estimate_text_width_px(paras[0], fs_px, bold=any_bold))
+                    cy, ink_h = y + min(h, fs_px * 1.32) * 0.5, min(h, fs_px * 0.84)
+                    y0, y1 = cy - ink_h * 0.5, cy + ink_h * 0.5
+                else:
+                    lines = paras if wrap == "none" else [ln for p in paras for ln in estimate_wrapped_lines(p, fs_px, w, bold=any_bold)]
+                    n_lines = max(1, len(lines))
+                    raw_max_w = max(estimate_text_width_px(ln, fs_px, bold=any_bold) for ln in lines)
+                    est_w = raw_max_w if wrap == "none" else min(w, raw_max_w)
+                    y0, y1 = y + fs_px * 0.12, y + fs_px * (1.26 * (n_lines - 1) + 0.98)
 
-    for gf in sroot.findall(".//p:graphicFrame", ns):
-        tbl, xfrm = gf.find(".//a:tbl", ns), gf.find("p:xfrm", ns)
-        off = xfrm.find("a:off", ns) if xfrm is not None else None
-        ext = xfrm.find("a:ext", ns) if xfrm is not None else None
-        if tbl is None or off is None or ext is None:
-            continue
-        tx, ty = safe_float(off.get("x")) / EMU_PER_PX, safe_float(off.get("y")) / EMU_PER_PX
-        tw = safe_float(ext.get("cx")) / EMU_PER_PX
-        row_sum = sum(safe_float(tr.get("h")) for tr in tbl.findall("a:tr", ns))
-        th = max(safe_float(ext.get("cy")), row_sum) / EMU_PER_PX
-        cnv = gf.find("p:nvGraphicFramePr/p:cNvPr", ns)
-        tname = cnv.get("name", "Table") if cnv is not None else "Table"
-        if tw > 1.0 and th > 1.0:
-            boxes.append({"name": tname, "label": tname, "x0": tx, "y0": ty, "x1": tx + tw, "y1": ty + th})
+                x0 = (x + (w - est_w) * 0.5) if algn == "ctr" else ((x + w - est_w) if algn == "r" else x)
+                label = " ".join(" ".join(paras).split())
+                boxes.append({
+                    "name": name, "label": (label[:33] + "...") if len(label) > 36 else label,
+                    "x0": x0, "y0": y0, "x1": x0 + est_w, "y1": y1,
+                })
+            elif local == "graphicFrame":
+                tbl = child.find(".//a:tbl", ns)
+                rect = _compose_rect(child.find("p:xfrm", ns), chain)
+                if tbl is None or rect is None:
+                    continue
+                tx, ty, tw, th_box = rect
+                row_sum = sum(safe_float(tr.get("h")) for tr in tbl.findall("a:tr", ns)) / EMU_PER_PX
+                th = max(th_box, row_sum)
+                cnv = child.find("p:nvGraphicFramePr/p:cNvPr", ns)
+                tname = cnv.get("name", "Table") if cnv is not None else "Table"
+                if tw > 1.0 and th > 1.0:
+                    boxes.append({"name": tname, "label": tname, "x0": tx, "y0": ty, "x1": tx + tw, "y1": ty + th})
+
+    sp_tree = sroot.find(".//p:spTree", ns)
+    _walk_shapes(sp_tree if sp_tree is not None else sroot, [])
 
     issues: list[str] = []
     if canvas_w_px and canvas_h_px and canvas_w_px > 0 and canvas_h_px > 0:

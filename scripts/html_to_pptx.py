@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 import base64
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import json
 from pathlib import Path
 import sys
@@ -170,6 +170,63 @@ def _commit_staged_dom(
             sl["_bake_fallback_reason"] = bake_err
 
 
+@contextmanager
+def _playwright_page(width: int, height: int, *, webgl: bool = False):
+    with pw_sync.sync_playwright() as p:
+        args = ["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] if webgl else None
+        browser = ru.launch_chromium(p, headless=True, args=args)
+        try:
+            context = browser.new_context(viewport={"width": width, "height": height},
+                                          device_scale_factor=1, offline=True, reduced_motion="reduce")
+            yield context.new_page()
+        finally:
+            browser.close()
+
+
+def _pw_goto_slide(page, url, number, *, reload=False, loaded_url=None):
+    same_doc = (loaded_url[0] == url) if loaded_url is not None else (page.url.split("?", 1)[0] == url)
+    if not reload and same_doc:
+        try:
+            if page.evaluate(cdp_dom.switch_slide_js(number)) is True:
+                return
+        except Exception:
+            pass  # no usable stage API, navigate to the requested capture frame
+    if loaded_url is not None:
+        loaded_url[0] = None
+    page.goto(f"{url}?slide={number}", wait_until="load", timeout=15000)
+    page.wait_for_function(
+        f"() => (!document.fonts || document.fonts.status === 'loaded') "
+        f"&& Number(document.querySelector('.deck-stage .slide.is-active, #deck-stage .slide.is-active')?.dataset?.slide) === {int(number)}",
+        timeout=5000,
+    )
+    if loaded_url is not None:
+        loaded_url[0] = url
+
+
+@contextmanager
+def quick_browser(width=1920, height=1080):
+    """One offline browser per quick export batch, including all layout retries."""
+    with ExitStack() as stack:
+        if HAS_PLAYWRIGHT:
+            try:
+                page = stack.enter_context(_playwright_page(width, height))
+            except Exception:
+                pass  # continue to the local Chrome/Edge backend
+            else:
+                loaded_url = [None]
+                yield ("dom-playwright", lambda url, n, **kw: _pw_goto_slide(page, url, n, loaded_url=loaded_url, **kw), page.evaluate)
+                return
+        if ru.find_browser():
+            try:
+                session = stack.enter_context(cdp_dom.CdpBrowserSession(width, height, offline=True))
+            except (OSError, RuntimeError, ValueError):
+                pass
+            else:
+                yield ("dom-cdp", session.goto_slide, session.evaluate_json)
+                return
+        yield None
+
+
 def _try_enrich_with_playwright(
     html_path: Path, slides_ir: list[dict[str, Any]], canvas_w: int, canvas_h: int, *,
     text_grouping: str = "line", bake_ambient_bg: bool = False,
@@ -180,21 +237,13 @@ def _try_enrich_with_playwright(
     staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None, str]] = []
     baked_cache: dict[int, tuple[tuple[bytes, str] | None, str]] = {}
     js_fn = EXTRACT_JS.strip()
-    g_arg = json.dumps("block" if text_grouping == "block" else "line")
+    g_arg = json.dumps(text_grouping)
     try:
         file_url = html_path.resolve().as_uri()
-        with pw_sync.sync_playwright() as p:
-            pw_args = ["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] if bake_ambient_bg else None
-            browser = ru.launch_chromium(p, headless=True, args=pw_args)
-            context = browser.new_context(
-                viewport={"width": canvas_w, "height": canvas_h},
-                device_scale_factor=1, offline=True, reduced_motion="reduce",
-            )
-            page = context.new_page()
+        with _playwright_page(canvas_w, canvas_h, webgl=bake_ambient_bg) as page:
             for sl in slides_ir:
                 s_idx = int(sl["slide_number"])
-                page.goto(f"{file_url}?slide={s_idx}", wait_until="load", timeout=15000)
-                page.wait_for_function("document.fonts.status === 'loaded'", timeout=5000)
+                _pw_goto_slide(page, file_url, s_idx, reload=not staged)
                 dom_data = page.evaluate(f"({js_fn})({s_idx}, {g_arg})")
                 if not isinstance(dom_data, dict):
                     return False
@@ -208,8 +257,6 @@ def _try_enrich_with_playwright(
                     baked, bake_err = baked_cache[src_key]
                 els, m_diags, att = _stage_dom_measurement(sl, dom_data)
                 staged.append((els, m_diags, att, baked, bake_err))
-            context.close()
-            browser.close()
     except Exception:
         return False
     _commit_staged_dom(slides_ir, staged)
@@ -226,7 +273,7 @@ def _try_enrich_with_cdp(
     staged: list[tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], tuple[bytes, str] | None, str]] = []
     baked_cache: dict[int, tuple[tuple[bytes, str] | None, str]] = {}
     js_fn = EXTRACT_JS.strip()
-    g_arg = json.dumps("block" if text_grouping == "block" else "line")
+    g_arg = json.dumps(text_grouping)
     try:
         file_url = html_path.resolve().as_uri()
         with cdp_dom.CdpBrowserSession(canvas_w, canvas_h, offline=True, enable_webgl=bake_ambient_bg) as sess:
@@ -283,6 +330,8 @@ def measure_source_dom(
     bake_ambient_bg: bool = False, source_slide_by_frame: dict[int, int] | None = None,
 ) -> tuple[str | None, str | None]:
     """Apply the first successful DOM measurement, in the caller's allowed engine order."""
+    if not modes:
+        return None, "browser startup unavailable (run doctor.py --smoke)"
     errors: list[str] = []
     try:
         with _dom_source(html_path, expanded_html) as target:
@@ -317,7 +366,11 @@ def compile_html_to_pptx(
     html_path: Path, out_path: Path, *, ratio: str | None = None, width: int | None = None, height: int | None = None,
     font_style: str | None = None, no_browser: bool = False, expand_click_steps: bool = False, do_audit: bool = True,
     text_grouping: str = "line", bake_ambient_bg: bool = False,
+    probe_browser: bool = True, size_preset: str = "standard",
+    measured: tuple[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
+    if text_grouping not in ("line","block","auto") or size_preset not in ("light","standard","creative"):
+        raise ValueError("不支持的文本分组或体积预设")
     html_abs = html_path.resolve()
     if not html_abs.is_file():
         raise FileNotFoundError(f"HTML deck not found: {html_abs}")
@@ -346,9 +399,18 @@ def compile_html_to_pptx(
         if is_step_expanded and step_meta
         else None
     )
-    if not no_browser:
+    if measured is not None and not no_browser:
+        # Quick builds already extracted these exact frames while checking collisions.
+        dom_mode, frames = measured
+        if dom_mode not in ("dom-cdp", "dom-playwright") or len(frames) != len(parser.slides) or is_step_expanded or bake_ambient_bg:
+            raise ValueError("Incompatible browser measurement for this deck")
+        _commit_staged_dom(parser.slides, [
+            (*_stage_dom_measurement(sl, frame), None, "")
+            for sl, frame in zip(parser.slides, frames)
+        ])
+    elif not no_browser:
         dom_mode, reason = measure_source_dom(
-            html_abs, parser.slides, cw, ch, modes=("dom-playwright", "dom-cdp"),
+            html_abs, parser.slides, cw, ch, modes=("dom-playwright", "dom-cdp") if probe_browser else (),
             text_grouping=text_grouping, expanded_html=raw_html if is_step_expanded else None,
             bake_ambient_bg=bake_ambient_bg, source_slide_by_frame=source_slide_by_frame,
         )
@@ -386,12 +448,16 @@ def compile_html_to_pptx(
             ],
         }
     )
+    if size_preset=="light":
+        for slide in parser.slides:
+            for element in slide["elements"]:
+                element.pop("light_trail",None)
     pkg = write_ooxml_pptx(
         parser.slides, out_path, title=parser.doc_title, canvas_w=cw, canvas_h=ch,
         assets_root=html_abs.parent, tokens=tokens, font_style=eff_font_style,
         compile_mode=compile_mode, step_expanded=is_step_expanded, do_audit=do_audit,
-        dom_text_grouping=("block" if text_grouping == "block" else "line") if dom_mode else None,
-        ambient_bg_baked=any_baked_bg,
+        dom_text_grouping=text_grouping if dom_mode else None,
+        ambient_bg_baked=any_baked_bg,size_preset=size_preset,
     )
     res: dict[str, Any] = {
         "ok": pkg["audit"]["ok"] if "audit" in pkg else True,
@@ -400,6 +466,9 @@ def compile_html_to_pptx(
         "text_grouping": text_grouping, "font_style": eff_font_style, "ambient_bg_baked": any_baked_bg,
         "ambient_bake_summary": bake_summary, "html": str(html_abs), "warnings": warnings, **pkg,
     }
+    res["size_preset"]=size_preset
+    if out_path.is_file() and out_path.stat().st_size>10_000_000:
+        res["warnings"].append(f"PPTX 为 {out_path.stat().st_size/1e6:.2f} MB，转发时建议使用 light 静态底图预设。")
     if step_meta is not None:
         res["step_expansion"] = step_meta
     return res
@@ -480,7 +549,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-browser", action="store_true", help="Force pure static HTML/SVG compilation without browser DOM")
     parser.add_argument("--expand-click-steps", action="store_true", help="Expand click-reveal and focus-spotlight steps into progressive PPTX slides")
     parser.add_argument("--bake-ambient-bg", action="store_true", help="When ambient='webgl-silk' is active under browser DOM mode, bake each slide's frozen WebGL canvas frame as its PPTX background")
-    parser.add_argument("--text-grouping", choices=("line", "block"), default="line", help="DOM text export grouping: 'line' (exact wrapped line geometry) or 'block' (reflowable semantic paragraph boxes with inline styled runs)")
+    parser.add_argument("--size-preset",choices=("standard","light","creative"),default="standard")
+    parser.add_argument("--text-grouping", choices=("line", "block", "auto"), default="auto", help="DOM text export grouping: auto selects semantic blocks except precision labels, 'line' (exact wrapped line geometry) or 'block' (reflowable semantic paragraph boxes with inline styled runs)")
     audit_grp = parser.add_mutually_exclusive_group()
     audit_grp.add_argument("--audit", dest="do_audit", action="store_true", default=True, help="Audit generated OOXML package structure and shapes (default)")
     audit_grp.add_argument("--no-audit", dest="do_audit", action="store_false", help="Skip post-write OOXML structure and overlap audit")
@@ -494,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
             else compile_html_to_pptx(
                 args.html, args.out, ratio=args.ratio, width=args.width, height=args.height,
                 no_browser=args.no_browser, expand_click_steps=args.expand_click_steps,
-                do_audit=args.do_audit, text_grouping=args.text_grouping,
+                do_audit=args.do_audit, text_grouping=args.text_grouping, size_preset=args.size_preset,
                 bake_ambient_bg=args.bake_ambient_bg,
             )
         )

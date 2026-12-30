@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from _brief import NAMES, DENSITIES, MOTIONS, TRANSITIONS, STYLES_BY_NAME, units
 from verify_contrast import contrast_ratio
+from _series import warning
 
 OPTIONS = {"style": STYLES_BY_NAME, "density": DENSITIES, "motion": MOTIONS, "transition": TRANSITIONS, "theme": NAMES}
 
@@ -73,5 +74,10 @@ def apply_brand(theme, brand):
     theme["accent"] = next(mix(color, theme["ink"], i/20) for i in range(21)
                            if contrast_ratio(mix(color, theme["ink"], i/20), theme["bg"]) >= 4.5)
     theme["rule"] = mix(theme["bg"], theme["ink"], .2)
-    theme["tint"] = mix(theme["bg"], theme["accent"], .09)
+    # Badges and total rows share this fill. Keep both signs readable on it.
+    foregrounds = (theme["accent"], warning(theme))
+    for percent in range(9, -1, -1):
+        theme["tint"] = mix(theme["bg"], theme["accent"], percent / 100)
+        if all(contrast_ratio(color, theme["tint"]) >= 4.5 for color in foregrounds):
+            break
     theme["brand"] = brand

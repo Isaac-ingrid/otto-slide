@@ -1,7 +1,8 @@
 """Generate an offline deck from a brief and optional UTF-8 outline."""
 import argparse
 import sys
-from _first_run import DEMO, DEMO_BRIEF, installation, prepare_charts
+from contextlib import contextmanager
+from _first_run import DEMO, DEMO_BRIEF, installation
 from copy import deepcopy
 import math
 import shutil
@@ -10,7 +11,9 @@ from _chart_motion import chart_cues
 from _reading_motion import reading_cues, office_cues, attributes, page_transition, transition_xml
 from _quick_feature import cover, metric, closing
 from _quick_charts import CHARTS, draw_chart, native_charts
-from _cjk_fit import wrap_semantic_lines
+from _cjk_fit import heading_pair, wrap_semantic_lines
+import _series
+import _relations as relations
 from _quick_table import html_table, native_table, table_heading
 from html import escape
 import json
@@ -27,16 +30,20 @@ import _theme_layout
 import _visual_report as editorial
 import _business_report as business
 import _personal as personal
-from _output_run import staged_output
 from _template_styles import body_palette
 from _brief import CREATIVE
 from _brief import (CATALOG, STYLES, NAMES, SCENES, MOTIONS, DENSITIES,
-                    STYLES_BY_NAME, route, paginate, units)
+                    STYLES_BY_NAME, route, paginate, units, ATOM)
 from _motion_preferences import TRANSITIONS, playback_request, preference_text
 from _pptx_ooxml import audit_compiled_pptx, EMU_PER_PX
 from _edition_timing import NS, _timing
-from html_to_pptx import compile_html_to_pptx
+from html_to_pptx import compile_html_to_pptx, quick_browser
+from _pptx_dom import EXTRACT_JS
 from lint_deck import lint_deck_file
+
+
+def _safe_units(text):
+    return max(1e-6, units(text))
 
 
 def design(key, motion):
@@ -54,9 +61,15 @@ def design(key, motion):
 
 
 def goal_entries(text):
-    entries = [re.fullmatch(r"(.{1,12}?)\s*([\d,]+(?:\.\d+)?\s*(?:万元|%))", part)
+    entries = [re.fullmatch(r"(.{1,12}?)\s*([\d,]+(?:\.\d+)?\s*(?:[a-zA-Z%％\u4e00-\u9fff]{1,6}))", part)
                for part in text.rstrip("。").split("，")]
     return entries if len(entries) == 3 and all(entries) else []
+
+
+def page_cues(page,key,duration):
+    rows=page["lines"]
+    count=len(rows[0])-1+int(bool(_series.reference(page.get("chart",{})))) if page["layout"]=="trend" else 0
+    return chart_cues(page["layout"],key,len(rows)-1,duration,series_count=count)
 
 
 def cadence(key, layout, duration):
@@ -82,8 +95,12 @@ def slide(page, number, total, plan, key, theme, anchors=None):
     setting = plan.get("transition",plan["motion"])
     transition, ms = page_transition(page,key,MOTIONS.get(setting,MOTIONS["标准"]),number==total,
                                      override=setting,entrances=bool(duration))
+    if layout=="fragment":
+        return dict(slide_number=number,page_id=page.get("page_id"),project_id=plan.get("project_id"),
+                    notes=page.get("source",""),include_header=False,
+                    html=page["html_fragment"],transition=transition,transition_dur=ms or None)
     groups = reading_cues(page,key,duration)
-    cues = chart_cues(layout,key,len(lines)-1,duration)
+    cues = page_cues(page,key,duration)
     duration, entrance = cadence(key,layout,duration)
     if cues or groups:
         duration, entrance = 245, "fade"
@@ -94,24 +111,63 @@ def slide(page, number, total, plan, key, theme, anchors=None):
 
     def grouped_motion(name, x, y):
         if anchors is not None and groups:
-            anchors[(x,y)] = name
+            anchors[(round(x),round(y))] = name
         return attributes(groups, name)
+
+    def protected(text):
+        terms = [m[0] for m in ATOM.finditer(text)]
+        terms.extend(v for v in plan.get("protected_terms",[])+page.get("protected_terms",[]) if v and v in text)
+        return terms
 
     def line_parts(text,size,w,bold):
         if units(text)*size > w*.96 and len(text)>7:
-            terms = re.findall(r"[+−]?\d[\d,.]*\s*(?:个百分点|万元|个月|年|家|天|%|日|月)", text)
-            wrapped, broken = wrap_semantic_lines(text,size,w*.95,protected_terms=terms+["年度指标","专项预算","达标","试点","补货周期","缩短至","一季度","两项任务","增长目标","营收目标","再增长","首期","增加","需求","每周","两次","贡献","增量","申报","次日","营收","季度","门店","客流","复购率","小程序","调整","工作日","签约","销售额","安全库存","企业团购","复核","发车","第三季度","第四季度","环比增长","预计"],bold=bold)
+            terms = protected(text)
+            wrapped, broken = wrap_semantic_lines(text,size,w*.95,protected_terms=terms,bold=bold)
             if not broken and len(wrapped)>1 and "".join("".join(wrapped).split())=="".join(text.split()):
                 return wrapped
         return [text]
 
-    def label(text, x, y, w, size, color="ink", bold=False, align="left", tag="p", motion=None, group=None):
+    def row_size(text, width, height, maximum, bold):
+        # Keep all visual lines inside one label and one animation group.
+        for size in range(maximum, 29, -1):
+            rows = line_parts(text, size, width, bold)
+            n = sum(max(1, math.ceil(units(r)*size/(width*.98))) for r in rows)
+            if n*size*1.34 <= height:
+                return size
+        return 30
+
+    proof=dict(page.get("proof_fields",{}))
+    proof_spans={}
+    def proof_attributes(text,y):
+        if y<120 or y>=965 or not text.strip():
+            return ""
+        for k,before in proof.items():
+            if text==before and k not in proof_spans:
+                proof_spans[k]=[(0,len(before))]
+                return f' data-field-id="{k}" data-field-before="{escape(before,quote=True)}"'
+        # Some designs show a single semantic sentence as heading/value or key/detail.
+        if layout in ("cover","metric","ledger","process","timeline","causality","prose"):
+            for k,before in proof.items():
+                if re.fullmatch(r"\d{2}",text) or not text.strip():
+                    continue
+                found=re.search(r"\s+".join(map(re.escape,text.split())),before)
+                if not found or any(a<found.end() and found.start()<b for a,b in proof_spans.get(k,[])):
+                    continue
+                start,end=found.span()
+                proof_spans.setdefault(k,[]).append((start,end))
+                return (f' data-field-id="{k}" data-field-before="{escape(before,quote=True)}"'
+                        f' data-field-start="{start}" data-field-end="{end}"')
+        return ""
+    def label(text, x, y, w, size, color="ink", bold=False, align="left", tag="p", motion=None, group=None, chrome=False):
         if group:
             motion = grouped_motion(group,x,y)
         if page.get("compact") and 145<=y<955 and size>30:
             size=max(30,round(size*page["compact"]))
         rows=line_parts(text,size,w,bold)
-        if (key in editorial.PLATES or key in business.THEMES) and tag=="h2" and len(rows)>1:
+        natural=heading_pair(text,size,w,bold=bold,protected_terms=protected(text)) if tag in ("h1","h2") and len(rows)>1 else None
+        if natural:
+            rows,size=natural
+        elif (key in editorial.PLATES or key in business.THEMES) and tag=="h2" and len(rows)>1:
             clauses=re.split(r"(?<=[，。！？])",text)
             if len(clauses)==2 and all(clauses) and max(map(units,clauses))*size<=w*.94:
                 rows=clauses
@@ -120,7 +176,16 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                f"font-family:'{font}',sans-serif;font-size:{size}px;font-weight:{700 if bold else 400};"
                f"line-height:1.32;letter-spacing:0;color:{theme[color]};text-align:{align};"
                "line-break:strict;overflow-wrap:anywhere;text-wrap:balance")
-        parts.append(f'<{tag} {motion or anim} style="{css}">{body}</{tag}>')
+        attrs=""
+        if page.get("page_id"):
+            attrs=proof_attributes(text,y)
+            if not attrs and (layout in (*CHARTS,"overview","table","bars") or page.get("evidence_kind") in ("chart","table","summary") or page.get("metric_focus")==text):
+                attrs=' data-data-bound="true"'
+            if page.get("locked"):
+                attrs+=' data-proof-locked="true"'
+        if chrome:
+            attrs+=' data-project-chrome="true"'
+        parts.append(f'<{tag}{attrs} {motion or anim} style="{css}">{body}</{tag}>')
 
     brand = theme["brand"]
     decorations = []
@@ -131,8 +196,8 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         decorations.append(f'<rect {motion} x="{x}" y="{y}" width="{w}" height="{h}" fill="{theme[color]}"/>')
 
     dark = theme.get("polarity") == "dark"
-    jacket=business.feature(page,key,number==total)
-    full_bleed=jacket or editorial.feature(page,key,number==total)
+    jacket=not relations.active(page) and business.feature(page,key,number==total)
+    full_bleed=jacket or (not relations.active(page) and editorial.feature(page,key,number==total))
     stage=(key=="keynote" and layout=="metric" and not alt and not page.get("compact")
            and not plan.get("template",{}).get("background"))
     if full_bleed and plan.get("template"):
@@ -160,8 +225,8 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             parts.append('<img src="media/brand.png" alt="企业标志" style="position:absolute;left:128px;top:50px;'
                          'width:128px;height:76px;object-fit:contain">')
             decorations.clear()
-        label(brand.get("name", plan["scene"]), 280 if brand.get("logo") else 184 if decorations else 128, 68, 920, 30 if key in editorial.PLATES else 33, bold=True)
-        label(f"{number:02}  /  {total:02}", 1450, 68, 342, 31, "ink_muted", align="right")
+        label(brand.get("name", plan["scene"]), 280 if brand.get("logo") else 184 if decorations else 128, 68, 920, 30 if key in editorial.PLATES else 33, bold=True, chrome=True)
+        label(f"{number:02}  /  {total:02}", 1450, 68, 342, 31, "ink_muted", align="right", chrome=True)
         skyline = (key==_creative.SUN and (layout=="cover" or (number==total and layout in ("focus","split")))
                    and not page.get("lead_photo") and not page.get("compact") and not alt and not page.get("note")
                    and len(lines)<=1 and units(title)<=19)
@@ -169,13 +234,10 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         if swiss or key in CREATIVE:
             rect(128, 968, round(1664*number/total), 4, "flare" if skyline else "mark")
         if layout != "cover":
-            chapter = sum(p["layout"]=="metric" for p in plan["pages"][:number])
-            if chapter and sum(p["layout"]=="metric" for p in plan["pages"])==2:
-                heading = next(p["title"] for p in reversed(plan["pages"][:number]) if p["layout"]=="metric")
-                if "目标" in heading or "全年" in heading:
-                    label("年度计划" if "目标" in heading else "经营复盘",1210,72,210,29,"accent",True,"right")
-            label(brand.get("footer", plan["scene"] if brand.get("name") else plan["pages"][0]["title"][:35]),
-                  128, 990, 1480, 24, "paper" if skyline else "ink_muted")
+            if page.get("role")=="appendix":
+                label("附录",1210,72,210,29,"accent",True,"right",chrome=True)
+            label(brand.get("footer", plan["scene"] if brand.get("name") else plan.get("deck_title",plan["pages"][0]["title"])[:35]),
+                  128, 990, 1480, 24, "paper" if skyline else "ink_muted",chrome=True)
     align = "center" if centered else "left"
     note = page.get("note", "")
     def picture(image,x,y,w,h,group):
@@ -185,20 +247,30 @@ def slide(page, number, total, plan, key, theme, anchors=None):
 
     if full_bleed:
         pass
+    elif page.get("metric_focus") and layout in ("focus","rows","columns","split","prose","ledger"):
+        focus=page["metric_focus"]
+        label(title,128,158,1664,min(68,int(1540/_safe_units(title))),bold=True,tag="h2")
+        rect(128,315,588,520,"tint")
+        label(focus,148,475,548,min(125,int(510/_safe_units(focus))),"accent",True,"center")
+        for i,line in enumerate(lines):
+            h=536//len(lines)
+            label(line,782,325+i*h,1004,row_size(line,1004,h-16,44,False))
+    elif relations.active(page):
+        relations.draw_relation(page,theme,key,label,rect,picture,decorations,parts,anim)
     elif key in business.THEMES and layout=="metric" and not alt and not page.get("compact"):
-        business.metric(page,key,label,rect,goal_entries(lines[0]) if lines and "目标" in title else [])
+        business.metric(page,key,label,rect,goal_entries(lines[0]) if lines else [])
     elif key in editorial.PLATES and layout=="metric" and not alt and not page.get("compact"):
-        editorial.result(page,key,label,rect,goal_entries(lines[0]) if lines and "目标" in title else [])
+        editorial.result(page,key,label,rect,goal_entries(lines[0]) if lines else [])
     elif key in CREATIVE and _creative.compose(page,key,theme,number,total,label,rect,parts,grouped_motion):
         pass
     elif _theme_layout.compose(page,key,theme,number,plan,label,rect,decorations,grouped_motion,
-                               goal_entries(lines[0]) if layout=="metric" and lines and "目标" in title else []):
+                               goal_entries(lines[0]) if layout=="metric" and lines else []):
         pass
     elif layout=="table" and key not in CREATIVE:
         table_heading(page,key,label,rect)
         parts.append(html_table(page,theme,key,'data-anim="none"' if groups else anim,groups))
     elif alt and layout=="cover":
-        label(title,128,329,1664,min(109,int(2980/units(title))),bold=True,tag="h1",align=align,group="title-0")
+        label(title,128,329,1664,min(109,int(2980/_safe_units(title))),bold=True,tag="h1",align=align,group="title-0")
         rect(824 if centered else 128,693,272,7,"mark",group="rule")
         if lines:
             label(lines[0],128,756,1664,36,"ink_muted",align=align,group="credit")
@@ -210,7 +282,7 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         picture(image,1792-width,548-height//2,width,height,"title-1")
         w=1580-width
         one_line=units(title)<=9
-        size=min(115,int(w*(.915 if one_line else 1.72)/units(title)))
+        size=min(115,int(w*(.915 if one_line else 1.72)/_safe_units(title)))
         y=410 if lines else 450
         if not one_line:
             y-=92
@@ -218,9 +290,19 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         rule_y=y+round(size*(1.4 if one_line else 2.7))+44
         rect(128,rule_y,139,7,"mark",group="rule")
         if lines:
-            label(lines[0],128,rule_y+60,w,min(37,int(w*1.7/units(lines[0]))),"ink_muted",group="credit")
+            label(lines[0],128,rule_y+60,w,min(37,int(w*1.7/_safe_units(lines[0]))),"ink_muted",group="credit")
     elif layout=="cover":
         cover(page,key,align,label,rect)
+    elif layout=="photo" and len(page.get("pictures",[]))>1:
+        photos=page["pictures"]
+        slot=1664//len(photos)
+        label(title,128,155,1664,min(70,int(1550/_safe_units(title))),bold=True,tag="h2",group="heading")
+        for i,image in enumerate(photos):
+            width=min(slot-24,int(490*image["ratio"]))
+            height=round(width/image["ratio"])
+            picture(image,128+i*slot+(slot-width)//2,540-height//2,width,height,"visual")
+        if lines:
+            label(" ".join(lines),128,812,1664,32,group="part-0")
     elif layout=="photo" and plan.get("template") and personal.photo_layout(page,key,picture,label,rect):
         pass
     elif layout=="photo":
@@ -237,7 +319,7 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         picture(image,left,548-height//2,width,height,"visual")
         title_size=min(91 if not lines else 75,int(w*1.76/max(1,units(title))))
         if units(title)*title_size>w*.94 and units(title)<=10:
-            title_size=min(title_size,int(w*.94/units(title)))
+            title_size=min(title_size,int(w*.94/_safe_units(title)))
         def block_height(t,z,bold=False):
             return math.ceil(sum(max(1,math.ceil(units(r)*z/(w*.98))) for r in line_parts(t,z,w,bold))*z*1.34)
         body_size=42 if w>600 else 37
@@ -257,17 +339,17 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             label(line,x,y,w,body_size,"ink" if not i else "ink_muted",emph,group=f"part-{i}")
             y+=heights[i]+30
     elif layout == "overview":
-        label(title,128,170,1664,min(76,int(1550/units(title))),bold=True,tag="h2",group="heading")
+        label(title,128,170,1664,min(76,int(1550/_safe_units(title))),bold=True,tag="h2",group="heading")
         step=1664//len(lines)
         for i,(caption,value) in enumerate(lines):
             x=128+step*i
             group=f"part-{i}"
-            label(value,x,493 if alt else 370,step-30,min(186,int((step-50)/units(value))),
+            label(value,x,493 if alt else 370,step-30,min(186,int((step-50)/_safe_units(value))),
                   "accent" if i==0 else "ink",True,group=group)
             rect(x,458 if alt else 653,step-40,4,"mark" if i==0 else "rule",group=group)
-            label(caption,x,333 if alt else 695,step-30,min(45,int((step-45)/units(caption))),"ink_muted",group=group)
+            label(caption,x,333 if alt else 695,step-30,min(45,int((step-45)/_safe_units(caption))),"ink_muted",group=group)
     elif alt and layout=="prose":
-        label(title,128,267,556,min(77,int(1960/units(title))),bold=True,tag="h2",group="heading")
+        label(title,128,267,556,min(77,int(1960/_safe_units(title))),bold=True,tag="h2",group="heading")
         rect(736,224,4,594,"mark",group="heading")
         runs=page["runs"]
         z=min(47, int(5000/max(1,sum(map(units,runs)))))
@@ -278,11 +360,11 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             y+=math.ceil(sum(max(1,math.ceil(units(t)*z/940)) for t in line_parts(line,z,964,bold))*z*1.34)+33
     elif layout=="prose" and page.get("headline"):
         pre,value,post=page["headline"]
-        label(title,128,165,1664,min(74,int(1550/units(title))),bold=True,tag="h2",group="heading")
+        label(title,128,165,1664,min(74,int(1550/_safe_units(title))),bold=True,tag="h2",group="heading")
         rect(128,309,1664,3,"rule",group="heading")
-        label(pre,128,417,730,min(43,int(690/units(pre))),"ink_muted",group="part-0")
-        label(value,128,510,746,min(138,int(707/units(value))),"accent",True,group="part-0")
-        label(post.lstrip("，,。") or post,128,733,739,min(44,int(697/units(post))),bold=True,group="part-0")
+        label(pre,128,417,730,min(43,int(690/_safe_units(pre))),"ink_muted",group="part-0")
+        label(value,128,510,746,min(138,int(707/_safe_units(value))),"accent",True,group="part-0")
+        label(post.lstrip("，,。") or post,128,733,739,min(44,int(697/_safe_units(post))),bold=True,group="part-0")
         rest="".join(page["runs"][1:])
         rect(919,406,3,437,"rule",group="part-1")
         clauses=re.split(r"(?<=[，。；])",rest)
@@ -291,12 +373,12 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             clauses[-2:]=["".join(clauses[-2:])]
         if len(clauses)<=5 and max(map(units,clauses))<=21:
             for j,clause in enumerate(clauses):
-                label(clause,1000,430+j*89,790,min(42,int(752/units(clause))),
+                label(clause,1000,430+j*89,790,min(42,int(752/_safe_units(clause))),
                       "ink_muted" if j>=3 else "ink",group="part-1")
         else:
             label(rest,1000,425,790,min(46,int(3550/max(1,units(rest)))),group="part-1")
     elif layout == "prose":
-        label(title,128,162,1664,min(74,int(1550/units(title))),bold=True,tag="h2",group="heading")
+        label(title,128,162,1664,min(74,int(1550/_safe_units(title))),bold=True,tag="h2",group="heading")
         rect(128,303,110,6,"mark",group="heading")
         runs=page["runs"]
         peak=page["peak"]
@@ -321,21 +403,21 @@ def slide(page, number, total, plan, key, theme, anchors=None):
     elif layout in CHARTS:
         draw_chart(page,key,theme,label,rect,decorations,cues)
     elif alt and layout=="process":
-        label(title,128,156,1664,min(72,int(1540/units(title))),bold=True,tag="h2")
+        label(title,128,156,1664,min(72,int(1540/_safe_units(title))),bold=True,tag="h2")
         if note:
-            label(note,128,272,1664,min(35,int(1570/units(note))),"ink_muted")
+            label(note,128,272,1664,min(35,int(1570/_safe_units(note))),"ink_muted")
         for i,item in enumerate(lines):
             name,detail=re.split(r"[：:]\s*",item,maxsplit=1)
             y=390+i*175
             group=f"step-{i}"
             rect(128,y-21,1664,3,group=group)
             label(f"0{i+1}",128,y,142,65,"accent",True,group=group)
-            label(name,328,y+9,450,min(50,int(432/units(name))),bold=True,group=group)
+            label(name,328,y+9,450,min(50,int(432/_safe_units(name))),bold=True,group=group)
             label(detail,810,y+9,980,38,group=group)
     elif layout == "process":
-        label(title,128,155,1664,min(74,int(1550/units(title))),bold=True,align=align,tag="h2")
+        label(title,128,155,1664,min(74,int(1550/_safe_units(title))),bold=True,align=align,tag="h2")
         if note:
-            label(note,128,281,1664,min(36,int(1560/units(note))),"ink_muted",align=align)
+            label(note,128,281,1664,min(36,int(1560/_safe_units(note))),"ink_muted",align=align)
         for i,item in enumerate(lines):
             name,detail=re.split(r"[：:]",item,maxsplit=1)
             x=128+i*570
@@ -344,33 +426,39 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             if i<2:
                 label("→",x+275,412,222,77,"ink_muted",align="right",group=f"arrow-{i}")
             rect(x,568,503,4,"mark",group=group)
-            label(name,x,605,508,min(53,int(490/units(name))),bold=True,group=group)
+            label(name,x,605,508,min(53,int(490/_safe_units(name))),bold=True,group=group)
             label(detail,x,716,507,37,group=group)
     elif layout == "timeline":
         closing(page,("swiss" if key=="consult" else "consult") if alt else key,align,label,rect)
-    elif alt and layout in ("columns","rows","ledger","bars"):
-        label(title,128,175,1664,min(73,int(1540/units(title))),bold=True,tag="h2")
+    elif alt and layout in ("columns","rows","ledger","bars") and lines:
+        label(title,128,175,1664,min(73,int(1540/_safe_units(title))),bold=True,tag="h2")
         if note and layout in ("ledger","bars"):
-            label(note,128,283,1664,min(34,int(1580/units(note))),"ink_muted")
+            label(note,128,283,1664,min(34,int(1580/_safe_units(note))),"ink_muted")
         step=510//len(lines)
         for i,line in enumerate(lines):
             y=372+step*i
-            rect(128,y-15,1664,2)
-            rect(128,y+25,15,15,"mark")
-            size=min(51,int(1440/units(line)))
-            label(line,211,y,1535,size,"ink" if i else "accent",True if i==0 else False)
+            group = f"line-{i}" if key in CREATIVE else f"part-{i}"
+            rect(128,y-15,1664,2,group=group)
+            rect(128,y+25,15,15,"mark",group=group)
+            size=row_size(line,1535,step-20,51,i==0)
+            label(line,211,y,1535,size,"ink" if i else "accent",i==0,group=group)
     elif key == "consult" and note and layout in ("bars", "ledger") and len(lines) <= 3:
-        label(title, 128, 172, 1664, min(76, int(1580/units(title))), bold=True, tag="h2")
+        label(title, 128, 172, 1664, min(76, int(1580/_safe_units(title))), bold=True, tag="h2")
         rect(128, 328, 1664, 3, "ink")
         rect(128, 378, 526, 496, "tint")
         label(note, 167, 435, 451, 41, bold=True)
         fields = [re.split(r"[：:]\s*", s, maxsplit=1) for s in lines]
         if layout == "bars":
-            values = [float(re.match(r"\+?([\d.,]+)", v)[1].replace(",", "")) for _, v in fields]
+            def _bar_num(v):
+                m = re.match(r"\+?((?:\d+(?:,\d{3})*|\d+)(?:\.\d+)?)", v.strip())
+                if not m:
+                    raise ValueError("条形图条目缺少数值")
+                return float(m[1].replace(",", ""))
+            values = [_bar_num(v) for _, v in fields]
         for i, (name, text) in enumerate(fields):
             y = 377+i*(532//len(lines))
             if layout == "bars":
-                label(name, 742, y, 504, min(43,int(488/units(name))), bold=True)
+                label(name, 742, y, 504, min(43,int(488/_safe_units(name))), bold=True)
                 label(text, 1260, y-6, 532, 50, "accent", True, "right")
                 bar = round(1050*values[i]/(max(values) or 1))
                 if bar:
@@ -381,16 +469,21 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                 label(name, 742, y, 1050, 42, "accent", True)
                 label(text, 742, y+65, 1050, 34)
     elif layout in ("bars", "ledger", "table"):
-        label(title, 128, 157, 1664, min(78, int(1560 / units(title))), bold=True, align=align, tag="h2")
+        label(title, 128, 157, 1664, min(78, int(1560 / _safe_units(title))), bold=True, align=align, tag="h2")
         if note:
-            label(note, 128, 284, 1664, min(37, int(1580/units(note))), "ink_muted", align=align)
+            label(note, 128, 284, 1664, min(37, int(1580/_safe_units(note))), "ink_muted", align=align)
         if layout == "table":
             parts.append(html_table(page, theme, key, 'data-anim="none"' if groups else anim, groups))
         else:
             fields = [re.split(r"[：:]\s*", s, maxsplit=1) for s in lines]
             step = 542 // len(fields)
             if layout == "bars":
-                values = [float(re.match(r"\+?([\d.,]+)", v)[1].replace(",", "")) for _, v in fields]
+                def _bar_num(v):
+                    m = re.match(r"\+?((?:\d+(?:,\d{3})*|\d+)(?:\.\d+)?)", v.strip())
+                    if not m:
+                        raise ValueError("条形图条目缺少数值")
+                    return float(m[1].replace(",", ""))
+                values = [_bar_num(v) for _, v in fields]
                 peak = max(values) or 1
                 for i, (name, value) in enumerate(fields):
                     y = 390+i*step
@@ -398,39 +491,39 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                         w = 1650//len(fields)
                         x = 135+i*w
                         h = round(265*values[i]/peak)
-                        label(value, x, 655-h, w, min(61,int(w*.92/units(value))), "accent", True, "center")
+                        label(value, x, 655-h, w, min(61,int(w*.92/_safe_units(value))), "accent", True, "center")
                         if h:
                             rect(x+w//4, 748-h, w//2, h, "accent" if i==0 else "ink_muted")
-                        label(name, x, 805, w, min(44,int(w*.9/units(name))), bold=True, align="center")
+                        label(name, x, 805, w, min(44,int(w*.9/_safe_units(name))), bold=True, align="center")
                     else:
                         y += step//2-40
-                        label(name, 128, y, 336, min(48,int(322/units(name))), bold=True)
+                        label(name, 128, y, 336, min(48,int(322/_safe_units(name))), bold=True)
                         bar = round(846*values[i]/peak)
                         if bar:
                             rect(490, y+9, bar, 49 if swiss else 37, "accent")
                         if bar < 846:
                             rect(490+bar, y+9, 846-bar, 49 if swiss else 37, "tint")
-                        label(value, 1354, y-8, 438, min(61,int(422/units(value))), "accent", True, "right")
+                        label(value, 1354, y-8, 438, min(61,int(422/_safe_units(value))), "accent", True, "right")
             elif len(fields) <= 3 and (dark or len(fields)==2):
                 w = 1664 // len(fields)
                 for i, (name, text) in enumerate(fields):
                     x = 128+w*i
                     rect(x, 418, w-56, 5, "mark")
                     label(f"0{i+1}", x, 451, w-58, 40, "ink_muted")
-                    label(name, x, 532, w-58, min(64,int((w-68)/units(name))), "accent", True)
+                    label(name, x, 532, w-58, min(64,int((w-68)/_safe_units(name))), "accent", True)
                     label(text, x, 674, w-62, 40 if len(fields)==3 else 48)
             else:
                 for i, (name, text) in enumerate(fields):
                     y = 392+i*step
                     rect(128, y, 1664, 2)
                     label(f"0{i+1}", 128, y+26, 125, 56 if swiss else 39, "accent", True)
-                    label(name, 278, y+30, 414, min(48,int(405/units(name))), bold=True)
+                    label(name, 278, y+30, 414, min(48,int(405/_safe_units(name))), bold=True)
                     label(text, 716, y+29, 1076, 37 if step>140 else 33)
     elif alt and layout=="paired":
         for i,caption in enumerate((title,page["second"])):
             x=128+i*870
             rect(x,275,782,5,"mark")
-            label(caption,x,324,782,min(65,int(1300/units(caption))),"accent",True,tag="h2")
+            label(caption,x,324,782,min(65,int(1300/_safe_units(caption))),"accent",True,tag="h2")
             label(lines[i],x,591,782,46)
     elif layout == "paired":
         for i, caption in enumerate((title, page["second"])):
@@ -439,27 +532,28 @@ def slide(page, number, total, plan, key, theme, anchors=None):
             label(caption, 128, y+54, 765, 68, "accent", True, tag="h2")
             label(lines[i], 946, y+58, 840, 47)
     elif layout == "metric":
-        goals = goal_entries(lines[0]) if "目标" in title and lines else []
+        goals = goal_entries(lines[0]) if lines else []
         metric(page,("swiss" if key=="consult" else "consult") if alt else key,align,label,rect,goals)
     elif alt and layout in ("focus","split"):
-        label(title,128,219,1664,min(84,int(2800/units(title))),bold=True,tag="h2",align=align)
+        label(title,128,219,1664,min(84,int(2800/_safe_units(title))),bold=True,tag="h2",align=align)
         rect(128,528,1664,4,"mark")
         if lines:
             label(lines[0],128,613,1664,51,"accent",align=align)
     elif layout == "split":
         label(title, 124, 302, 790, 84, "accent", True, tag="h2")
-        label(lines[0], 1030, 407, 750, 48)
+        if lines:
+            label(lines[0], 1030, 407, 750, 48)
     elif layout == "focus" and key == "consult":
-        label(title, 124, 190, 1672, min(76, int(2990 / units(title))), bold=True, tag="h2")
+        label(title, 124, 190, 1672, min(76, int(2990 / _safe_units(title))), bold=True, tag="h2")
         if lines:
             label(lines[0], 124, 487, 1550, 66, "accent")
     elif layout == "focus":
-        size = min(104 if centered else 94, int(3020 / units(title)))
+        size = min(104 if centered else 94, int(3020 / _safe_units(title)))
         label(title, 124, 343 if centered else 285, 1672, size, bold=True, align=align, tag="h2")
         if lines:
             label(lines[0], 124, 662 if centered else 612, 1672, 52, "accent", align=align)
     else:
-        label(title, 124, 177, 1672, min(76, int(2900 / units(title))), bold=True, align=align, tag="h2")
+        label(title, 124, 177, 1672, min(76, int(2900 / _safe_units(title))), bold=True, align=align, tag="h2")
         if layout == "columns":
             step = 1672 // len(lines)
             for i, line in enumerate(lines):
@@ -467,13 +561,16 @@ def slide(page, number, total, plan, key, theme, anchors=None):
                 label(f"{i+1:02}", x, 430, step-44, 108 if swiss else 74, "accent", True, align)
                 label(line, x, 627, step-44, 48, bold=True, align=align)
         else:
-            step = min(177, 580 // len(lines))
+            step = 450 if len(lines)==1 else min(177, 580 // len(lines))
             for i, line in enumerate(lines):
                 y = 410 + step*i
-                label(f"{i+1:02}", 124, y, 120, 42, "accent", True)
-                label(line, 278, y, 1518, min(50, int(1460/units(line))), bold=i==page.get("emphasis"))
-    if note and layout not in ("bars","ledger","table","timeline","process", *CHARTS):
-        label(note, 128, 893, 1664, min(33, int(1580/units(note))), "ink_muted")
+                group = f"line-{i}" if key in CREATIVE else f"part-{i}"
+                bold = i==page.get("emphasis")
+                size = row_size(line,1518,step-12,50,bold)
+                label(f"{i+1:02}", 124, y, 120, 42, "accent", True, group=group)
+                label(line, 278, y, 1518, size, bold=bold, group=group)
+    if note and not relations.active(page) and layout not in ("bars","ledger","table","timeline","process", *CHARTS):
+        label(note, 128, 893, 1664, min(33, int(1580/_safe_units(note))), "ink_muted")
     svg_anim = 'data-anim="none"' if cues or groups else anim
     parts.insert(1 if skyline else 0, f'<svg {svg_anim} role="img" aria-labelledby="q{number}t q{number}d" width="1920" height="1080" viewBox="0 0 1920 1080" '
                  'style="position:absolute;left:0;top:0;pointer-events:none">'
@@ -484,7 +581,9 @@ def slide(page, number, total, plan, key, theme, anchors=None):
         plate.setdefault("polarity",theme.get("polarity","light"))
     if stage:
         plate.update(bg="#0D0E12",polarity="dark")
-    return dict(**plate,slide_number=number, notes=page.get("source",""), include_header=False, html="\n".join(parts),
+    if layout=="table" or page.get("evidence_kind")=="table":
+        parts=[s.replace("<table ",'<table data-data-bound="true" ',1) for s in parts]
+    return dict(**plate,slide_number=number,page_id=page.get("page_id"),project_id=plan.get("project_id"), notes=page.get("source",""), include_header=False, html="\n".join(parts),
                 transition=transition,transition_dur=ms or None)
 
 
@@ -514,6 +613,7 @@ def add_playback(data, xml, spec, animated, index):
 
 
 def finish_pptx(path, key, duration, pages, theme, anchors, slides):
+    from _pptx_ooxml import group_components
 
     base_key = key
     with TemporaryDirectory(dir=path.parent) as folder:
@@ -525,7 +625,7 @@ def finish_pptx(path, key, duration, pages, theme, anchors, slides):
                     index = int(re.search(r"slide(\d+)", name)[1])-1
                     page = pages[index]
                     key = page.get("template_theme",base_key)
-                    if page["layout"] == "table":
+                    if page["layout"] == "table" or page.get("evidence_kind")=="table":
                         data = native_table(data, page, theme, key)
                     if key not in CREATIVE:
                         data=foreground_title(data)
@@ -537,20 +637,31 @@ def finish_pptx(path, key, duration, pages, theme, anchors, slides):
                     data = re.sub(rb"<p:transition\b[^>]*>.*?</p:transition>", b"", data, flags=re.S)
                     spec = slides[index]
                     xml = transition_xml(spec["transition"], spec["transition_dur"] or 0)
+                    # Group logical shapes BEFORE generating <p:timing> so every spTgt/bldP
+                    # references a top-level spTree element (shape or grpSp), never a grouped child.
+                    data = group_components(data, page)
                     if not duration:
                         dst.writestr(name, add_playback(data, xml, spec, False, index))
                         continue
                     root = ET.fromstring(data)
-                    targets = [s.find(".//p:cNvPr", NS).get("id") for s in root.find("p:cSld/p:spTree", NS)
-                               if s.find(".//a:t", NS) is not None or s.find(".//{http://schemas.openxmlformats.org/drawingml/2006/chart}chart") is not None or
-                               (page["layout"]=="photo" and s.tag=="{"+NS["p"]+"}pic") or
-                               (page["layout"] == "bars" and s.tag == "{"+NS["p"]+"}sp")]
+                    def _top_id(s):
+                        cn = s.find("p:nvGrpSpPr/p:cNvPr", NS) if s.tag == "{"+NS["p"]+"}grpSp" else s.find(".//p:cNvPr", NS)
+                        return cn.get("id") if cn is not None else None
+                    targets = [tid for s in root.find("p:cSld/p:spTree", NS)
+                               if (tid := _top_id(s)) is not None and (
+                                   s.find(".//a:t", NS) is not None
+                                   or s.find(".//{http://schemas.openxmlformats.org/drawingml/2006/chart}chart") is not None
+                                   or (page["layout"] in ("photo","photo_compare") and s.tag=="{"+NS["p"]+"}pic")
+                                   or (page["layout"] == "bars" and s.tag in ("{"+NS["p"]+"}sp", "{"+NS["p"]+"}grpSp")))]
+                    if not targets and page["layout"]=="fragment":
+                        dst.writestr(name,add_playback(data,xml,spec,False,index))
+                        continue
                     if not targets:
                         raise ValueError("未找到可编辑文字 " + name)
                     groups = reading_cues(page,key,duration)
                     speed, entrance = cadence(key,page["layout"],duration)
                     builds = {}
-                    parts = chart_cues(page["layout"], key, len(page["lines"])-1, duration)
+                    parts = page_cues(page,key,duration)
                     if parts:
                         speed, entrance = 245, "fade"
                         for frame in root.findall(".//p:graphicFrame", NS):
@@ -559,7 +670,7 @@ def finish_pptx(path, key, duration, pages, theme, anchors, slides):
                             target = frame.find(".//p:cNvPr", NS).get("id")
                             targets.remove(target)
                             kind = "series" if page["layout"]=="trend" else "category"
-                            builds[target] = (kind, parts[:len(page["lines"][0])-1] if kind=="series" else parts)
+                            builds[target] = (kind, parts)
                     if groups:
                         speed, entrance = 245, "fade"
                     timed = office_cues(root,groups,anchors[index],targets,speed,entrance)
@@ -577,12 +688,18 @@ def verify_native_content(path, pages, *, require_native=False):
         if package.testzip():
             raise ValueError("PPTX 文件校验失败，请检查可用磁盘空间。")
         for i,page in enumerate(pages,1):
-            if page["layout"] not in ("table","photo","prose","overview","focus","rows","columns","paired","split","cover"):
+            if page["layout"]=="photo_compare" and len(page.get("pictures",[]))==2:
+                root=ET.fromstring(package.read(f"ppt/slides/slide{i}.xml"))
+                boxes=root.findall(".//p:pic/p:spPr/a:xfrm/a:ext",NS)
+                if len(boxes)<2 or any(abs(int(box.get("cx"))/int(box.get("cy"))/picture["ratio"]-1)>.005
+                                       for box,picture in zip(boxes[-2:],page["pictures"])):
+                    raise ValueError(f"第 {i} 页对照图片缺失或变形超过 0.5%。")
+            if page.get("evidence_kind")!="table" and page["layout"] not in ("table","photo","prose","overview","focus","rows","columns","paired","split","cover"):
                 continue
             root = ET.fromstring(package.read(f"ppt/slides/slide{i}.xml"))
             def plain(node):
                 return "".join(t.text or "" for t in node.iter("{"+NS["a"]+"}t"))
-            if page["layout"]=="table":
+            if page["layout"]=="table" or page.get("evidence_kind")=="table":
                 cells = [[plain(c) for c in row.findall("a:tc",NS)]
                          for row in root.findall(".//a:tbl/a:tr",NS)]
                 if cells != page["lines"]:
@@ -611,14 +728,40 @@ def verify_native_content(path, pages, *, require_native=False):
     return checked
 
 
-def build(folder, key, plan, brand=None, *, template=None, media=None):
+_NEW_SESSION = object()
+
+
+@contextmanager
+def _stage(name, hint):
+    try:
+        yield
+    except (OSError, ImportError):
+        raise
+    except Exception as exc:
+        detail = str(exc) if isinstance(exc, ValueError) else ""
+        raise ValueError(f"{name}失败。{detail} {hint}") from exc
+
+
+def build(folder, key, plan, brand=None, *, template=None, media=None, browser=_NEW_SESSION,
+          preview_only=False, records=None, progress=None, semantic_doc=None):
+    if preview_only:
+        browser=None
+    if browser is _NEW_SESSION:
+        with quick_browser() as session:
+            return build(folder, key, plan, brand, template=template, media=media, browser=session,
+                         records=records,progress=progress,semantic_doc=semantic_doc)
     from _review import fit_photos
     if (template or media) and (folder.is_symlink() or (folder.exists() and any(folder.iterdir()))):
         raise ValueError("模板导出需要独立空目录，避免覆盖输入或混入历史素材")
     fit_photos(plan["pages"],units)
     pages = plan["pages"]
-    source_data = [(i,p["layout"],deepcopy(p["lines"])) for i,p in enumerate(pages)
-                   if p["layout"] in ("table",*CHARTS)]
+    def datasets():
+        return [(i,p["layout"],p["lines"]) for i,p in enumerate(pages)
+                if p["layout"] in ("table",*CHARTS) or p.get("evidence_kind") in ("table","chart")]
+    source_data=deepcopy(datasets())
+    preset=plan.get("size_preset","standard")
+    for p in pages:
+        p["editable"]=plan.get("delivery_mode","editable")=="editable"
     theme = design(key, plan["motion"])
     theme["independent_transitions"] = True
     if template:
@@ -649,80 +792,132 @@ def build(folder, key, plan, brand=None, *, template=None, media=None):
     html, pptx = folder/"index.html", folder/"slides.pptx"
     for attempt in range(3):
         anchors = [{} for _ in pages]
-        slides = [slide(p, i, len(pages), plan, key, theme, anchors[i-1]) for i, p in enumerate(pages, 1)]
+        slides = []
+        for i, page in enumerate(pages, 1):
+            if progress:
+                progress(f"{key} · 排版 {i}/{len(pages)}")
+            with _stage(f"{key} 第 {i} 页「{page['title'][:40]}」排版", "请检查该页正文长度和配图。"):
+                slides.append(slide(page, i, len(pages), plan, key, theme, anchors[i-1]))
+        if preset=="light":
+            for spec in slides:
+                spec["html"]=spec["html"].replace("data-light-trail=","data-static-trail=")
         deck_shell.compose_deck_file(slides, html, theme=theme, title=pages[0]["title"], lang="zh-CN")
+        conservation=None
+        if semantic_doc is not None:
+            from _content_conservation import verify
+            conservation=verify(semantic_doc,html.read_text("utf-8-sig"))
         lint=lint_deck_file(html,offline=True,strict_svg=True)
         if lint["errors"]:
-            raise ValueError(lint["errors"])
-        result=compile_html_to_pptx(html,pptx,text_grouping="block",do_audit=False)
-        if not result["ok"]:
-            raise ValueError(result["audit"])
-        if result["mode"]!="dom-cdp":
+            raise ValueError(f"HTML 校验失败，请检查页面资源和标记。{lint['errors'][:3]}")
+        frames = []
+        if preview_only:
             break
-        try:
-            errors=check_layout(html,len(pages))
-        except (TimeoutError, OSError, RuntimeError) as exc:
-            result["warnings"].append(f"浏览器版式检查未完成（{type(exc).__name__}），请在 HTML 中核对换行和重叠。")
-            break
+        errors = check_layout(html,len(pages),browser,frames,progress)
         if not errors:
             break
         if attempt==2:
-            raise ValueError(f"自动调整后仍有溢出或重叠，请检查这些页 {errors[:5]}")
+            bad = dict.fromkeys(e[0] for e in errors)
+            where = "、".join(f"第 {n} 页「{pages[n-1]['title'][:32]}」" for n in list(bad)[:5])
+            raise ValueError(f"{key} 布局检查失败，{where} 仍有溢出或重叠。请缩短标题、拆分正文或改用精简密度。")
         for num in {e[0] for e in errors}:
             page=pages[num-1]
+            if page.get("locked"):
+                raise ValueError(f"第 {num} 页「{page['title']}」已锁定且内容溢出，请解锁或缩短内容。")
+            if page.get("alternate"):
+                page["alternate"]=False
+                page.setdefault("fixes",[]).append("所选版式无法容纳内容，已恢复默认版式")
+                continue
             page["compact"]=.91 if not attempt else .82
             page.pop("headline",None)
             page.pop("lead_photo",None)
             page.pop("insight",None)
             page.setdefault("fixes",[]).append("实测发现溢出或重叠，已调整字号并重新排版")
-    chart_count = 0 if plan.get("chart_warning") else native_charts(pptx, pages, key, theme)
-    finish_pptx(pptx, key, MOTIONS[plan["motion"]], pages, theme, anchors, slides)
-    if source_data != [(i,p["layout"],p["lines"]) for i,p in enumerate(pages)
-                       if p["layout"] in ("table",*CHARTS)]:
+    if records is not None:
+        from _project_render import capture
+        records.extend(capture(key,pages,slides,frames))
+    if preview_only:
+        return dict(theme=key,mode="html-estimate",content_conservation=conservation,native_charts=0,verified_values=0,warnings=lint["warnings"])
+    if progress:
+        progress(f"{key} · 编译 PPTX")
+    measured = (browser[0], frames) if frames else None
+    with _stage(f"{key} PPTX 编译", "请运行 doctor.py --smoke 检查导出环境。"):
+        options={"no_browser":True} if plan.get("no_browser") else {}
+        result = compile_html_to_pptx(html, pptx, text_grouping="auto", size_preset=preset, do_audit=False,
+                                      measured=measured, probe_browser=browser is not None, **options)
+        if not result["ok"]:
+            raise ValueError(result["audit"])
+    with _stage(f"{key} 图表与动效写入", "请检查图表数据和动效设置。"):
+        chart_count = 0 if plan.get("chart_warning") else native_charts(pptx, pages, key, theme)
+        finish_pptx(pptx, key, MOTIONS[plan["motion"]], pages, theme, anchors, slides)
+    if source_data!=datasets():
         raise ValueError("排版过程中表格或图表数据发生变化，已停止交付")
-    expected_charts = sum(p["layout"] in CHARTS for p in pages)
+    expected_charts = sum(_series.chart_view(p)["layout"] in CHARTS for p in pages)
     if chart_count and chart_count != expected_charts:
         raise ValueError(f"计划生成 {expected_charts} 张原生图表，实际只有 {chart_count} 张。")
-    checked=verify_native_content(pptx,pages,require_native=bool(chart_count))
-    audit = audit_compiled_pptx(pptx, expected_slides=len(pages), expected_w_emu=1920*EMU_PER_PX,
-                                expected_h_emu=1080*EMU_PER_PX)
-    if not audit["ok"]:
-        raise ValueError(audit)
+    with _stage(f"{key} PPTX 交付核验", "请核对原稿数据与图片后重试。"):
+        checked=verify_native_content(pptx,pages,require_native=bool(chart_count))
+        audit = audit_compiled_pptx(pptx, expected_slides=len(pages), expected_w_emu=1920*EMU_PER_PX,
+                                    expected_h_emu=1080*EMU_PER_PX)
+        if not audit["ok"]:
+            raise ValueError(audit)
     warnings = lint["warnings"] + result["warnings"] + plan.get("request_warnings", [])
-    if not chart_count and any(p["layout"] in CHARTS for p in pages):
+    if not chart_count and expected_charts:
         warnings.append(plan.get("chart_warning") or "缺少 python-pptx，图表保留为可编辑图形和文字")
-    if result["mode"] != "dom-cdp":
-        warnings.append("未执行 CDP 页面重叠检查")
-    return dict(theme=key, mode=result["mode"], native_charts=chart_count, verified_values=checked, warnings=warnings)
+    if not measured:
+        warnings.append("未执行浏览器页面重叠检查，请运行 doctor.py --smoke")
+    size=pptx.stat().st_size
+    warnings=[w for w in warnings if not w.startswith("PPTX 为 ")]
+    if size>10_000_000:
+        warnings.append(f"PPTX 为 {size/1e6:.2f} MB，转发时建议使用 light 静态底图预设。")
+    return dict(theme=key,mode=result["mode"],text_grouping="auto",size_preset=preset,pptx_bytes=size,
+                native_charts=chart_count,verified_values=checked,warnings=warnings,content_conservation=conservation)
 
 
-def check_layout(html, count):
-    from _cdp_dom import CdpBrowserSession
-    with CdpBrowserSession(1920, 1080, offline=True) as browser:
-        browser.goto_slide(html.as_uri(), 1)
-        errors = browser.evaluate_json("""(async () => {
-          const errors=[];
-          for(let i=1;i<=COUNT;i++){
-            window.deckApi.goTo(i,{instant:true,revealAll:true});
-            window.deckApi.settle();
-            await document.fonts.ready;
-            const page=document.querySelector('.slide.is-active');
-            const frame=page.getBoundingClientRect(), boxes=[];
-            for(const el of page.querySelectorAll('p,h1,h2,table,img:not(.creative-art)')){
-              const r=el.getBoundingClientRect();
-              if(r.left<frame.left-1 || r.right>frame.right+1 || r.top<frame.top-1 ||
-                 r.bottom>frame.bottom+1 || el.scrollWidth>el.clientWidth+2 ||
-                 boxes.some(b=>r.left<b.right && b.left<r.right && r.top<b.bottom && b.top<r.bottom))
-                errors.push([i,el.textContent.slice(0,32)]);
-              boxes.push(r);
-            }
-          }
-          return errors;
-        })()""".replace("COUNT", str(count)))
+def check_layout(html, count, browser, frames, progress=None):
+    """Collect export geometry and overlap errors from the same settled frame."""
+    if browser is None:
+        return []
+    _, goto, evaluate = browser
+    errors = []
+    url = html.resolve().as_uri()
+    for i in range(1, count+1):
+        if progress:
+            progress(f"浏览器校准 {i}/{count}")
+        try:
+            goto(url, i, reload=i == 1)
+            result = evaluate("""(() => {
+              const page=document.querySelector('.slide.is-active');
+              const frame=page.getBoundingClientRect(), boxes=[], errors=[], geometry=[];
+              for(const el of page.querySelectorAll('p,h1,h2,table,img:not(.creative-art)')){
+                const r=el.getBoundingClientRect();
+                const css=getComputedStyle(el),tag=el.localName;
+                const scale=page.offsetWidth/frame.width;
+                const isText=!['img','table'].includes(tag);
+                const lineHeight=parseFloat(css.lineHeight)||parseFloat(css.fontSize)*1.32;
+                if(tag==='img' && !el.naturalWidth)errors.push("图片加载失败");
+                geometry.push({tag,x:(r.left-frame.left)*scale,y:(r.top-frame.top)*scale,
+                  w:r.width*scale,h:r.height*scale,font:isText?css.fontFamily.split(',')[0].replace(/['"]/g,''):'',
+                  size:isText?parseFloat(css.fontSize):null,lines:isText?Math.max(1,Math.round(r.height*scale/lineHeight)):0});
+                if(r.left<frame.left-1 || r.right>frame.right+1 || r.top<frame.top-1 ||
+                   r.bottom>frame.bottom+1 || el.scrollWidth>el.clientWidth+2 ||
+                   boxes.some(b=>r.left<b.right && b.left<r.right && r.top<b.bottom && b.top<r.bottom))
+                    errors.push(el.textContent.slice(0,32));
+                boxes.push(r);
+              }
+              const dom=(%s)(%d, 'auto');
+              if(dom)dom.geometry=geometry;
+              return {errors, dom};
+            })()""" % (EXTRACT_JS, i))
+            if not isinstance(result["dom"], dict):
+                raise ValueError("页面未就绪")
+            frames.append(result["dom"])
+            errors.extend([i, text] for text in result["errors"])
+        except Exception as exc:
+            raise ValueError(f"第 {i} 页浏览器量测失败，请检查图片和字体，运行 doctor.py --smoke 后重试。") from exc
     return errors
 
 
-def comparison(out, plan, *, embed_previews=False):
+def comparison(out, plan, *, embed_previews=False, preview_only=False):
     if plan["themes"] in (list(_theme_layout.DIRECTIONS),list(editorial.PLATES),list(business.THEMES)):
         data=dict(themes=[[k,NAMES[k]] for k in plan["themes"]],
                   pages=[p["title"] for p in plan["pages"]],
@@ -733,6 +928,8 @@ def comparison(out, plan, *, embed_previews=False):
                 (out/k/"wps"/f"{i}.png").read_bytes()).decode("ascii")
                 for i in range(1,len(plan["pages"])+1)] for k in plan["themes"]]
         template=(ASSETS/"stage/report-gallery.html").read_text("utf8")
+        if preview_only:
+            template=re.sub(r'<a href="[^"]+/slides\.pptx".*?</a>',"",template)
         if plan["themes"]==list(editorial.PLATES):
             template=template.replace("06 商务　 +　 09 视觉","09 视觉主题")
         elif plan["themes"]==list(business.THEMES):
@@ -747,17 +944,20 @@ def comparison(out, plan, *, embed_previews=False):
                   "deep-aurora": "深色舞台与居中构图，适合现场演讲",
                   "linen": "暖色纸面与宋体，适合慢读", "keynote": "留白聚焦单一卖点"}.get(key, plan["scene"])
         reason = CREATIVE.get(key,{}).get("description",reason)
+        download="" if preview_only else f'<a href="{key}/slides.pptx" download>可编辑 PPTX ↓</a>'
         items.append(f'<article><small>{["首选","备选一","备选二","备选三"][i]}</small><h2>{name}</h2>'
                      f'<p>{reason}</p><img hidden data-wps="{key}" alt="{name} 的 PPTX 预览"><iframe title="{name}" src="{key}/index.html?embed" tabindex="-1"></iframe>'
                      f'<footer><button class="zoom">放大</button><a href="{key}/index.html" target="_blank">演示 ↗</a>'
-                     f'<a href="{key}/slides.pptx" download>可编辑 PPTX ↓</a></footer></article>')
+                     f'{download}</footer></article>')
     options = "".join(f'<option value="{i}">{i:02}　{escape(p["title"])}</option>'
                       for i, p in enumerate(plan["pages"], 1))
     template = (ASSETS/"stage/quick-compare.html").read_text("utf8")
     if len(items)==4:
         template = template.replace("1 / 2 / 3 放大", "1 / 2 / 3 / 4 放大")
     jump_names = {"cover":"封面", "metric":"核心数字", "trend":"折线图", "comparison":"柱状图", "bridge":"瀑布图",
-                   "table":"表格", "photo":"图文", "process":"流程图", "timeline":"时间轴"}
+                   "table":"表格", "photo":"图文", "process":"流程图", "timeline":"时间轴",
+                   "diverging":"发散图", "thesis_evidence":"结论与证据", "before_after":"前后对照",
+                   "photo_compare":"双图对照", "tradeoff":"方案取舍", "causality":"因果链"}
     if plan["pages"][-1]["layout"] == "timeline":
         jump_names["timeline"] = "收尾时间轴"
     jumps = "".join(f'<button data-jump="{i}" data-kind="{page["layout"]}">{i:02}　{jump_names[page["layout"]]}</button>'
@@ -778,10 +978,15 @@ def comparison(out, plan, *, embed_previews=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json",action="store_true",help="输出项目交付清单和实际文案策略")
+    parser.add_argument("--no-browser",action="store_true",help="静态导出，跳过浏览器校准")
     parser.add_argument("--demo", action="store_true", help="用内置书店数据生成三页样稿")
     parser.add_argument("--install-charts", action="store_true", help="若需要原生图表，在当前 Python 中安装缺少的 python-pptx")
     parser.add_argument("--brief", default="")
     parser.add_argument("--content", type=Path)
+    parser.add_argument("--project",type=Path)
+    parser.add_argument("--preview-only",action="store_true")
+    parser.add_argument("--size-preset",choices=("light","standard","creative"))
     parser.add_argument("--out-dir", type=Path, default=Path("quick-deck"))
     for name, choices in [("scene", SCENES), ("style", STYLES_BY_NAME), ("density", DENSITIES)]:
         parser.add_argument("--"+name, default="自动", choices=["自动", *choices])
@@ -793,6 +998,8 @@ def main(argv=None):
     parser.add_argument("--compare-business",action="store_true",help="单独对比六套商务主题")
     parser.add_argument("--compare-visual", action="store_true", help="单独对比九套视觉主题")
     parser.add_argument("--compare-all", action="store_true", help="用同一份材料对比六套商务和九套视觉主题")
+    parser.add_argument("--auto-charts", action=argparse.BooleanOptionalAction, default=True,
+                        help="默认自动制图，--no-auto-charts 保留表格明细")
     parser.add_argument("--full-text", action="store_true", help="正文保留全部原句")
     parser.add_argument("--plan-only", action="store_true")
     parser.add_argument("--brand", type=Path)
@@ -801,13 +1008,26 @@ def main(argv=None):
     parser.add_argument("--fresh", action="store_true")
     args = parser.parse_args(argv)
     if args.demo:
-        if args.content or args.brief or args.template or args.remember or args.forget:
+        if args.content or args.brief or args.project or args.template or args.remember or args.forget:
             parser.error("--demo 只使用内置示例数据，不与自有材料、模板或偏好写入混用")
         args.content, args.brief, args.fresh = DEMO, DEMO_BRIEF, True
         args.theme = args.theme or "consult"
     skill = installation()
     if not skill["ready"]:
         parser.error("请使用 Python 3.10+，并确认已安装完整 Skill。缺失文件：" + "、".join(skill["missing"]))
+    if args.project:
+        if args.content or args.brief or args.template or args.brand or args.theme or args.plan_only or args.remember or args.forget:
+            parser.error("--project 从 deck.json 读取内容和设计，请直接修改项目")
+        from _project_render import run as render_project
+        result=render_project(args.project,args.out_dir,preview=args.preview_only,compare=args.compare,
+                              size_preset=args.size_preset,no_browser=args.no_browser)
+        if args.json:
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return
+        print(result["viewer"])
+        for warning in result["warnings"]:
+            print(warning)
+        return
     if args.template and (args.theme or args.style!="自动" or args.compare or args.compare_business or
                           args.compare_visual or args.compare_all or args.remember or args.forget):
         parser.error("--template 与选主题、比较及记忆开关不能同时使用，请用 templates.py preview 查看方案")
@@ -842,10 +1062,10 @@ def main(argv=None):
         plan["themes"]=list(business.THEMES if args.compare_business else editorial.PLATES if args.compare_visual else _theme_layout.DIRECTIONS)
         if plan["style"]=="创意":
             plan["style"]="自动"
+    plan["copy_policy"]="strict" if args.full_text else "condense"
     plan["full_text"] = args.full_text
-    if template:
-        plan["auto_charts"]=True
-    images,media=personal.images(content,args.content.parent) if template and args.content else ({},{})
+    plan["auto_charts"]=args.auto_charts
+    images,media=personal.images(content,args.content.parent) if args.content else ({},{})
     plan["pages"], plan["scaffold"] = paginate(args.brief, content, plan,images)
     if template and args.plan_only:
         brand=personal.presentation(template,plan,brand)
@@ -854,22 +1074,21 @@ def main(argv=None):
     if args.plan_only:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
-    if any(p["layout"] in CHARTS for p in plan["pages"]):
-        issue = prepare_charts(args.install_charts)
-        if issue:
-            plan["chart_warning"] = issue + " 本次保留可编辑的图形和文字，无内嵌工作簿。"
-            print(plan["chart_warning"], file=sys.stderr, flush=True)
-    with staged_output(args.out_dir) as run:
-        # A measured line wrap in one layout must not change the others.
-        out = run.stage
-        options = dict(template=template, media=media) if template else {}
-        plan["checks"] = [build(out/key if args.compare else out, key,
-                                deepcopy(plan) if args.compare else plan, brand, **options)
-                          for key in plan["themes"]]
-        if args.compare:
-            comparison(out, plan)
-        (out/"plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf8")
-    out = run.path
+    from _deck_project import from_plan, portable
+    from _project_render import run as render_project
+    doc=from_plan(plan,media,brand=brand,template=template)
+    if args.size_preset:
+        doc["intent"]["size_preset"]=args.size_preset
+    # Render the serialized project, including its portable media bindings. Only
+    # the complete, verified delivery is published by staged_output.
+    args.out_dir.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=args.out_dir.parent,prefix=".otto-source-") as temp:
+        root=Path(temp)
+        portable(doc,plan,root,media,brand)
+        result=render_project(root/"deck.json",args.out_dir,preview=args.preview_only,compare=args.compare,
+                              themes=plan["themes"],build=build,require_browser=False,
+                              no_browser=args.no_browser,install_charts=args.install_charts)
+    out=Path(result["out_dir"])
     if args.remember:
         # Parse only the preference part of the request, never the document text.
         requested = preference_text(args.brief)
@@ -894,19 +1113,25 @@ def main(argv=None):
         if args.brand:
             defaults["brand"] = str(args.brand.resolve())
         remember(defaults)
+    if args.json:
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+        return
     print(out / ("compare.html" if args.compare else "index.html"))
     if plan["scaffold"]:
         print("提纲草稿，正文待补充")
-    for check in plan["checks"]:
-        for warning in check["warnings"]:
-            if warning != plan.get("chart_warning"):
-                print(check["theme"], warning)
+    for warning in result["warnings"]:
+        print(warning)
     if args.demo:
         if not args.compare:
             print(out / "slides.pptx")
         print(f"已检查 {len(plan['pages'])} 页 · 原生表格 {sum(p['layout']=='table' for p in plan['pages'])} 张"
-              f" · 已核对图表数据 {plan['checks'][0]['verified_values']} 个")
+              f" · 已核对图表数据 {result['checks'][0]['verified_values']} 个")
 
 
 if __name__ == "__main__":
-    main()
+    import _runtime_utils as ru
+    ru.configure_utf8_stdio()
+    try:
+        main()
+    except (ValueError, OSError, ImportError, RuntimeError) as exc:
+        raise SystemExit(f"生成失败。{exc}") from None

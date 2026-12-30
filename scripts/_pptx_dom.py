@@ -178,9 +178,14 @@ EXTRACT_JS = r"""
     const raw = node.data;
     if (!raw.trim() || !el || el.closest('svg,table,script,style,template,noscript,aside.notes') || !visible(el)) continue;
     const heading = el.closest(headingSelector);
-    if (groupMode === 'block') {
-      const semBlk = el.closest(semanticBlockSel);
-      if (semBlk && groupedBlocks.has(semBlk)) continue;
+    const semBlk = el.closest(semanticBlockSel);
+    if (semBlk && groupedBlocks.has(semBlk)) continue;
+    const atom = semBlk || el;
+    const precise = el.closest('[data-text-grouping="line"],[data-morph-id],[data-chart-group],[data-data-bound="true"]')
+      || atom.querySelector('[data-text-grouping="line"],[data-morph-id],[data-chart-group],[data-data-bound="true"]')
+      || /^[+−-]?\d[\d,.]*(?:\s*[%％a-zA-Z元万亿天秒]+)?$/.test(atom.textContent.trim());
+    const asBlock = groupMode === 'block' || (groupMode === 'auto' && !precise);
+    if (asBlock) {
       if (semBlk && canGroupBlock(semBlk)) {
         groupedBlocks.add(semBlk);
         if (!primaryHeading && heading) primaryHeading = heading;
@@ -208,7 +213,7 @@ EXTRACT_JS = r"""
       const item = {...b, kind: 'text', text: chunk.trim().replace(/\s+/gu, ' '), fs: parseFloat(cs.fontSize),
                     bold: Number(cs.fontWeight) >= 650, css_color: cs.color, opacity: effOpacity(el),
                     latin_font: cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, ''),
-                    morph_id: '', is_title: isHeading && !title.length, single_line: groupMode !== 'block' || cs.whiteSpace === 'nowrap'};
+                    morph_id: '', is_title: isHeading && !title.length, single_line: !asBlock || cs.whiteSpace === 'nowrap'};
       lines.push(item);
       for (let p = el; p; p = p.parentElement) {
         const aIdx = anchorIndex.get(p);
@@ -219,7 +224,7 @@ EXTRACT_JS = r"""
         if (p === active) break;
       }
     };
-    if (groupMode === 'block' || rects.length === 1 || cs.whiteSpace === 'nowrap') {
+    if (asBlock || rects.length === 1 || cs.whiteSpace === 'nowrap') {
       add(0, raw.length);
       continue;
     }

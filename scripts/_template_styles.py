@@ -95,13 +95,16 @@ def _image(file):
         from PIL import Image, ImageOps
     except ImportError as e:
         raise ValueError("从截图提取样式需要 Pillow") from e
-    with Image.open(file) as im:
-        if im.format not in ("PNG","JPEG","WEBP") or im.width*im.height>32_000_000:
-            raise ValueError("仅支持不超过 3200 万像素的 PNG、JPEG、WebP")
-        thumb = ImageOps.exif_transpose(im).convert("RGBA")
-        thumb.thumbnail((240,160))
-        base = Image.new("RGB",thumb.size,"white")
-        base.paste(thumb,mask=thumb.getchannel("A"))
+    try:
+        with Image.open(file) as im:
+            if im.format not in ("PNG","JPEG","WEBP") or im.width*im.height>32_000_000:
+                raise ValueError("仅支持不超过 3200 万像素的 PNG、JPEG、WebP")
+            thumb = ImageOps.exif_transpose(im).convert("RGBA")
+            thumb.thumbnail((240,160))
+            base = Image.new("RGB",thumb.size,"white")
+            base.paste(thumb,mask=thumb.getchannel("A"))
+    except (OSError, Image.DecompressionBombError) as e:
+        raise ValueError("参考图无法读取或超过 3200 万像素") from e
     sample = base.quantize(colors=12).convert("RGB")
     w,h = sample.size
     colors = sorted(sample.getcolors(),reverse=True)
@@ -124,15 +127,15 @@ def _image(file):
 
 def _pptx(file):
     from _edition_timing import NS
+    from _pptx_parts import safe_zip_read
     backgrounds,marks,fonts,texts,aligns,photos = (Counter() for _ in range(6))
     with ZipFile(file) as z:
         names = z.namelist()
         if len(names)>16000:
             raise ValueError("参考文件过大")
+        total_state = [0]
         def xml(name):
-            if z.getinfo(name).file_size>4_000_000:
-                raise ValueError("单页结构过大，请另存为精简参考稿")
-            raw = z.read(name)
+            raw = safe_zip_read(z, name, part_limit=4_000_000, total_state=total_state, total_limit=64_000_000)
             if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper() or b"\0" in raw:
                 raise ValueError("不支持此 XML 格式")
             return ET.fromstring(raw)
@@ -166,8 +169,8 @@ def _pptx(file):
                     marks[color] += 1
             for run in page.findall(".//a:rPr",NS):
                 for face in run.findall("a:ea",NS) or run.findall("a:latin",NS):
-                    name = face.get("typeface","")
-                    if re.fullmatch(r"[\w .-]{1,46}",name):
+                    name = (face.get("typeface","") or "").strip()
+                    if name and re.fullmatch(r"[\w .-]{1,46}",name):
                         fonts[name] += 1
                 for fill in run.findall("a:solidFill",NS):
                     if color:=solid(fill):
@@ -175,8 +178,13 @@ def _pptx(file):
             aligns.update(x.get("algn","l") for x in page.findall(".//a:pPr",NS))
             for x in page.findall(".//p:pic/p:spPr/a:xfrm",NS):
                 off,ext=x.find("a:off",NS),x.find("a:ext",NS)
-                if off is not None and ext is not None and 1500000<int(ext.get("cx",0))<9500000:
-                    photos["right" if int(off.get("x",0))>4000000 else "left"]+=1
+                if off is not None and ext is not None:
+                    try:
+                        cx_v, x_v = int(ext.get("cx",0)), int(off.get("x",0))
+                    except ValueError:
+                        continue
+                    if 1500000<cx_v<9500000:
+                        photos["right" if x_v>4000000 else "left"]+=1
     def common(c,default=None):
         return c.most_common(1)[0][0] if c else default
     bg = common(backgrounds,scheme.get("lt1","#FFFFFF"))
@@ -187,8 +195,9 @@ def _pptx(file):
         result["theme"]="keynote"
     if common(photos):
         result["photo"]=common(photos)
-    if common(fonts) and re.fullmatch(r"[\w .-]{1,46}",common(fonts)):
-        result["font"]=common(fonts)
+    top_font = (common(fonts) or "").strip()
+    if top_font and re.fullmatch(r"[\w .-]{1,46}",top_font):
+        result["font"]=top_font
     return result
 
 

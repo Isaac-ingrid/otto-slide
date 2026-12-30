@@ -106,10 +106,67 @@
         if (!slideEl || !slideEl.querySelectorAll) return [];
         return Array.from(slideEl.querySelectorAll(EDITABLE_SEL)).filter((el) => {{
           if (el.closest('svg, script, style, template, noscript, aside.notes, .slide-header')) return false;
-          if (el.querySelector('div, table, ul, ol, svg')) return false;
+          if (el.querySelector('div, table, ul, ol, svg') || el.closest('[data-data-bound="true"],[data-proof-locked]')) return false;
+          if (slideEl.dataset.pageId && !el.dataset.fieldId) return false;
           return true;
         }});
       }}
+
+      function readProofText(el) {{
+        return (el.textContent || '').replace(/\r\n?/g, '\n').trim();
+      }}
+      function proofreadPatch() {{
+        const changes=[];
+        slides.forEach(s=>{{
+          const byField=new Map();
+          s.querySelectorAll('[data-field-id][data-proof-orig]').forEach(el=>{{
+            if(el.closest('[data-data-bound],[data-proof-locked]') || el.textContent===el.dataset.proofOrig)return;
+            const {{fieldId:field,fieldBefore:before,fieldStart,fieldEnd}}=el.dataset;
+            if(before===undefined)return;
+            if(!byField.has(field))byField.set(field,{{before,parts:[]}});
+            byField.get(field).parts.push([Number(fieldStart||0),Number(fieldEnd||Array.from(before).length),readProofText(el)]);
+          }});
+          byField.forEach(({{before,parts}},field)=>{{
+            const chars=Array.from(before);
+            parts.sort((a,b)=>b[0]-a[0]).forEach(([start,end,after])=>chars.splice(start,end-start,after));
+            changes.push({{page_id:s.dataset.pageId,field,before,after:chars.join('')}});
+          }});
+        }});
+        return {{project_id:slides[0]?.dataset.projectId,changes}};
+      }}
+      const proofTip=document.getElementById('deck-proof-tip');
+      document.getElementById('deck-proof-patch').onclick=()=>{{
+        const patch=proofreadPatch();
+        if(!patch.changes.length){{proofTip.textContent='没有可回写字段。独立 HTML 请导出副本。';return}}
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(patch,null,2)],{{type:'application/json'}}));
+        link.download='proofread-patch.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      }};
+      stage.addEventListener('click',e=>{{
+        if(editMode && e.target.closest('[data-data-bound]'))proofTip.textContent='此处绑定数据，请修改数据源后重新导出。';
+      }});
+      stage.addEventListener('paste',e=>{{
+        if(editMode && e.target.closest('[contenteditable]')){{
+          e.preventDefault(); document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));
+        }}
+      }});
+      document.querySelectorAll('[data-dialog-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+      const help=document.getElementById('deck-help'),reader=document.getElementById('deck-reader');
+      document.getElementById('deck-help-btn').onclick=()=>help.showModal();
+      document.getElementById('deck-read-open').onclick=()=>{{
+        help.close();
+        const article=reader.querySelector('article'); article.replaceChildren();
+        slides.forEach((s,i)=>{{
+          const h=document.createElement('h2');h.textContent='第 '+(i+1)+' 页';article.append(h);
+          s.querySelectorAll('h1,h2,h3,p,li,tr,svg text,figcaption').forEach(el=>{{
+            if(el.closest('aside,.slide-header') || el.parentElement.closest('li,tr'))return;
+            const p=document.createElement('p');
+            p.textContent=el.matches('tr')?[...el.cells].map(c=>c.textContent).join('　'):el.textContent;
+            article.append(p);
+          }});
+        }});
+        reader.showModal();reader.scrollTop=0;
+      }};
 
       function countEditedNodes() {{
         let changed = 0;
@@ -147,7 +204,7 @@
       }}
 
       function toggleEditMode(force) {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
+        if (document.body.classList.contains('capture-mode')) return false;
         if (presenterMode || overviewOpen || lightboxOpen || blackoutOpen) {{
           if (force !== false) return false;
         }}
@@ -171,14 +228,18 @@
         const clone = document.documentElement.cloneNode(true);
         clone.querySelectorAll('canvas.trail-surface').forEach(el => el.remove());
         clone.removeAttribute('style');
+        clone.querySelectorAll('[data-count-final]').forEach((el) => {{
+          const orig = el.getAttribute('data-proof-orig');
+          const edited = orig !== null && (el.textContent || '') !== orig;
+          if (!edited) {{
+            el.textContent = el.getAttribute('data-count-final') || el.textContent;
+          }}
+          el.removeAttribute('data-count-final');
+        }});
         clone.querySelectorAll('[contenteditable], [spellcheck], [data-proof-orig]').forEach((el) => {{
           el.removeAttribute('contenteditable');
           el.removeAttribute('spellcheck');
           el.removeAttribute('data-proof-orig');
-        }});
-        clone.querySelectorAll('[data-count-final]').forEach((el) => {{
-          el.textContent = el.getAttribute('data-count-final') || el.textContent;
-          el.removeAttribute('data-count-final');
         }});
         clone.querySelectorAll('[data-pulse-dot]').forEach((dot) => {{
           restorePulseDot(dot);
@@ -192,10 +253,12 @@
           sig.style.clipPath = '';
           if (!sig.getAttribute('style')) sig.removeAttribute('style');
         }});
+        clone.querySelectorAll('dialog').forEach(el=>el.removeAttribute('open'));
+        clone.querySelector('#deck-reader article')?.replaceChildren();
         const cBody = clone.querySelector('body');
         if (cBody) {{
           cBody.removeAttribute('style');
-          cBody.classList.remove('edit-mode', 'capture-mode', 'presenter-mode');
+          cBody.classList.remove('edit-mode', 'capture-mode', 'presenter-mode', 'stage-embed');
           cBody.className = cBody.className.replace(/\bhas-webgl-\S+/g, '').replace(/\s{{2,}}/g, ' ').trim();
           if (!cBody.className) cBody.removeAttribute('class');
           const firstSlide = clone.querySelector('#deck-stage > .slide');
@@ -336,12 +399,13 @@
           blackout: blackoutOpen,
         }}, extra || {{}});
         if (syncChannel) {{ try {{ syncChannel.postMessage(msg); }} catch (_e) {{}} }}
-        if (presenterPopup && !presenterPopup.closed) {{ try {{ presenterPopup.postMessage(msg, '*'); }} catch (_e) {{}} }}
-        if (window.opener && !window.opener.closed) {{ try {{ window.opener.postMessage(msg, '*'); }} catch (_e) {{}} }}
+        const targetOrigin = (window.location && window.location.origin && window.location.origin !== 'null') ? window.location.origin : '*';
+        if (presenterPopup && !presenterPopup.closed) {{ try {{ presenterPopup.postMessage(msg, targetOrigin); }} catch (_e) {{}} }}
+        if (window.opener && !window.opener.closed) {{ try {{ window.opener.postMessage(msg, targetOrigin); }} catch (_e) {{}} }}
       }}
 
       function toggleBlackout(force, fromSync) {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return false;
         if (editMode) toggleEditMode(false);
         blackoutOpen = typeof force === 'boolean' ? force : !blackoutOpen;
         if (blackoutEl) {{
@@ -355,7 +419,7 @@
 
       function openLightbox(targetEl) {{
         if (!targetEl || !lightboxEl || !lightboxContent) return false;
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed') || presenterMode || editMode) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed') || presenterMode || editMode) return false;
         const active = slides[currentIndex];
         lightboxContent.innerHTML = '';
         if (active) {{
@@ -422,7 +486,7 @@
       }}
 
       function openPresenter() {{
-        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('deck-embed')) return false;
+        if (document.body.classList.contains('capture-mode') || document.body.classList.contains('stage-embed')) return false;
         if (editMode) toggleEditMode(false);
         if (presenterMode) return true;
         let targetUrl = '?presenter=1';

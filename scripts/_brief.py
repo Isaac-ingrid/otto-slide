@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 from _asset_root import ASSETS
 import re
+from _project_store import digest
 from itertools import groupby
 import unicodedata
 
 from _annual_styles import STYLES
 from _motion_preferences import MOTIONS, TRANSITIONS, playback_settings, preference_text, split_brief
+import _relations as relations
 from _source_tables import is_row,parse_rows,verify_source_tables
 from _editorial import cadence_plan, extract, overview, plain_outline
 
@@ -83,14 +85,14 @@ def units(text):
 
 
 DATE = r"(?:(?:\d{4}\s*年\s*)?\d{1,2}\s*月\s*\d{1,2}\s*[日号]|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})"
-NUMBER = r"[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:个百分点|万元|亿元|小时|[%％元年月日天家人次万亿件份]))?"
-ATOM = re.compile(rf"(?:{DATE})(?:前|起|止)?|(?:{NUMBER})")
+NUMBER = r"[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:个百分点|万元|亿元|小时|分钟|毫秒|秒|个月|[a-zA-Zμ]+|[%％元年月日天家人次万亿件份]))?"
+ATOM = re.compile(rf"(?:{DATE})(?:前|起|止)?|(?:{NUMBER})|[A-Za-z][A-Za-z0-9_./:+-]*")
 ACTION = re.compile(rf"，(?=\s*(?:{DATE})(?:前|起|止|由|完成|提交|召开|启动|发布|确认|复核))")
 
 
 def split_line(line, limit, *, prose=False):
     while units(line[:limit*2+2]) > limit:
-        end = next(i for i in range(1, len(line)+1) if units(line[:i]) > limit)
+        end = max(1, next(i for i in range(1, len(line)+1) if units(line[:i]) > limit)-1)
         cut = max((i+1 for i, c in enumerate(line[:end]) if c in "。！？；，、 "), default=0)
         if prose:
             stop = max((i+1 for i,c in enumerate(line[:end]) if c in "。！？；"),default=0)
@@ -116,7 +118,8 @@ def split_line(line, limit, *, prose=False):
                 break
         yield line[:cut]
         line = line[cut:]
-    yield line
+    if line:
+        yield line
 
 
 def blocks(sections,images=()):
@@ -171,7 +174,7 @@ def table_pages(rows, cap):
         multi = any(units(c)>w for row in columns for c,w in zip(row,limits))
         records = []
         for row in columns[1:]:
-            pieces = [list(split_line(c, 2*w-2)) for c,w in zip(row,limits)]
+            pieces = [list(split_line(c, 2*w-2)) or [""] for c,w in zip(row,limits)]
             for i in range(max(map(len,pieces))):
                 records.append([part[i] if i<len(part) else (part[0] if j==0 and len(part)==1 else "")
                                 for j,part in enumerate(pieces)])
@@ -203,6 +206,8 @@ def paginate(brief, content, plan, images=None):
     from _chart_requests import ChartRequests
     requests = ChartRequests(re.split(r"(?:原文|素材|原始数据|以下数据|材料)[：:]", brief, maxsplit=1)[0])
     images = images or {}
+    if "![" in brief or any("![" in s and s.strip() not in images for s in content.splitlines()):
+        raise ValueError("未绑定的 Markdown 配图。请用 --content 指定图片所在目录的大纲，并核对相对路径。")
     content = plain_outline(content)
     title, intro, sections = "", [], []
     for line in outline_lines(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]","",content)):
@@ -218,7 +223,7 @@ def paginate(brief, content, plan, images=None):
         elif line.startswith("## "):
             sections.append((line[3:].strip(), []))
         else:
-            (sections[-1][1] if sections else intro).append(re.sub(r"^[-*]\s+", "", line))
+            (sections[-1][1] if sections else intro).append(line)
     if not title:
         named = re.search("《([^》]+)》", brief)
         title = named[1] if named else plan["scene"]
@@ -229,7 +234,7 @@ def paginate(brief, content, plan, images=None):
         fact = split_brief(brief)
         if len(fact) == 2 and fact[1].strip():
             intro = [s.strip() for s in re.split(r"(?<=[。；])", fact[1]) if s.strip()]
-    subtitle = intro.pop(0) if sections and intro and not intro[0].startswith("|") and units(intro[0]) <= 38 else ""
+    subtitle = intro.pop(0) if sections and intro and not intro[0].startswith(("|", "- ", "* ")) and units(intro[0]) <= 38 else ""
     if intro:
         sections.insert(0, ("要点", intro))
     scaffold = not sections
@@ -239,6 +244,9 @@ def paginate(brief, content, plan, images=None):
     pages = [dict(layout="cover", title=title, lines=[subtitle] if subtitle else [])]
     cap = DENSITIES[plan["density"]]
     for heading, body in blocks(sections,images):
+        listed = any(re.match(r"^[-*]\s+", s) for s in body)
+        if listed:
+            body = [re.sub(r"^[-*]\s+", "", s) for s in body]
         if units(heading)>50:
             heading, *rest = split_line(heading, 44)
             if any(map(is_row,body)):
@@ -249,18 +257,24 @@ def paginate(brief, content, plan, images=None):
         if body and body[0] in images:
             marker, *body = body
             lines = [part for line in body for part in split_line(line, 40)]
-            pages.append(dict(layout="photo",title=heading,lines=lines[:3],image=images[marker]))
+            pages.append(dict(layout="photo",title=heading,lines=lines[:3],image=images[marker],image_marker=digest(marker)))
             body = lines[3:]
             if not body:
                 continue
         note = ""
-        if len(body) > 1 and units(body[0]) <= 55:
+        if len(body) > 1 and units(body[0]) <= 55 and not relations.ordered(body):
             rest = body[1:]
             lead = not re.search(r"[：:|]", body[0])
             before_table = not body[0].startswith("|") and all(s.startswith("|") for s in rest)
             before_pairs = lead and len(rest)>=2 and all(re.match(r"^[^：:]{1,12}[：:]", s) for s in rest)
             if body[0].startswith("> ") or before_table or before_pairs:
                 note, body = body[0].removeprefix("> "), rest
+        sequence=relations.ordered(body)
+        if sequence:
+            mode,nodes=sequence
+            for i,group in enumerate(balanced(nodes,6)):
+                pages.append(dict(layout=mode,title=heading+("（续）" if i else ""),lines=group,note=note,ordered=True))
+            continue
         table = bool(body) and all(s.startswith("|") and s.endswith("|") for s in body)
         if table:
             rows = parse_rows(body)
@@ -271,39 +285,48 @@ def paginate(brief, content, plan, images=None):
             for index,row in enumerate(rows,1):
                 if len(row)!=len(rows[0]):
                     raise ValueError(f"「{heading}」表格第 {index} 行有 {len(row)} 列，表头有 {len(rows[0])} 列，请检查分隔符")
-            from _quick_charts import chart_kind, simple_chart, chart_caption
-            chart = chart_kind(rows) if note and units(heading)<=23 and sum(max(map(units,col)) for col in zip(*rows))<=43 else None
-            reason=[]
-            wanted = requests.for_table(len(pages)+1, heading, rows)
-            if (plan.get("auto_charts") or wanted) and chart in ("trend","comparison") and not simple_chart(rows):
+            from _quick_charts import chart_kind, simple_chart
+            intent=plan.get("intent",{})
+            explicit=intent.get("table_strategy") in ("summary","summary_appendix") or intent.get("summary_appendix")
+            wanted=requests.for_table(len(pages)+1, heading, rows)
+            automatic=plan.get("auto_charts",True) and not explicit and units(heading)<=30
+            chart=chart_kind(rows) if (automatic or wanted) and wanted!="table" else None
+            if wanted=="table":
                 chart=None
-            if wanted and wanted != chart:
-                chart = None
-            if not chart and wanted != "table" and (wanted or plan.get("auto_charts")) and units(heading)<=30:
-                kind = simple_chart(rows, prefer_line=wanted=="trend")
-                if wanted == "comparison" and kind == "trend":
-                    kind = "comparison"
-                if wanted and wanted != kind:
-                    kind = None
-                if kind:
-                    pages.append(dict(layout=kind,title=heading,lines=rows,note=note or chart_caption(rows),automatic=True,original_note=note))
-                    continue
-                if 4<=len(rows)<=7 and 2<=len(rows[0])<=3 and any(re.search(r"\d",r[-1]) for r in rows[1:]):
-                    reason=["指标、顺序或标签不适合直接制图，保留明细表"]
+            elif wanted and chart!=wanted:
+                if wanted=="comparison" and chart=="trend":
+                    chart="comparison"
+                elif wanted=="trend":
+                    kind=simple_chart(rows, automatic=True, prefer_line=True)
+                    chart=kind if kind=="trend" else None
+                else:
+                    chart=None
+            reason=[]
+            if chart and chart!="bridge":
+                pages.append(dict(layout=chart,title=heading,lines=rows,note=note,automatic=True,original_note=note))
+                continue
+            if automatic and not chart and 4<=len(rows)<=13 and 2<=len(rows[0])<=4 and any(re.search(r"\d",r[-1]) for r in rows[1:]):
+                reason=["指标、顺序或标签不适合直接制图，保留明细表"]
             if not chart:
                 parts = list(table_pages(rows,cap))
-                stats = overview(rows) if len(parts)>=3 else None
+                compact=relations.compact_table(rows,parts,plan.get("intent",{}))
+                if compact:
+                    ref=f"table-{len(pages)}"
+                    pages.append(dict(relations.summary(heading,rows,note),summary_rows=rows,summary_ref=ref))
+                stats = overview(rows) if not compact and len(parts)>=3 else None
                 if stats:
                     pages.append(dict(layout="overview",title=heading,lines=stats,note=note))
                 for i,(group,limits,band) in enumerate(parts,1):
                     suffix = f"（{i}/{len(parts)}）" if len(parts)>1 else ""
                     pages.append(dict(layout="table",title=heading+suffix,lines=group,note=note,
                                       limits=limits,columns=band,fixes=reason.copy()))
+                    if compact:
+                        pages[-1].update(role="appendix",summary_ref=ref,table_slice=dict(index=i-1,cap=cap))
                 continue
             groups = [rows]
-        elif any(units(line)>38 for line in body) or (
+        elif not listed and (any(units(line)>38 for line in body) or (
                 len(body)>=4 and all(line.endswith(("。","？","！")) for line in body)
-                and sum(map(units,body))>100):
+                and sum(map(units,body))>100)):
             if len(body)>1 and all(line.endswith(("。","？","！")) for line in body):
                 # Keep the original line boundaries in the notes when pasting hard-wrapped prose.
                 body=["\n".join(body)]
@@ -321,11 +344,14 @@ def paginate(brief, content, plan, images=None):
             continue
         else:
             items=[part.strip() for s in body for part in (ACTION.split(s) if len(re.findall(DATE,s))>1 else [s])]
-            lines = [chunk for s in items for chunk in split_line(s, 38 if re.match(r"^[^：:]{1,10}[：:]", s) else 32)]
-            groups = list(balanced(lines,cap))
+            # Physical line breaks belong to the renderer, never to the numbered list.
+            lines = [item for item in items if item]
+            longest = max(map(units, lines), default=0)
+            row_cap = min(cap, 1 if longest > 100 else 2 if longest > 66 else 3 if longest > 38 else cap)
+            groups = list(balanced(lines,row_cap))
         for i, group in enumerate(groups):
             layout = (chart or "table") if table else "rows"
-            if not table and len(group) <= 1:
+            if not table and len(group) <= 1 and not (listed and group):
                 layout = "focus"
                 if re.fullmatch(r".{1,18}\s+[+−-]?[0-9.,]+%", heading):
                     layout = "metric"
@@ -337,13 +363,13 @@ def paginate(brief, content, plan, images=None):
                 layout = "columns" if pages[-1]["layout"] != "columns" else "rows"
             if not table and 2 <= len(group) <= 4:
                 pairs = [re.fullmatch(r"([^：:]{1,12})[：:]\s*([^：:]+)", line) for line in group]
-                if all(pairs) and units(heading) <= 21:
+                if all(pairs) and units(heading) <= 21 and max(map(units, group)) <= 38:
                     values = [re.fullmatch(r"[+]?((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.\d+)?)\s*(万元|元|%|家|天|人|件|万)?", m[2]) for m in pairs]
                     if all(values) and len({m[2] for m in values}) == 1 and all(units(m[2]) <= 10 for m in pairs):
                         layout = "bars"
                     else:
                         layout = "ledger"
-            if layout == "ledger" and len(group)==3 and re.search(r"从\s*\d+\s*天缩短至\s*\d+\s*天$", heading):
+            if layout == "ledger" and relations.is_process(heading,group):
                 layout = "process"
             if layout == "ledger" and len(group) == 2 and all(re.match(r"^\d+\s*月\s*\d+\s*日[：:]", item) for item in group):
                 layout = "timeline"
@@ -357,12 +383,13 @@ def paginate(brief, content, plan, images=None):
             a.update(layout="paired", second=b["title"], lines=a["lines"]+b["lines"])
             pages.pop(j+1)
         j += 1
+    plan["source_tables"]=verify_source_tables(sections,pages)
+    pages.sort(key=lambda p:p.get("role")=="appendix")
     review_pages(pages,units)
     cadence_plan(pages)
     if plan.get("style") == "创意":
         spreads = (p for p in pages if p["layout"] in ("ledger","columns","rows","process"))
         for i, page in enumerate(spreads):
             page["creative_spread"] = i
-    plan["source_tables"]=verify_source_tables(sections,pages)
     plan["request_warnings"] = list(requests.warnings(pages))
     return pages, scaffold

@@ -14,6 +14,8 @@ from _pptx_ooxml import EMU_PER_PX, px_sz_hundredths
 
 def table_bounds(page,key):
     """Reserve a commentary column only when the cells fit without smaller body type."""
+    if page.get("evidence_kind")=="table":
+        return 128,337,990,"evidence"
     top = 380 if page.get("note") else 320
     if key not in DIRECTIONS or page.get("alternate") or page.get("limits") or page.get("compact"):
         return 128,top,1664,"full"
@@ -70,11 +72,11 @@ def table_spec(page, theme, key):
     cols = list(zip(*rows))
     measure = page.get("limits") or [max(4, max(map(units, col))) for col in cols]
     _,top,width,kind=table_bounds(page,key)
-    size = min(30 if page.get("limits") else 40, int((width-48*len(cols))/sum(measure)))
+    size = max(14, min(30 if page.get("limits") else 40, int((width-48*len(cols))/max(1,sum(measure)))))
     weights = [v*size+48 for v in measure]
-    widths = [round(w+(width-sum(weights))/len(cols)) for w in weights]
+    widths = [max(24, round(w+(width-sum(weights))/len(cols))) for w in weights]
     widths[-1] += width-sum(widths)
-    height = min(151 if len(rows)<=4 else 132, (932-top)//len(rows))
+    height = max(24, min(151 if len(rows)<=4 else 132, (932-top)//len(rows)))
     if kind in ("left","right"):
         height=min(162,680//len(rows))
     if page.get("alternate"):
@@ -82,6 +84,8 @@ def table_spec(page, theme, key):
             height=min(height,114)
             top+=(932-top-height*len(rows))//2
         key="swiss" if key=="consult" else "consult"
+    if kind=="evidence":
+        top,height=337,min(116,500//len(rows))
     styles = []
     for i, row in enumerate(rows):
         cells = []
@@ -177,6 +181,8 @@ def native_table(data, page, theme, key):
             pr.attrib.update(marL=str(round(22*EMU_PER_PX)), marR=str(round(22*EMU_PER_PX)))
             for c in pr.iter(a+"srgbClr"):
                 c.set("val", theme["rule"][1:])
-            pr.remove(pr.find(a+"noFill"))
+            no_fill = pr.find(a+"noFill")
+            if no_fill is not None:
+                pr.remove(no_fill)
             ET.SubElement(ET.SubElement(pr, a+"solidFill"), a+"srgbClr", val=fill[1:])
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
