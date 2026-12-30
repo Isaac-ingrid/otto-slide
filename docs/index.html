@@ -1,161 +1,1499 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f9f7f1">
-<title>otto-slide · 安装指南和三页 PPT 示例</title>
-<meta name="description" content="用书店的销售数据做一份中文汇报，生成离线 HTML 和可编辑的 PPTX。轻量包只有 1.58 MiB。">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090F1A">
+<title>otto-slide · 把中文大纲，做成可编辑的 PPT</title>
+<meta name="description" content="从工作汇报到产品发布，任选 19 套真实设计。导出保留原生图表与内嵌工作簿的可编辑 PPTX、离线 HTML 演示舞台与本地 Studio 工作台。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="otto-slide · 把中文大纲，做成可编辑的 PPT">
+<meta property="og:description" content="19 套真实视觉、商务与创意演示设计。图表能改数字，表格能改内容，还能离线演示。">
+<meta property="og:image" content="showcase/themes/ice-fog-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f9f7f1;color:#222821;font:16px/1.68 system-ui,"Microsoft YaHei",sans-serif;--green:#075d4f;--red:#a03d22;--rule:#d9dbd1}
-body,button{font-family:system-ui,"Microsoft YaHei",sans-serif}a{color:var(--green);text-underline-offset:4px}main,header,footer{width:min(1050px,90%);margin:auto}
-header,footer,.bar,.tabs,.actions,.between{display:flex;align-items:center;justify-content:space-between;gap:14px}
-header{padding:20px 0;border-bottom:1px solid var(--rule);font-size:14px}.logo{font-size:21px;letter-spacing:-.7px;display:flex;align-items:center;gap:8px}.logo svg{width:26px;color:var(--red)}
-.intro{display:grid;grid-template-columns:.89fr 1.11fr;gap:6%;align-items:center;padding:58px 0}
-h1,h2,p{margin:0}h1{font:700 clamp(36px,4.2vw,59px)/1.24 "Songti SC",STSong,SimSun,serif;letter-spacing:-.04em;margin:14px 0 18px}
-.eyebrow,.num{font:bold 13px/1.4 ui-monospace,monospace;color:var(--red);letter-spacing:1px}.lead{max-width:34em;color:#52584f}
-.btn,button{border:0;cursor:pointer;font-size:15px;font-weight:650;display:inline-block;line-height:1.4;padding:13px 18px;background:var(--green);color:white;border-radius:6px;text-decoration:none;text-align:center}
-[hidden]{display:none!important}button:disabled{opacity:.64;cursor:wait}.btn:hover,button:hover{background:#04483e}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #c96c37;outline-offset:3px}
-.actions{justify-content:flex-start;margin-top:22px;flex-wrap:wrap}.note,small,footer{font-size:14px;color:#5f625b}.note{margin-top:10px}.phone{display:none}
-.deck{min-width:0}.paper{aspect-ratio:16/9;background:white;position:relative;box-shadow:0 15px 36px #3a372915,0 1px 5px #3a37290c;overflow:hidden;container-type:inline-size;color:#153047}
-.slide{padding:6%;position:absolute;inset:0;font-size:2.45cqw;line-height:1.45}
-.slide b{display:block;font-size:4.45cqw;margin-bottom:4cqw;letter-spacing:-.025em}
-.slide small{font:bold 1.9cqw/1.4 system-ui;display:block;border-bottom:1px solid #c8d3d3;padding-bottom:1.4cqw;margin-bottom:2.8cqw;color:#23435b}
-.slide small span{float:right}.slide svg{width:62%;vertical-align:middle;overflow:visible}
-.stat{display:inline-grid;vertical-align:middle;background:#e7f3f0;padding:3cqw;width:32%;margin-left:4%;font-size:2.5cqw}.stat strong{font-size:8cqw;color:#04786b}
-.tabs{justify-content:center;margin-top:15px;gap:6px}.tabs button{background:none;color:#666b61;font-size:14px;padding:7px 12px;border-radius:4px}
-.tabs button[aria-pressed=true]{background:#e1eae3;color:#075d4f}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:1.25cqw}td:first-child,th:first-child{text-align:left}th{background:#153047;color:white}tr:nth-child(odd){background:#f1f4f4}
-.step{display:grid;grid-template-columns:26% 1fr;gap:4%;padding:36px 0;border-top:1px solid var(--rule)}.step>div{min-width:0}h2{font-size:25px;letter-spacing:-.04em;margin:5px 0 0}
-code,pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font:14px/1.55 ui-monospace,Consolas,monospace}
-.bar{background:#eeefe8;padding:11px 12px 11px 16px;border-radius:7px;margin:15px 0;gap:12px}.bar button{flex:none;font-size:14px;padding:10px 13px}summary{cursor:pointer;color:var(--green);font-weight:600;padding:10px 0}details{margin-top:9px;border-top:1px solid var(--rule)}details p{margin:6px 0 12px}
-blockquote{margin:15px 0;background:white;border-left:3px solid #bd693e;padding:18px 22px;white-space:pre-line;font-size:15px}
-footer{border-top:1px solid var(--rule);padding:24px 0 40px;flex-wrap:wrap}
-#msg{background:#143d33;color:white;font-size:14px;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;border-radius:7px;padding:10px 18px;z-index:2}#msg:empty{display:none}
-@media(max-width:760px){header{padding:12px 0}.intro,.step{grid-template-columns:1fr;gap:18px;padding:25px 0}.intro{gap:24px}h1{font-size:clamp(29px,8.5vw,40px);margin:9px 0 12px}.wide{display:none}.phone{display:block}.actions{margin-top:15px}.actions .btn{flex:1}.bar{align-items:flex-start;flex-direction:column}.bar button{width:100%}.tabs{margin-top:9px}h2{font-size:23px;margin-top:0}.logo{font-size:19px}blockquote{padding:14px}.step{gap:12px}.note{margin-top:7px}}
+:root{
+  --dark-bg:#080E18;
+  --dark-nav:#080E18;
+  --dark-surface:#101B2D;
+  --dark-surface-2:#152339;
+  --dark-border:rgba(216,232,248,.13);
+  --dark-border-strong:rgba(216,232,248,.24);
+  --dark-ink:#F4F8FC;
+  --dark-muted:#AEC0D4;
+  --dark-faint:#859BB2;
+
+  --bg:#F9FCFE;
+  --mist:#EDF3F7;
+  --surface:#FFFFFF;
+  --surface-2:#F4F8FB;
+  --ink:#102738;
+  --ink-2:#284154;
+  --muted:#476174;
+  --rule:#D7E3EC;
+  --rule-soft:#E6EFF5;
+
+  --accent:#06569B;
+  --accent-hover:#04467F;
+  --accent-bright:#5BB2FA;
+  --accent-soft:#E9F3FB;
+  --teal:#0B6B6B;
+
+  --r-sm:8px;
+  --r-md:12px;
+  --r-lg:18px;
+  --r-pill:999px;
+  --shadow-stage-dark:0 36px 90px -24px rgba(0,0,0,.72),0 10px 28px -10px rgba(0,0,0,.48);
+  --shadow-card:0 2px 6px rgba(16,39,56,.05),0 14px 34px -18px rgba(16,39,56,.14);
+  --shadow-card-hover:0 8px 18px rgba(16,39,56,.08),0 24px 48px -20px rgba(16,39,56,.22);
+  --font-sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SFMono-Regular",Consolas,"Cascadia Mono",monospace;
+  --max-w:1360px;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.68 var(--font-sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+a{color:var(--accent);text-underline-offset:4px}
+img{display:block;max-width:100%}
+[hidden]{display:none!important}
+:focus-visible{outline:2.5px solid var(--accent-bright);outline-offset:3px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.keep{white-space:nowrap}
+.container{width:min(var(--max-w),92%);margin:0 auto}
+
+/* =========================================================
+   STICKY TOP NAVIGATION (Stable solid obsidian tone)
+   ========================================================= */
+.site-nav{position:sticky;top:0;z-index:40;background:rgba(8,14,24,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--dark-border);color:var(--dark-ink)}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;min-block-size:62px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--dark-ink);font-weight:750;font-size:17px;letter-spacing:-.015em;flex:none}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#0C6BC0,#0A8585);color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+.brand-mark svg{width:17px;height:17px}
+.nav-links{display:flex;align-items:center;gap:6px}
+.nav-links a{color:var(--dark-muted);text-decoration:none;font-size:14px;font-weight:550;padding:7px 12px;border-radius:var(--r-pill);transition:color .14s,background .14s;white-space:nowrap}
+.nav-links a:hover{color:#FFFFFF;background:rgba(255,255,255,.08)}
+.nav-cta{display:flex;align-items:center;gap:10px;flex:none}
+
+/* Shared Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-block-size:44px;padding:10px 20px;border-radius:var(--r-pill);border:1px solid var(--rule);background:var(--surface);color:var(--ink);font-size:14.5px;font-weight:650;text-decoration:none;white-space:nowrap;transition:transform .14s,background .14s,border-color .14s,box-shadow .14s}
+.btn:hover:not(:disabled){border-color:#98B5CE;background:#FFFFFF;transform:translateY(-1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#FFFFFF;box-shadow:0 4px 12px -4px rgba(6,86,155,.38)}
+.btn.primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.dark-primary{background:#FFFFFF;border-color:#FFFFFF;color:#091828}
+.btn.dark-primary:hover:not(:disabled){background:#E8F2FA;border-color:#E8F2FA}
+.btn.dark-ghost{background:rgba(255,255,255,.06);border-color:var(--dark-border-strong);color:var(--dark-ink)}
+.btn.dark-ghost:hover:not(:disabled){background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.36)}
+.btn.sm{min-block-size:36px;padding:6px 14px;font-size:13.5px}
+.btn.nav-btn{min-block-size:36px;padding:6px 15px;font-size:13.5px}
+
+/* =========================================================
+   ACT 01: MIDNIGHT FLAGSHIP HERO
+   ========================================================= */
+.hero{position:relative;background:var(--dark-bg);color:var(--dark-ink);padding:clamp(34px,5vh,66px) 0 clamp(38px,5.4vh,66px);overflow:hidden;border-bottom:1px solid var(--dark-border)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(920px 540px at 74% 38%,var(--hero-glow,rgba(58,148,224,.20)),transparent 66%),radial-gradient(640px 440px at 14% 84%,rgba(11,135,135,.13),transparent 62%);pointer-events:none;transition:background .35s ease}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:clamp(28px,4vw,60px);align-items:center}
+
+.hero-copy{display:flex;flex-direction:column;gap:18px;min-width:0}
+.act-kicker{font-family:var(--font-mono);font-size:12.5px;font-weight:650;letter-spacing:.06em;color:var(--accent)}
+.hero .act-kicker,.stage-act .act-kicker{color:#7EC5FC}
+.hero h1{margin:0 0 8px;font-size:clamp(36px,3.6vw,56px);line-height:1.12;font-weight:780;letter-spacing:-.02em;color:#FFFFFF}
+.hero-lead{margin:0;font-size:clamp(16px,1.25vw,18.5px);line-height:1.72;color:var(--dark-muted);max-width:30em}
+.hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.hero-facts{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--dark-border);font-size:13.5px;color:var(--dark-muted)}
+.hero-facts span{display:inline-flex;align-items:center;gap:6px}
+.hero-facts b{color:#FFFFFF;font-weight:650}
+.phone-only{display:none}
+
+/* Hero Right Artwork Stage */
+.hero-stage{display:flex;flex-direction:column;gap:14px;min-width:0}
+.stage-card{border-radius:var(--r-lg);overflow:hidden;background:var(--dark-surface);border:1px solid var(--dark-border-strong);box-shadow:var(--shadow-stage-dark)}
+.stage-chrome{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:rgba(14,24,40,.94);border-bottom:1px solid var(--dark-border)}
+.stage-chrome-left{display:flex;align-items:center;gap:10px;min-width:0}
+.stage-dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.stage-title{font-size:13.5px;font-weight:650;color:#FFFFFF;white-space:nowrap}
+.stage-meta{font-family:var(--font-mono);font-size:12px;color:var(--dark-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-seg{display:inline-flex;background:rgba(255,255,255,.08);padding:2px;border-radius:var(--r-pill);gap:2px;flex:none}
+.stage-seg button{border:0;background:transparent;color:var(--dark-muted);font-size:12.5px;font-weight:600;padding:4px 12px;border-radius:var(--r-pill);transition:background .15s,color .15s}
+.stage-seg button.active{background:#FFFFFF;color:#091828}
+.stage-media{aspect-ratio:16/9;width:100%;background:#0A1322;position:relative;overflow:hidden}
+.stage-media img{width:100%;height:100%;object-fit:cover;transition:opacity .18s ease}
+.stage-media img.is-fading{opacity:.25}
+
+.hero-switcher{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.theme-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.theme-pill{display:inline-flex;align-items:center;gap:7px;min-block-size:36px;padding:6px 13px;border-radius:var(--r-pill);border:1px solid var(--dark-border);background:rgba(255,255,255,.04);color:var(--dark-muted);font-size:13px;font-weight:600;transition:background .15s,border-color .15s,color .15s;flex:none;white-space:nowrap}
+.theme-pill:hover{border-color:var(--dark-border-strong);color:#FFFFFF;background:rgba(255,255,255,.09)}
+.theme-pill.active{background:#FFFFFF;color:#091828;border-color:#FFFFFF}
+.theme-pill i{width:9px;height:9px;border-radius:50%;display:block;flex:none;border:1px solid rgba(255,255,255,.32)}
+.theme-pill.active i{border-color:rgba(16,39,56,.25)}
+.hero-all-link{color:#8DCEFF;font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.hero-all-link:hover{color:#FFFFFF;text-decoration:underline}
+
+/* Shared Section Rhythm */
+.act{padding:clamp(64px,8.5vh,108px) 0}
+.act-head{max-width:740px;margin-bottom:clamp(28px,4vh,44px)}
+.act-head.center{margin-left:auto;margin-right:auto;text-align:center}
+.act-head h2{margin:8px 0 14px;font-size:clamp(30px,3.2vw,46px);line-height:1.15;font-weight:760;letter-spacing:-.025em;text-wrap:balance}
+.act-head p{margin:0;font-size:clamp(15.5px,1.2vw,17.5px);line-height:1.72;color:var(--muted);text-wrap:pretty}
+
+/* =========================================================
+   ACT 02: REAL EDITABILITY PROOF (TWO-COLUMN 68% / 32% STAGE)
+   ========================================================= */
+.proof-act{background:var(--bg);border-bottom:1px solid var(--rule)}
+.proof-split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,.78fr);gap:24px;align-items:stretch}
+.proof-frame{border-radius:var(--r-lg);overflow:hidden;background:var(--surface);border:1px solid var(--rule);box-shadow:var(--shadow-card);display:flex;flex-direction:column}
+.proof-chrome{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--surface-2);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.proof-chrome-title{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:650;color:var(--ink)}
+.proof-tag{font-family:var(--font-mono);font-size:12px;padding:2px 10px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent);font-weight:650;white-space:nowrap;flex:none}
+.proof-gif-wrap{background:#FFFFFF;padding:16px;flex:1;display:flex;align-items:center}
+.proof-gif-wrap img{width:100%;height:auto;border-radius:10px;border:1px solid var(--rule-soft)}
+
+.proof-side{border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--rule);padding:24px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.proof-delta{display:flex;align-items:baseline;gap:10px;font-family:var(--font-mono);font-size:28px;font-weight:750;color:var(--ink);letter-spacing:-.02em}
+.proof-delta .arrow{color:var(--accent);font-size:22px}
+.proof-delta .new-val{color:var(--teal)}
+.proof-side h3{margin:0 0 8px;font-size:19px;font-weight:740;color:var(--ink)}
+.proof-side p{margin:0;font-size:14.5px;line-height:1.68;color:var(--muted)}
+.proof-side-actions{display:flex;flex-direction:column;gap:10px}
+.proof-side-actions .btn{width:100%}
+.proof-caveat{margin:0;padding-top:14px;border-top:1px solid var(--rule-soft);font-size:13px;line-height:1.62;color:var(--muted)}
+.proof-caveat strong{color:var(--ink)}
+
+.proof-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.pillar{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-md);padding:20px 22px}
+.pillar-num{font-family:var(--font-mono);font-size:22px;font-weight:750;color:var(--accent);letter-spacing:-.02em;margin-bottom:6px}
+.pillar h3{margin:0 0 6px;font-size:16px;font-weight:700;color:var(--ink)}
+.pillar p{margin:0;font-size:14px;line-height:1.65;color:var(--muted)}
+
+/* =========================================================
+   ACT 03: INTERACTIVE 19-THEME GALLERY (ARTWORK-DOMINANT)
+   ========================================================= */
+.gallery-act{background:var(--mist);border-bottom:1px solid var(--rule)}
+.gallery-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px;padding:12px 16px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-md);box-shadow:0 1px 3px rgba(16,39,56,.04)}
+.filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.f-pill{min-block-size:36px;padding:6px 14px;border-radius:var(--r-pill);border:1px solid var(--rule);background:var(--surface-2);color:var(--ink-2);font-size:13.5px;font-weight:600;transition:background .14s,border-color .14s,color .14s;flex:none}
+.f-pill:hover{border-color:#96B3CC;color:var(--ink)}
+.f-pill.active{background:var(--ink);color:#FFFFFF;border-color:var(--ink)}
+.f-sep{width:1px;height:20px;background:var(--rule);margin:0 4px;flex:none}
+.search-input{width:290px;max-width:100%;min-block-size:36px;padding:6px 14px;border-radius:var(--r-pill);border:1px solid var(--rule);background:var(--bg);font-size:14px;color:var(--ink)}
+.search-input:focus{border-color:var(--accent);background:#FFFFFF;outline:none}
+
+.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.theme-card{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid rgba(16,39,56,.10);box-shadow:var(--shadow-card);transition:transform .18s ease,box-shadow .18s ease}
+.theme-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-card-hover)}
+.tc-media-btn{position:relative;display:block;width:100%;padding:0;border:0;background:#0F1E2E;aspect-ratio:16/9;overflow:hidden;text-align:left}
+.tc-media-btn img{width:100%;height:100%;object-fit:cover;transition:transform .28s ease}
+.theme-card:hover .tc-media-btn img{transform:scale(1.015)}
+.tc-zoom-hint{position:absolute;right:12px;bottom:12px;padding:4px 11px;border-radius:var(--r-pill);background:rgba(8,14,24,.82);color:#FFFFFF;font-size:12px;font-weight:600;opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none}
+.theme-card:hover .tc-zoom-hint,.tc-media-btn:focus-visible .tc-zoom-hint{opacity:1;transform:none}
+
+/* Refined Swatch Ramp signature (Artwork dominant + lush 10-step ramp) */
+.tc-swatch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;min-block-size:44px}
+.tc-name{font-size:15px;font-weight:720;letter-spacing:-.01em}
+.tc-group-text{font-size:12px;font-weight:600}
+.tc-ramp{display:grid;grid-template-columns:repeat(10,1fr);height:12px;width:100%}
+.tc-ramp span{display:block;height:100%}
+
+.tc-body{padding:12px 15px 14px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:space-between}
+.tc-tagline{margin:0;font-size:13.5px;color:var(--muted);line-height:1.48}
+.tc-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tc-view-link{border:0;background:transparent;padding:6px 2px;font-size:13.5px;font-weight:650;color:var(--ink-2);text-decoration:none}
+.tc-view-link:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.tc-actions .btn{min-block-size:36px;padding:6px 14px;font-size:13px;border-radius:var(--r-pill)}
+
+.gallery-more{margin-top:28px;text-align:center}
+.gallery-empty{padding:48px 20px;text-align:center;background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-md);color:var(--muted)}
+
+/* =========================================================
+   ACT 04: UNIFIED OFFLINE STAGE & MOTION (MIDNIGHT)
+   ========================================================= */
+.stage-act{background:var(--dark-bg);color:var(--dark-ink);border-bottom:1px solid var(--dark-border);padding:clamp(28px,3.6vh,42px) 0 clamp(48px,6vh,76px)}
+.stage-act .act-head{margin-bottom:16px}
+.stage-act .act-head h2{color:#FFFFFF}
+.stage-act .act-head p{color:var(--dark-muted)}
+
+.deck-player-grid{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,.72fr);gap:24px;align-items:stretch}
+.player-stage{border-radius:var(--r-lg);overflow:hidden;background:var(--dark-surface);border:1px solid var(--dark-border-strong);box-shadow:var(--shadow-stage-dark);display:flex;flex-direction:column}
+.player-media{aspect-ratio:16/9;background:#070C15;overflow:hidden;position:relative}
+.player-media img{width:100%;height:100%;object-fit:cover;transition:opacity .22s ease}
+.player-media img.is-fading{opacity:.2}
+.player-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--dark-border);flex-wrap:wrap}
+.player-nav{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.player-nav button{min-block-size:34px;padding:4px 12px;border-radius:var(--r-pill);border:1px solid var(--dark-border-strong);background:rgba(255,255,255,.06);color:#FFFFFF;font-size:13px;font-weight:600}
+.player-nav button:hover{background:rgba(255,255,255,.14)}
+.player-nav button.is-playing{background:var(--accent);border-color:var(--accent)}
+.player-counter{font-family:var(--font-mono);font-size:12.5px;color:var(--dark-muted);padding:0 6px}
+
+.stage-notes{border-radius:var(--r-lg);background:var(--dark-surface);border:1px solid var(--dark-border);padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.stage-notes h3{margin:0 0 12px;font-size:20px;color:#FFFFFF;letter-spacing:-.02em}
+.stage-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px}
+.stage-list li{padding-left:16px;border-left:2px solid var(--accent-bright)}
+.stage-list b{display:block;font-size:14.5px;color:#FFFFFF;margin-bottom:2px}
+.stage-list span{display:block;font-size:13.5px;color:var(--dark-muted);line-height:1.6}
+.stage-honest{margin:0;padding-top:14px;border-top:1px solid var(--dark-border);font-size:13px;color:var(--dark-faint);line-height:1.6}
+
+/* =========================================================
+   ACT 05: LOCAL STUDIO V3 WORKBENCH (DEFAULTS TO CHART REVIEW!)
+   ========================================================= */
+.studio-act{background:var(--surface);border-bottom:1px solid var(--rule);padding:clamp(30px,3.8vh,46px) 0 clamp(52px,6.2vh,76px)}
+.studio-head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+.studio-head-row .act-head{margin-bottom:0}
+.studio-tabs{display:inline-flex;background:var(--mist);padding:4px;border-radius:var(--r-pill);gap:4px;flex-wrap:wrap}
+.studio-tab{min-block-size:38px;padding:7px 17px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--muted);font-size:14px;font-weight:650;transition:background .15s,color .15s}
+.studio-tab.active{background:var(--ink);color:#FFFFFF;box-shadow:0 2px 8px rgba(16,39,56,.16)}
+
+.studio-showcase{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,.56fr);gap:24px;align-items:stretch}
+.studio-frame{border-radius:var(--r-lg);overflow:hidden;background:var(--bg);border:1px solid var(--rule);box-shadow:0 24px 60px -24px rgba(16,39,56,.22),0 2px 8px rgba(16,39,56,.06);display:flex;flex-direction:column}
+.studio-frame-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--surface-2);border-bottom:1px solid var(--rule)}
+.win-dots{display:inline-flex;gap:6px}
+.win-dots i{width:10px;height:10px;border-radius:50%;background:#CBD8E3;display:block}
+.studio-frame-title{font-size:13px;font-weight:650;color:var(--ink-2)}
+.studio-zoom-btn{border:0;padding:0;background:var(--mist);width:100%;position:relative;display:block;cursor:zoom-in}
+.studio-zoom-btn img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.studio-zoom-pill{position:absolute;right:14px;bottom:14px;padding:5px 12px;border-radius:var(--r-pill);background:rgba(8,14,24,.82);color:#FFFFFF;font-size:12.5px;font-weight:600;opacity:0;transition:opacity .16s}
+.studio-zoom-btn:hover .studio-zoom-pill,.studio-zoom-btn:focus-visible .studio-zoom-pill{opacity:1}
+
+.studio-info{border-radius:var(--r-lg);background:var(--surface-2);border:1px solid var(--rule);padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.studio-info h3{margin:0 0 10px;font-size:21px;font-weight:750;color:var(--ink);letter-spacing:-.02em}
+.studio-info p{margin:0;font-size:14.5px;line-height:1.7;color:var(--muted)}
+.studio-bullets{margin:16px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.studio-bullets li{font-size:14px;color:var(--ink-2);padding-left:18px;position:relative;line-height:1.55}
+.studio-bullets li::before{content:"";position:absolute;left:0;top:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.studio-cmd-box{padding:11px 13px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.studio-cmd-box code{font-family:var(--font-mono);font-size:12.5px;color:var(--ink)}
+
+/* =========================================================
+   ACT 06: GOAL-ORIENTED INSTALL & FIRST RUN
+   ========================================================= */
+.install-act{background:var(--surface-2)}
+.mobile-handoff{display:none;margin-bottom:18px;padding:18px;border-radius:var(--r-lg);background:var(--dark-bg);color:var(--dark-ink)}
+.mobile-handoff h3{margin:0 0 6px;font-size:17px;color:#FFFFFF}
+.mobile-handoff p{margin:0 0 12px;font-size:13.5px;color:var(--dark-muted);line-height:1.6}
+.mobile-handoff .btn{width:100%}
+
+.install-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+.install-card{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-lg);padding:26px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 3px rgba(16,39,56,.04)}
+.install-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.install-card h3{margin:0;font-size:19px;font-weight:740;letter-spacing:-.02em}
+.install-badge{font-family:var(--font-mono);font-size:12px;padding:3px 10px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent);font-weight:650;white-space:nowrap;flex:none}
+.install-card p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.68}
+.install-steps-mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--ink-2)}
+.install-steps-mini span.step-chip{padding:3px 10px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--rule)}
+.install-steps-mini span.step-arrow{color:var(--muted);font-weight:400}
+
+.cmd-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);border:1px solid var(--rule);border-radius:var(--r-md);padding:11px 12px 11px 15px}
+.cmd-bar code,code,pre{font-family:var(--font-mono);font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.cmd-bar button{flex:none}
+.dl-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.status-note{margin:0;font-size:13.5px;color:var(--muted);min-height:1.4em}
+.status-note a{margin-left:8px;font-weight:650}
+
+.try-card{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-lg);padding:26px;margin-bottom:20px}
+.try-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.try-head h3{margin:0;font-size:19px;font-weight:740}
+blockquote.prompt-box{margin:14px 0;background:var(--bg);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:0 var(--r-md) var(--r-md) 0;padding:18px 20px;font-size:15px;line-height:1.7;color:var(--ink);white-space:pre-line}
+
+.faq-box{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-lg);padding:8px 24px}
+.faq-box details{border-bottom:1px solid var(--rule-soft);padding:6px 0}
+.faq-box details:last-child{border-bottom:0}
+.faq-box summary{cursor:pointer;font-size:15px;font-weight:650;color:var(--ink);padding:12px 0;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.faq-box summary::-webkit-details-marker{display:none}
+.faq-box summary::after{content:"+";font-family:var(--font-mono);font-size:18px;color:var(--accent);font-weight:500}
+.faq-box details[open] summary::after{content:"−"}
+.faq-body{padding:0 0 16px;font-size:14.5px;color:var(--muted);line-height:1.7}
+.faq-body p{margin:8px 0 10px}
+.faq-body pre{margin:8px 0;padding:10px 14px;border-radius:var(--r-sm);background:var(--bg);border:1px solid var(--rule);color:var(--ink)}
+
+/* Footer */
+.site-foot{background:var(--dark-bg);color:var(--dark-muted);padding:34px 0;border-top:1px solid var(--dark-border);font-size:14px}
+.foot-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot-links{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.foot-links a{color:var(--dark-muted);text-decoration:none}
+.foot-links a:hover{color:#FFFFFF;text-decoration:underline}
+
+/* =========================================================
+   FLAGSHIP 1240px THEME LIGHTBOX + STUDIO FULLSCREEN ZOOM
+   ========================================================= */
+dialog.lightbox{width:min(1320px,95vw);max-height:92dvh;padding:0;border:1px solid var(--dark-border-strong);border-radius:var(--r-lg);background:#0C1524;color:var(--dark-ink);box-shadow:0 36px 96px rgba(0,0,0,.68);overflow-y:auto;overflow-x:hidden}
+dialog.lightbox[open]{display:flex;flex-direction:column}
+dialog.lightbox::backdrop,dialog.zoom-dlg::backdrop{background:rgba(4,9,18,.82);backdrop-filter:blur(6px)}
+.lb-head{position:sticky;top:0;z-index:2;background:#0C1524;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--dark-border);flex:none}
+.lb-head-left{display:flex;align-items:baseline;gap:12px;min-width:0;flex-wrap:wrap}
+.lb-title{margin:0;font-size:20px;font-weight:750;color:#FFFFFF}
+.lb-meta{font-family:var(--font-mono);font-size:12.5px;color:var(--dark-muted)}
+.lb-body{padding:20px;flex:1 0 auto;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.lb-body.pure-mode{grid-template-columns:1fr;justify-items:center}
+.lb-body.pure-mode .lb-stage-wrap{width:min(100%,calc((92dvh - 190px) * 16 / 9))}
+.lb-body.pure-mode .lb-side{display:none}
+.lb-stage-wrap{display:flex;flex-direction:column;gap:12px}
+.lb-stage{aspect-ratio:16/9;width:100%;border-radius:var(--r-md);overflow:hidden;background:#070C15;border:1px solid var(--dark-border-strong);cursor:zoom-in}
+.lb-body.pure-mode .lb-stage{cursor:zoom-out}
+.lb-stage img{width:100%;height:100%;object-fit:cover}
+.lb-slide-tabs{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lb-side{display:flex;flex-direction:column;gap:14px}
+.lb-desc{margin:0;font-size:14px;line-height:1.68;color:var(--dark-muted)}
+.lb-ramp-card{border-radius:16px;overflow:hidden;border:1px solid var(--dark-border-strong);width:100%}
+.lb-ramp-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 13px;min-block-size:48px;font-size:14px;font-weight:700}
+.lb-ramp-strip{display:grid;grid-template-columns:repeat(10,1fr);height:68px}
+.lb-ramp-strip button{border:0;padding:0;width:100%;height:100%}
+.lb-specs{margin:0;padding:12px 14px;list-style:none;border-radius:var(--r-md);background:rgba(255,255,255,.04);border:1px solid var(--dark-border);display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:var(--dark-ink)}
+.lb-toast{min-height:1.4em;font-size:12.5px;font-family:var(--font-mono);color:#7EE8D4;text-align:center}
+.lb-foot{position:sticky;bottom:0;z-index:2;background:#0C1524;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px;border-top:1px solid var(--dark-border);flex-wrap:wrap;flex:none}
+
+dialog.zoom-dlg{width:min(1440px,96vw);max-height:94dvh;padding:0;border:1px solid var(--dark-border-strong);border-radius:var(--r-lg);background:#0C1524;color:#FFFFFF;overflow:hidden}
+.zoom-body{padding:14px;background:#070C15;max-height:calc(94dvh - 58px);overflow:auto}
+.zoom-body img{width:100%;height:auto;border-radius:10px}
+
+/* Toast Notification */
+#msg{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0B253A;color:#FFFFFF;border:1px solid rgba(255,255,255,.18);font-size:14px;font-weight:550;padding:10px 18px;border-radius:var(--r-pill);box-shadow:0 12px 32px rgba(0,0,0,.3);z-index:90;max-width:90vw;text-align:center}
+#msg:empty{display:none}
+
+/* =========================================================
+   RESPONSIVE BREAKPOINTS (1366, TABLET, 390x844 MOBILE FIRST-SCREEN ART)
+   ========================================================= */
+@media(max-width:1080px){
+  .hero-grid,.proof-split,.deck-player-grid,.studio-showcase,.lb-body{grid-template-columns:1fr}
+  .gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .nav-links{display:none}
+  .wide-only{display:none!important}
+  .phone-only{display:inline-flex}
+  .mobile-handoff{display:block}
+  .hero{padding:20px 0 28px}
+  /* Mobile Hero: Headline + 2-line lead -> REAL 16:9 ARTWORK AT Y~260 -> Swatch pills -> CTAs */
+  .hero-grid{display:flex;flex-direction:column;gap:14px}
+  .hero-copy{display:contents}
+  .hero-head-block{order:1;display:flex;flex-direction:column;gap:10px}
+  .hero-stage{order:2;gap:10px;width:100%;max-width:100%;min-width:0}
+  .hero-switcher{width:100%;max-width:100%;min-width:0}
+  .stage-card{width:100%;max-width:100%}
+  .hero-actions{order:3;flex-direction:column;align-items:stretch;gap:8px;margin-top:2px}
+  .hero-facts{order:4;gap:10px;font-size:12.5px;padding-top:10px}
+  .hero h1{font-size:clamp(28px,7.8vw,34px)}
+  .hero-lead{font-size:14.5px;line-height:1.6}
+  .hero-actions .btn{width:100%;min-block-size:44px;padding:10px 16px;font-size:14.5px}
+  .theme-pills{width:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .brand{min-block-size:44px}
+  .btn,.btn.sm,.btn.nav-btn,.hero-all-link,.tc-view-link,.try-head a,.foot-links a,.faq-box summary,.studio-cmd-box button,.lb-head button,.lb-foot .btn,.lb-slide-tabs button{min-block-size:44px}
+  .btn.nav-btn,.hero-all-link,.tc-view-link,.try-head a,.foot-links a{display:inline-flex;align-items:center}
+  .theme-pill,.stage-seg button,.f-pill,.studio-tab,.player-nav button,.tc-actions .btn{min-block-size:44px}
+  .studio-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .studio-tab{white-space:nowrap;flex:none;font-size:13.5px;padding:8px 14px}
+  .studio-cmd-box{flex-direction:column;align-items:stretch}
+  .studio-cmd-box button{width:100%}
+  .dl-actions{display:grid;grid-template-columns:1.38fr 1fr;gap:8px}
+  .dl-actions .btn{width:100%;padding:10px 10px;font-size:13.5px}
+  .lb-head{padding:10px 14px}
+  .lb-body{padding:14px;gap:16px}
+  .lb-foot{padding:10px 14px;justify-content:center}
+  .lb-kbd-hint{display:none}
+  .lb-ramp-strip{grid-template-columns:repeat(5,1fr);height:auto}
+  .lb-ramp-strip button{min-block-size:44px;min-inline-size:44px}
+  .stage-chrome{padding:7px 12px}
+  .stage-meta{display:none}
+  .player-stage .stage-chrome{flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px}
+  .player-stage .stage-title{white-space:normal;line-height:1.4}
+  .player-stage .stage-seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .player-controls{flex-direction:column;align-items:stretch}
+  .player-nav{justify-content:space-between}
+  .player-controls .hero-all-link{justify-content:center;width:100%;border:1px solid var(--dark-border-strong);border-radius:var(--r-pill)}
+
+  .act{padding:44px 0}
+  .act-head{margin-bottom:20px}
+  .act-head h2{font-size:clamp(24px,6.8vw,30px)}
+  .act-head p{font-size:14.5px}
+  .proof-pillars,.gallery-grid,.install-grid{grid-template-columns:1fr}
+  .gallery-bar{padding:10px 12px;gap:10px;margin-bottom:16px}
+  .filter-group{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  .f-sep{display:none}
+  .search-input{width:100%;min-block-size:44px;font-size:16px}
+  .cmd-bar{flex-direction:column;align-items:stretch}
+  .cmd-bar button{width:100%;min-block-size:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
-<header><strong class="logo"><svg viewBox="0 0 50 44" fill="currentColor" aria-hidden="true"><path d="M0 12 25 1l25 11-25 11Z M0 21l6-3 19 9 19-9 6 3-25 12Z M0 31l6-3 19 9 19-9 6 3-25 12Z"/></svg>otto-slide</strong><a href="https://github.com/Isaac-ingrid/otto-slide/blob/main/README.zh-CN.md">看 19 套样稿 ↗</a></header>
+
+<!-- Sticky Top Bar -->
+<header class="site-nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#">
+      <span class="brand-mark"><svg aria-hidden="true" viewBox="0 0 50 44" fill="currentColor"><path d="M0 12 25 1l25 11-25 11Z M0 21l6-3 19 9 19-9 6 3-25 12Z M0 31l6-3 19 9 19-9 6 3-25 12Z"/></svg></span>
+      <span>otto-slide</span>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#proof">可编辑证明</a>
+      <a href="#gallery">19 套作品</a>
+      <a href="#stage">演示舞台</a>
+      <a href="#studio">本地 Studio</a>
+      <a href="https://github.com/Isaac-ingrid/otto-slide" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn dark-primary nav-btn" href="#install">安装使用 ↓</a>
+    </div>
+  </div>
+</header>
+
 <main>
-<section class="intro"><div>
-<div class="eyebrow">中文 PPT 制作 · AGENT SKILL</div>
-<h1>用书店的销售数据<br>做三页 PPT</h1>
-<p class="lead">样稿里有封面、季度折线图和一张指标表。你也可以把自己的大纲发给支持 Skills 的智能体，让 otto-slide 生成离线 HTML 和可编辑的 PPTX。</p>
-<div class="actions"><a href="#install" class="btn wide">在电脑上安装 ↓</a><button class="phone" id="share">复制链接，发到电脑</button><a href="demo.pptx" download>下载三页样稿</a></div>
-<p class="note phone">手机上可以先看样稿，安装要在电脑上完成。微信里下载不了？点右上角菜单，选“在浏览器打开”。</p>
-<p class="note wide">轻量包 1.58 MiB · 适用 Python 3.10+ · 可离线生成</p>
-</div>
-<div class="deck">
-<div class="paper" aria-live="polite">
-<div class="slide" id="chart"><small>工作汇报 · 示例数据<span>02 / 03</span></small><b>四季度销售额达到 186 万元</b>
-<svg viewBox="0 0 270 121" role="img" aria-label="双折线图。2026 年一至四季度销售额为 118、136、158、186 万元。">
-<path d="M12 92H251" stroke="#dae1e4"/><path d="M16 82L92 74L168 58L244 42" fill="none" stroke="#899ba6" stroke-width="2"/>
-<path d="M16 70L92 55L168 36L244 13" stroke="#08786a" stroke-width="2.6" fill="none"/>
-<g fill="#08786a"><circle cx="16" cy="70" r="3"/><circle cx="92" cy="55" r="3"/><circle cx="168" cy="36" r="3"/><circle cx="244" cy="13" r="3"/></g>
-<g text-anchor="middle" font-size="12"><g fill="#08786a" font-weight="bold"><text x="16" y="61">118</text><text x="92" y="46">136</text><text x="168" y="27">158</text><text x="244" y="4">186</text></g><g fill="#153047"><text x="16" y="110">一季度</text><text x="92" y="110">二季度</text><text x="168" y="110">三季度</text><text x="244" y="110">四季度</text></g></g></svg><div class="stat">四季度 / 万元<strong>186</strong>环比增长 17.7%</div>
-<div style="font-size:2cqw;color:#647680;margin-top:1cqw">━━ 2025 年　　 <span style="color:#08786a">━━ 2026 年</span></div></div>
-<div class="slide" id="table" hidden><small>工作汇报 · 示例数据<span>03 / 03</span></small><b>三项指标达标，到场率还差 3 个百分点</b>
-<table><tr><th>年度指标</th><th>目标</th><th>实际</th><th>与目标差额</th></tr><tr><td>销售额（万元）</td><td>580</td><td>598</td><td>+18</td></tr><tr><td>新会员（人）</td><td>2,000</td><td>2,160</td><td>+160</td></tr><tr><td>会员复购率</td><td>35%</td><td>38%</td><td>+3 个百分点</td></tr><tr><td>活动到场率</td><td>85%</td><td>82%</td><td style="color:#a03d22">−3 个百分点</td></tr></table></div>
-</div><div class="tabs"><button aria-controls="chart" aria-pressed="true">折线图示意</button><button aria-controls="table" aria-pressed="false">指标表示意</button></div>
-</div></section>
-<section class="step" id="install"><div><span class="num">01 / INSTALL</span><h2>安装到当前项目</h2></div><div>
-<p>需要 Python 3.10 或更高版本。已装 Node.js 和 Git 的话，在项目文件夹打开终端，运行下面的命令。如果提示选择安装范围，选当前项目。</p>
-<div class="bar"><code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code><button data-copy="cmd">复制命令</button></div>
-<div class="actions"><button id="fast" hidden>分段下载 · 1.58 MiB</button><a id="normal" class="btn" href="otto-slide.zip" download>下载 ZIP · 1.58 MiB</a><a href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a></div>
-<p class="note" id="progress" role="status"></p><p class="note">命令和 ZIP 任选一种。没有 Node.js、Git 或安装命令超时时，下载 ZIP。</p>
-<details id="manual"><summary>ZIP 安装方法 · 无需 Node.js 和 Git</summary>
-<p>解压后，找到里面有 SKILL.md 的 otto-slide 文件夹。用 Codex 的话，把这个文件夹整个复制到项目的 <code>.agents/skills/</code> 里。没有这个目录就先建一个。复制后检查一下路径，别多套一层文件夹。</p>
-<pre>.agents/skills/otto-slide/SKILL.md</pre>
-<p>重新打开项目，新建对话就能用了。其他智能体请用各自的 Skills 目录。已经装过同名技能的话，记得先备份。</p>
-<p>ZIP 的 SHA-256 校验值</p><code id="digest">46c367d07d6b0fcf748a49689841abc3d6f255976bc52ed844354102fa947982</code></details>
-<details><summary>需要在 PPTX 里直接编辑图表数据？</summary>
-<p>请在运行 Skill 的 Python 环境里执行下面的命令。没装 python-pptx 也能改图里的形状和文字，但没法打开工作簿改数据。</p>
-<div class="bar"><code id="pip">python -m pip install python-pptx</code><button data-copy="pip">复制命令</button></div>
-<p>如果下载慢，且你的环境允许用阿里云 PyPI 镜像，可以改用下面这条命令。它只对这次安装生效。</p>
-<div class="bar"><code id="mirror">python -m pip install -i https://mirrors.aliyun.com/pypi/simple python-pptx</code><button data-copy="mirror">复制命令</button></div>
-</details>
-<p class="note">轻量版有 19 套主题，背景图做了压缩，示例图片用的是缩略图。如果想用高清背景，或在 PPTX 里看循环光效，请下载<a href="https://github.com/Isaac-ingrid/otto-slide">完整版</a>。</p>
-</div></section>
-<section class="step"><div><span class="num">02 / TRY IT</span><h2>试做一份汇报</h2></div><div>
-<p>在刚才的项目里新建对话，复制这段话。书店的示例数据已经随包安装。</p>
-<blockquote id="example">请用 otto-slide 检查安装，生成内置的《街区书店经营回顾》三页样稿。如果缺少 python-pptx，可以安装到当前 Python 环境。给我离线 HTML 和可编辑的 PPTX，确认第 2 页的折线图能改数据，第 3 页的表格能改数字。</blockquote><button data-copy="example">复制这段话</button>
-<p class="note">不想安装依赖，可以删去第二句。没装 python-pptx 时，折线图由可编辑的形状和文字组成。</p>
-<details><summary>智能体找不到 Skill，或想用终端直接试？</summary>
-<p>用 Codex 的话，在项目根目录运行下面的命令。它会检查安装，按需安装 python-pptx 并导出样稿。只想离线试用时，去掉最后的 --install-charts。</p>
-<div class="bar"><code id="demo">python .agents/skills/otto-slide/scripts/quick_start.py --demo --install-charts</code><button data-copy="demo">复制命令</button></div>
-<p>如果提示找不到文件，检查解压后是否多了一层文件夹。生成后打开命令打印的目录，里面有 index.html 和 slides.pptx。</p></details>
-<details><summary>装好后，怎么试着改数据？</summary><p>打开 index.html，用方向键翻页。再打开书店样稿的 PPTX，在第 2 页选中折线图，点“编辑数据”，把 186 改成 190。看看折线最后一个点，再试着改改第 3 页的表格。图外的标题和说明要单独改，HTML 也要另行更新。</p></details>
-</div></section></main>
-<footer><span>otto-slide　/　MIT</span><a href="https://github.com/Isaac-ingrid/otto-slide/tree/codex/lite">轻量版源码 ↗</a><a href="https://github.com/Isaac-ingrid/otto-slide/issues">反馈问题 ↗</a></footer>
+  <!-- =========================================================
+       ACT 01: MIDNIGHT FLAGSHIP HERO
+       ========================================================= -->
+  <section class="hero" id="heroSection" aria-label="otto-slide 产品展示">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <div class="hero-head-block">
+          <div class="act-kicker">AGENT SKILL · 中文演示设计与生成</div>
+          <h1>把中文大纲，<br><span class="keep">做成可编辑的 PPT。</span></h1>
+          <p class="hero-lead">从工作汇报到产品发布，任选 19 套真实设计。<br><span class="keep">图表能改数字</span>，<span class="keep">表格能改内容</span>，还能<span class="keep">离线演示</span>。</p>
+        </div>
+        <div class="hero-actions">
+          <a id="heroDownloadBtn" class="btn dark-primary" href="showcase/ice-fog.pptx" download>下载可编辑样稿 ↓</a>
+          <a class="btn dark-ghost wide-only" href="#proof">看图表怎么改 →</a>
+          <button id="share" class="btn dark-ghost phone-only" type="button">复制链接发到电脑</button>
+        </div>
+        <div class="hero-facts">
+          <span><b>12</b> 页完整样稿</span>
+          <span><b>3</b> 张原生图表</span>
+          <span><b>3</b> 个内嵌工作簿</span>
+        </div>
+      </div>
+
+      <div class="hero-stage">
+        <div class="stage-card">
+          <div class="stage-chrome">
+            <div class="stage-chrome-left">
+              <span id="heroDot" class="stage-dot" style="background:#3A94E0"></span>
+              <span id="heroThemeName" class="stage-title">冰雾 · 视觉主题</span>
+              <span id="heroThemeMeta" class="stage-meta">12 页 PPTX · 1.91 MiB</span>
+            </div>
+            <div class="stage-seg" role="group" aria-label="切换首屏展示页">
+              <button id="heroCoverBtn" class="active" aria-pressed="true" type="button">封面</button>
+              <button id="heroChartBtn" aria-pressed="false" type="button">趋势图</button>
+            </div>
+          </div>
+          <div class="stage-media">
+            <img id="heroImg" src="showcase/themes/ice-fog-cover.jpg" width="1280" height="720" alt="otto-slide 冰雾主题 2026 年度工作总结真实演示画面">
+          </div>
+        </div>
+
+        <div class="hero-switcher">
+          <div id="heroPills" class="theme-pills" role="group" aria-label="切换精选风格"></div>
+          <a id="heroAllGalleryLink" class="hero-all-link" href="#gallery">全部 19 套风格 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ACT 02: REAL EDITABILITY PROOF (TWO-COLUMN STAGE + #chart / #table)
+       ========================================================= -->
+  <section class="act proof-act" id="proof">
+    <div class="container">
+      <div class="act-head">
+        <div class="act-kicker">02 / 可编辑验证</div>
+        <h2>数字改了，图表也会变。</h2>
+        <p>不是把整页截图贴进 PPT。在咨询版第 3 页选中折线图、点击「编辑数据」，将第四季度从 3,600 改为 3,900，折线端点与数据标签随内嵌工作簿即时更新。</p>
+      </div>
+
+      <div class="proof-split">
+        <div class="proof-frame">
+          <div class="proof-chrome">
+            <span class="proof-chrome-title">
+              <span class="proof-tag">第 03 页</span>
+              <span>工作簿改数前后对比（3,600 → 3,900）</span>
+            </span>
+          </div>
+          <div class="proof-gif-wrap">
+            <img src="showcase/edit-data.gif" width="1360" height="510" loading="lazy" alt="咨询版第 3 页折线图与内嵌工作簿将 C5 从 3600 改为 3900 前后的变化对比">
+          </div>
+        </div>
+
+        <aside class="proof-side" aria-label="下载咨询版亲自检验">
+          <div>
+            <div class="proof-delta"><span>3,600</span><span class="arrow">→</span><span class="new-val">3,900</span></div>
+            <h3 style="margin-top:10px">下载原文件，在电脑上亲自改一次</h3>
+            <p>这份 12 页咨询版 <code>.pptx</code> 内含真实嵌入的 Excel 工作簿。在 PowerPoint 或 WPS 中选中第 3 页折线图即可改数，立即验证。</p>
+          </div>
+          <div class="proof-side-actions">
+            <a class="btn primary" href="showcase/consult.pptx" download>下载咨询版亲自修改 · 1.41 MiB ↓</a>
+            <a class="btn" href="demo.pptx" download>下载三页书店入门样稿 · 1.37 MiB</a>
+          </div>
+          <p class="proof-caveat"><strong>哪些内容会同步更新：</strong>图表与数据标签随工作簿更新；图外标题与结论文字（如「28.6%」）需单独修改。本机自行生成原生图表工作簿需安装 <code>python-pptx</code>。</p>
+        </aside>
+      </div>
+
+      <div class="proof-pillars">
+        <article class="pillar" id="chart">
+          <div class="pillar-num">3 张原生图表</div>
+          <h3>直接改数，不必重画</h3>
+          <p>每套 12 页样稿包含趋势折线、渠道对比柱状与目标拆分图，均为 PowerPoint 原生 Chart 对象。</p>
+        </article>
+        <article class="pillar">
+          <div class="pillar-num">3 个嵌入工作簿</div>
+          <h3>随文件交付的真实数据</h3>
+          <p>图表背后绑定独立嵌入的 <code>.xlsx</code> 数据表，双击打开即可修改数值、系列名与单位。</p>
+        </article>
+        <article class="pillar" id="table">
+          <div class="pillar-num">2 张原生表格</div>
+          <h3>单元格、配色与文案皆可调</h3>
+          <p>经营指标对账表与行动清单输出原生表格结构，文字、对齐与强调色均可直接二次精修。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ACT 03: INTERACTIVE 19-THEME GALLERY (ARTWORK-DOMINANT)
+       ========================================================= -->
+  <section class="act gallery-act" id="gallery">
+    <div class="container">
+      <div class="act-head">
+        <div class="act-kicker">03 / 19 套真实作品</div>
+        <h2>同一份年报，19 种表达。</h2>
+        <p>全部由同一份中文年度汇报大纲真实生成，每套均为完整的 12 页可编辑 PPTX。点任意封面放大查看图表与数据表，或直接下载原文件检验。</p>
+      </div>
+
+      <div class="gallery-bar">
+        <div id="galleryFilters" class="filter-group" role="group" aria-label="筛选演示风格">
+          <button class="f-pill active" type="button" data-group="featured">精选 6 套</button>
+          <button class="f-pill" type="button" data-group="all">全部 19</button>
+          <button class="f-pill" type="button" data-group="视觉">视觉 9</button>
+          <button class="f-pill" type="button" data-group="商务">商务 6</button>
+          <button class="f-pill" type="button" data-group="创意">创意 4</button>
+          <span class="f-sep" aria-hidden="true"></span>
+          <button class="f-pill" type="button" data-pol="light">浅色</button>
+          <button class="f-pill" type="button" data-pol="dark">深色</button>
+        </div>
+        <input id="gallerySearch" class="search-input" type="search" aria-label="搜索主题名称或场景" placeholder="搜索风格或场景（如 冰雾 / 极光）">
+      </div>
+
+      <div id="galleryGrid" class="gallery-grid"></div>
+      <div id="galleryEmpty" class="gallery-empty" hidden>
+        <p>没有匹配的主题风格。</p>
+        <button id="galleryResetBtn" class="btn sm" type="button">恢复显示全部 19 套</button>
+      </div>
+
+      <div id="galleryMoreWrap" class="gallery-more">
+        <button id="galleryExpandBtn" class="btn primary" type="button">展开全部 19 套真实作品（还有 13 套）↓</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ACT 04: UNIFIED OFFLINE STAGE & MOTION
+       ========================================================= -->
+  <section class="act stage-act" id="stage">
+    <div class="container">
+      <div class="act-head">
+        <div class="act-kicker">04 / 离线演示舞台</div>
+        <h2>交付一份 PPT，也准备好一场演示。</h2>
+        <p>每次生成都同步输出单文件离线 HTML 演示舞台：无需联网、不依赖外部字体，浏览器打开即可方向键全屏开讲，并按主题气质匹配克制的翻页节奏。</p>
+      </div>
+
+      <div class="deck-player-grid">
+        <div class="player-stage" id="stagePlayer" tabindex="0" aria-label="离线演示舞台节奏预览（支持左右方向键翻页）">
+          <div class="stage-chrome">
+            <div class="stage-chrome-left">
+              <span class="stage-title" id="playerCaption">落日物语 · 真实渲染帧预览 · 含循环动态光效</span>
+            </div>
+            <div class="stage-seg" role="group" aria-label="切换演示预览主题">
+              <button id="playerSunsetBtn" class="active" aria-pressed="true" type="button">落日物语</button>
+              <button id="playerAuroraBtn" aria-pressed="false" type="button">深空极光</button>
+              <button id="playerIceBtn" aria-pressed="false" type="button">冰雾</button>
+            </div>
+          </div>
+          <div class="player-media">
+            <img id="playerImg" src="showcase/themes/sunset-story-cover.jpg" width="1280" height="720" loading="lazy" alt="落日物语离线演示舞台节奏预览画面">
+          </div>
+          <div class="player-controls">
+            <div class="player-nav">
+              <button id="playerPrevBtn" type="button">← 上一页</button>
+              <button id="playerPlayBtn" type="button" aria-pressed="false">自动播放</button>
+              <button id="playerNextBtn" type="button">下一页 →</button>
+              <span id="playerCounter" class="player-counter">精选画面 1 / 3 · 原稿第 01 页</span>
+            </div>
+            <a id="playerDownloadLink" class="hero-all-link" href="showcase/ice-fog.pptx" download>下载「冰雾」PPTX (1.91 MiB) ↓</a>
+          </div>
+        </div>
+
+        <div class="stage-notes">
+          <div>
+            <h3>浏览器里直接演示与校对</h3>
+            <ul class="stage-list">
+              <li><b>单文件离线可播</b><span>发给同事或在会议室电脑直接双击打开，方向键即可全屏翻页，支持缩略目录与演讲备注。</span></li>
+              <li><b>画布直接校对文字</b><span>按 <code>E</code> 即可点击画布微调标题与要点，实时提示文字重叠并在回写后重新排版。</span></li>
+              <li><b>循环动态光效可选</b><span>创意系主题（如「落日物语 7.01 MiB」「幻彩光轨 19.30 MiB」）内含真实循环动图背景，下载对应 PPTX 即可体验。</span></li>
+            </ul>
+          </div>
+          <p class="stage-honest">说明：左侧展示的是同一份 12 页样稿的真实渲染帧；导出时自动附带原生 PPTX 页间转场与浏览器离线 HTML 舞台，点击「自动播放」可预览节奏，系统开启减少动态效果时默认保持静止。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ACT 05: LOCAL STUDIO V3 WORKBENCH (DEFAULTS TO CHART REVIEW!)
+       ========================================================= -->
+  <section class="act studio-act" id="studio">
+    <div class="container">
+      <div class="studio-head-row">
+        <div class="act-head">
+          <div class="act-kicker">05 / 本地 Studio 工作台</div>
+          <h2>创作和改稿，都在你的电脑上完成。</h2>
+          <p>文件始终留在本地，不上传云端。拖入 Word / Excel / 旧 PPTX，在浏览器里切换 19 套风格、逐页换版、校对文字并一键导出。</p>
+        </div>
+        <div class="studio-tabs" role="tablist" aria-label="切换 Studio 界面状态">
+          <button id="stTabReview" class="studio-tab active" type="button" role="tab" aria-selected="true" aria-controls="studioPanel" data-studio="review">逐页精修画布</button>
+          <button id="stTabCompose" class="studio-tab" type="button" role="tab" aria-selected="false" aria-controls="studioPanel" data-studio="compose">大纲与品牌预览</button>
+          <button id="stTabWelcome" class="studio-tab" type="button" role="tab" aria-selected="false" aria-controls="studioPanel" data-studio="welcome">开始创作台</button>
+        </div>
+      </div>
+
+      <div id="studioPanel" class="studio-showcase" role="tabpanel" aria-labelledby="stTabReview">
+        <div class="studio-frame">
+          <div class="studio-frame-bar">
+            <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="studioFrameLabel" class="studio-frame-title">otto-slide Studio · 逐页精修画布</span>
+            <span style="width:42px" aria-hidden="true"></span>
+          </div>
+          <button id="studioZoomBtn" class="studio-zoom-btn" type="button" aria-label="点击放大查看 Studio 全尺寸界面截图">
+            <img id="studioImg" src="showcase/studio-preview.jpg" width="1600" height="1000" loading="lazy" alt="otto-slide 本地 Studio 逐页精修画布实机界面">
+            <span class="studio-zoom-pill">点击放大全尺寸查看 ↗</span>
+          </button>
+        </div>
+
+        <div class="studio-info">
+          <div>
+            <h3 id="studioTitle"></h3>
+            <p id="studioDesc"></p>
+            <ul id="studioBullets" class="studio-bullets"></ul>
+          </div>
+          <div class="studio-cmd-box">
+            <code id="studioCmd">python .agents/skills/otto-slide/scripts/studio.py</code>
+            <button class="btn sm" type="button" data-copy="studioCmd" aria-label="复制启动 Studio 命令">复制</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ACT 06: GOAL-ORIENTED INSTALL & FIRST RUN
+       ========================================================= -->
+  <section class="act install-act" id="install">
+    <div class="container">
+      <div class="act-head">
+        <div class="act-kicker">06 / 安装与试跑</div>
+        <h2>用自己的材料，试做一份。</h2>
+        <p>MIT 开源免费，本机只需 Python 3.10+。下载解压即可启动本地工作台，或一条命令装入你的 AI 编程智能体。</p>
+      </div>
+
+      <!-- Mobile-first handoff banner -->
+      <div class="mobile-handoff">
+        <h3>手机上先看样稿，电脑上完成安装</h3>
+        <p>把本页链接发到电脑浏览器打开，下载 ZIP 解压后即可在本地生成可编辑 PPTX。</p>
+        <button id="shareInstallBtn" class="btn dark-primary" type="button">复制本页链接发到电脑</button>
+      </div>
+
+      <div class="install-grid">
+        <div class="install-card">
+          <div class="install-card-head">
+            <h3>方式一 · 下载本地轻量包</h3>
+            <span class="install-badge">1.58 MiB · 仅需 Python 3.10+</span>
+          </div>
+          <p>无需 Node.js 与 Git，解压即可直接启动本地工作台或放入 Codex / Claude Code / Antigravity 的 Skills 目录。</p>
+          <div class="install-steps-mini" aria-label="三步开始">
+            <span class="step-chip">① 下载解压</span><span class="step-arrow" aria-hidden="true">→</span><span class="step-chip">② 启动 Studio</span><span class="step-arrow" aria-hidden="true">→</span><span class="step-chip">③ 打开 12 页样稿</span>
+          </div>
+          <div class="dl-actions">
+            <button id="fast" class="btn primary" type="button" hidden>分段下载 · 1.58 MiB</button>
+            <a id="normal" class="btn primary" href="otto-slide.zip" download>下载 ZIP · 1.58 MiB</a>
+            <a class="btn" href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a>
+          </div>
+          <div class="cmd-bar" style="margin-top:2px">
+            <code id="zipStudioCmd">python scripts/studio.py</code>
+            <button class="btn sm" type="button" data-copy="zipStudioCmd" aria-label="复制解压后启动本地 Studio 的命令">复制启动命令</button>
+          </div>
+          <p id="progress" class="status-note" role="status"></p>
+        </div>
+
+        <div class="install-card">
+          <div class="install-card-head">
+            <h3>方式二 · 一条命令装入智能体</h3>
+            <span class="install-badge">需 Node.js &amp; Git</span>
+          </div>
+          <p>在你的项目文件夹打开终端执行下方命令；若提示选择安装范围，选当前项目即可。</p>
+          <div class="cmd-bar">
+            <code id="cmd">npx skills add https://github.com/Isaac-ingrid/otto-slide/tree/codex%2Flite</code>
+            <button class="btn primary sm" type="button" data-copy="cmd" aria-label="复制一条命令安装指令">复制命令</button>
+          </div>
+          <p style="font-size:13.5px">无 Node.js / Git 或遇到网络超时？也可直接下载离线 ZIP 安装包。</p>
+        </div>
+      </div>
+
+      <!-- First-Run Verification Task (Preserves #example, demo.pptx, plus dynamic theme handoff!) -->
+      <div class="try-card">
+        <div class="try-head">
+          <h3 id="tryTitle">装好后第一分钟：用内置《街区书店经营回顾》验收</h3>
+          <a href="demo.pptx" download style="font-size:14px;font-weight:600">先下载三页成品 demo.pptx ↓</a>
+        </div>
+        <p style="margin:0;font-size:14.5px;color:var(--muted)">新建智能体对话，复制这段话即可验证原生图表与表格编辑能力：</p>
+        <blockquote id="example" class="prompt-box">请用 otto-slide 检查安装，生成内置的《街区书店经营回顾》三页样稿。如果缺少 python-pptx，可以安装到当前 Python 环境。给我离线 HTML 和可编辑的 PPTX，确认第 2 页的折线图能改数据，第 3 页的表格能改数字。</blockquote>
+        <div class="dl-actions">
+          <button class="btn primary sm" type="button" data-copy="example">复制这段话</button>
+          <button id="resetExampleBtn" class="btn sm" type="button" hidden>恢复书店默认验收话术</button>
+          <span style="font-size:13.5px;color:var(--muted)">不想安装依赖可删去第二句；未装 <code>python-pptx</code> 时折线图以可编辑形状与文字输出。</span>
+        </div>
+      </div>
+
+      <!-- Detailed Technical FAQ & Checksum (Preserves #manual, #digest, #pip, #mirror, #demo) -->
+      <div class="faq-box">
+        <details id="manual">
+          <summary>ZIP 手动安装步骤与 SHA-256 校验值</summary>
+          <div class="faq-body">
+            <p>解压后找到内含 <code>SKILL.md</code> 的 <code>otto-slide</code> 文件夹。若使用 Codex，请把该文件夹完整复制到项目的 <code>.agents/skills/</code> 目录下（没有则先新建），检查路径别多套一层目录：</p>
+            <pre>.agents/skills/otto-slide/SKILL.md</pre>
+            <p>重新打开项目、新建对话即可使用；其他智能体请放入各自的 Skills 目录。如已安装旧版本请先备份。</p>
+            <p><strong>当前 <code>otto-slide.zip</code> 的 SHA-256 校验值：</strong></p>
+            <pre><code id="digest">46c367d07d6b0fcf748a49689841abc3d6f255976bc52ed844354102fa947982</code></pre>
+          </div>
+        </details>
+
+        <details>
+          <summary>需要在 PPTX 里直接打开工作簿编辑图表数据？（python-pptx）</summary>
+          <div class="faq-body">
+            <p>在运行 Skill 的 Python 环境中安装 <code>python-pptx</code>。不安装也可修改形状与文字，但无法在 PowerPoint 中打开内嵌工作簿改数。</p>
+            <div class="cmd-bar">
+              <code id="pip">python -m pip install python-pptx</code>
+              <button class="btn sm" type="button" data-copy="pip" aria-label="复制安装 python-pptx 命令">复制命令</button>
+            </div>
+            <p>如果下载慢且网络允许使用阿里云 PyPI 镜像，可改用下方单次镜像命令：</p>
+            <div class="cmd-bar">
+              <code id="mirror">python -m pip install -i https://mirrors.aliyun.com/pypi/simple python-pptx</code>
+              <button class="btn sm" type="button" data-copy="mirror" aria-label="复制阿里云 PyPI 镜像安装命令">复制命令</button>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>用终端直接运行三页样稿，或打开本地 Studio 工作台</summary>
+          <div class="faq-body">
+            <p>无需智能体也能在项目根目录直接用命令行试跑（仅离线试用可去掉 <code>--install-charts</code>）：</p>
+            <div class="cmd-bar">
+              <code id="demo">python .agents/skills/otto-slide/scripts/quick_start.py --demo --install-charts</code>
+              <button class="btn sm" type="button" data-copy="demo" aria-label="复制终端试跑三页样稿命令">复制命令</button>
+            </div>
+            <p>生成后打开打印出的输出目录，里面包含 <code>index.html</code>（离线演示）与 <code>slides.pptx</code>（可编辑演示）。在书店样稿第 2 页选中折线图点击「编辑数据」，把 186 改为 190 即可验收图表联动。</p>
+          </div>
+        </details>
+
+        <details>
+          <summary>轻量安装包与完整仓库版的区别</summary>
+          <div class="faq-body">
+            <p>轻量版（1.58 MiB）包含全部 19 套主题，仅对背景图做了体积压缩、示例图采用缩略图。如需高清背景大图或在 PPTX 内体验循环动态光效背景，可直接克隆或下载 <a href="https://github.com/Isaac-ingrid/otto-slide" target="_blank" rel="noopener" aria-label="前往 GitHub 完整版仓库">GitHub 完整版仓库 ↗</a>。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="container foot-inner">
+    <span><strong>otto-slide</strong> · MIT Open Source · 中文演示设计与生成</span>
+    <div class="foot-links">
+      <a href="https://github.com/Isaac-ingrid/otto-slide" target="_blank" rel="noopener">GitHub 完整版 ↗</a>
+      <a href="https://github.com/Isaac-ingrid/otto-slide/tree/codex/lite" target="_blank" rel="noopener">轻量版源码 ↗</a>
+      <a href="https://github.com/Isaac-ingrid/otto-slide/issues" target="_blank" rel="noopener">反馈问题 ↗</a>
+    </div>
+  </div>
+</footer>
+
+<!-- =========================================================
+     FLAGSHIP 1240px THEME LIGHTBOX (#gallery/<key>)
+     ========================================================= -->
+<dialog id="lightbox" class="lightbox" aria-labelledby="lbTitle">
+  <div class="lb-head">
+    <div class="lb-head-left">
+      <h3 id="lbTitle" class="lb-title">冰雾</h3>
+      <span id="lbMeta" class="lb-meta">视觉风格 · 浅色 · 1.91 MiB</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="lbPureBtn" class="btn dark-ghost sm" type="button" aria-pressed="false">纯图模式</button>
+      <button id="lbCloseBtn" class="btn dark-ghost sm" type="button">关闭 Esc</button>
+    </div>
+  </div>
+  <div id="lbBody" class="lb-body">
+    <div class="lb-stage-wrap">
+      <div id="lbStage" class="lb-stage" title="点击切换纯作品放大模式">
+        <img id="lbImg" alt="主题放大预览">
+      </div>
+      <div class="lb-slide-tabs">
+        <div class="stage-seg" role="group" aria-label="切换查看页面">
+          <button id="lbTabCover" class="active" aria-pressed="true" type="button">封面</button>
+          <button id="lbTabChart" aria-pressed="false" type="button">趋势图表</button>
+          <button id="lbTabTable" aria-pressed="false" type="button">数据表</button>
+        </div>
+        <div class="player-nav">
+          <button id="lbPrevThemeBtn" type="button">← 上一套</button>
+          <button id="lbNextThemeBtn" type="button">下一套 →</button>
+        </div>
+      </div>
+    </div>
+    <div class="lb-side">
+      <p id="lbDesc" class="lb-desc"></p>
+      <div class="lb-ramp-card">
+        <div id="lbRampTop" class="lb-ramp-top">
+          <span>OKLCH 10 阶色带</span>
+          <span id="lbRampHex" class="mono">#06569B</span>
+        </div>
+        <div id="lbRampStrip" class="lb-ramp-strip"></div>
+      </div>
+      <ul class="lb-specs">
+        <li>12 页完整年度演示</li>
+        <li>3 张原生图表，含嵌入工作簿</li>
+        <li>2 张可编辑原生表格</li>
+      </ul>
+      <a id="lbDownloadBtn" class="btn dark-primary" href="showcase/ice-fog.pptx" download>下载完整 PPTX ↓</a>
+      <button id="lbCopyLinkBtn" class="btn dark-ghost sm" type="button">复制本套分享链接</button>
+      <div id="lbToast" class="lb-toast" role="status"></div>
+    </div>
+  </div>
+  <div class="lb-foot">
+    <span class="mono lb-kbd-hint" style="font-size:12px;color:var(--dark-faint)">键盘 ← / → 切换主题 · 点击大图纯图浏览 · Esc 关闭</span>
+    <a class="hero-all-link" href="#install" id="lbJumpInstall">用这套风格制作我的 PPT →</a>
+  </div>
+</dialog>
+
+<!-- Full-Size Studio Screenshot Zoom Dialog -->
+<dialog id="studioZoomDlg" class="zoom-dlg" aria-label="Studio 界面全尺寸预览">
+  <div class="lb-head">
+    <span id="studioZoomTitle" class="stage-title">otto-slide Studio · 全尺寸预览</span>
+    <button id="studioZoomClose" class="btn dark-ghost sm" type="button">关闭 Esc</button>
+  </div>
+  <div class="zoom-body">
+    <img id="studioZoomImg" alt="Studio 全尺寸实机界面">
+  </div>
+</dialog>
+
 <div id="msg" role="status"></div>
+
+<!-- 19-Theme Metadata (Generated deterministically from real showcase assets) -->
+<script type="application/json" id="themes-catalog">{"order":["ice-fog","mint-glass","deep-aurora","titanium","amber","cobalt","orchid","rose","aurora-silk","consult","finance","keynote","linen","blue","swiss","light-trails","avant-collage","sunset-story","liquid-chrome"],"themes":{"ice-fog":{"key":"ice-fog","name":"冰雾","en_name":"","raw_name":"冰雾","group":"视觉","tagline":"清透晨雾 · 年度汇报 · 数据演示","bg":"#F9FCFE","surface":"#F9FCFE","ink":"#102738","accent":"#06569B","accent_2":"#0B6B6B","display_swatch":"#3A94E0","muted":"#3F596B","dark":false,"hero_hex":"#06569B","has_hero_hd":true,"ramp":["#000d21","#001f40","#003666","#004d8f","#246bb1","#4589d2","#64a9f4","#92c5ff","#c1deff","#e9f3ff"],"template_base":true,"pptx_bytes":2006542,"pptx_size":"1.91 MiB"},"mint-glass":{"key":"mint-glass","name":"薄荷玻璃","en_name":"Mint Glass","raw_name":"Mint Glass","group":"视觉","tagline":"薄荷折射 · 产品策略 · 运营复盘","bg":"#F7FAF7","surface":"#F7FAF7","ink":"#153530","accent":"#075E51","accent_2":"#0A5B8C","display_swatch":"#1BA68C","muted":"#405F58","dark":false,"hero_hex":"#075E51","has_hero_hd":true,"ramp":["#00110d","#02261f","#003f36","#005a4e","#2c7769","#4d9687","#6cb5a5","#88d2c1","#bee4db","#d5fcf2"],"template_base":true,"pptx_bytes":1435474,"pptx_size":"1.37 MiB"},"deep-aurora":{"key":"deep-aurora","name":"深空极光","en_name":"","raw_name":"深空极光","group":"视觉","tagline":"深空极光 · 发布会 · 增长故事","bg":"#101222","surface":"#101222","ink":"#F4F3FF","accent":"#9EEBDF","accent_2":"#DFABFF","display_swatch":"#5EEAD4","muted":"#C9CBE4","dark":true,"hero_hex":"#101222","has_hero_hd":true,"ramp":["#0b0d15","#1d1f28","#313446","#484c5f","#64687c","#328076","#59a59a","#83c6bc","#b3e3db","#eef1fe"],"template_base":true,"pptx_bytes":1294578,"pptx_size":"1.23 MiB"},"titanium":{"key":"titanium","name":"石墨钛金","en_name":"","raw_name":"石墨钛金","group":"视觉","tagline":"拉丝钛金 · 科技硬件 · 高管路演","bg":"#161C24","surface":"#161C24","ink":"#F4F8FD","accent":"#9CD5FF","accent_2":"#F5C77E","display_swatch":"#9EB3C8","muted":"#C3CED9","dark":true,"hero_hex":"#161C24","has_hero_hd":true,"ramp":["#090e13","#1b2026","#2d3642","#444e5b","#606a78","#41789e","#659cc4","#8cbee3","#b9ddf8","#ecf2fb"],"template_base":true,"pptx_bytes":1949981,"pptx_size":"1.86 MiB"},"amber":{"key":"amber","name":"琥珀沙丘","en_name":"Amber Beacon","raw_name":"Amber Beacon","group":"视觉","tagline":"暖金沙丘 · 宏观趋势 · 战略展望","bg":"#1D1714","surface":"#1D1714","ink":"#FFF6EA","accent":"#FFCB84","accent_2":"#FF9678","display_swatch":"#E09B3E","muted":"#E8D4C4","dark":true,"hero_hex":"#1D1714","has_hero_hd":false,"ramp":["#120c08","#251d1a","#40322a","#594941","#76655d","#96671a","#bc8b44","#dcae70","#f3d1a5","#faefea"],"template_base":true,"pptx_bytes":1332781,"pptx_size":"1.27 MiB"},"cobalt":{"key":"cobalt","name":"建筑钴蓝","en_name":"Cobalt Field","raw_name":"Cobalt Field","group":"视觉","tagline":"建筑钴蓝 · 架构方案 · 工程评审","bg":"#112245","surface":"#112245","ink":"#F3F7FF","accent":"#A5DEFF","accent_2":"#7AF0D0","display_swatch":"#3B7CF5","muted":"#C6D7F5","dark":true,"hero_hex":"#112245","has_hero_hd":false,"ramp":["#050d1e","#151f31","#223459","#394d73","#546991","#427996","#669dbc","#8dbfdc","#b9def3","#ebf2ff"],"template_base":true,"pptx_bytes":2157524,"pptx_size":"2.06 MiB"},"orchid":{"key":"orchid","name":"柔雾兰紫","en_name":"Orchid Spectrum","raw_name":"Orchid Spectrum","group":"视觉","tagline":"柔雾兰紫 · 品牌调研 · 消费洞察","bg":"#FCFAFE","surface":"#FCFAFE","ink":"#2D2240","accent":"#634293","accent_2":"#A23A72","display_swatch":"#A87CE6","muted":"#554664","dark":false,"hero_hex":"#634293","has_hero_hd":false,"ramp":["#130326","#25153b","#411e6c","#593888","#7555a7","#9372c8","#b191e9","#ccb0ff","#e1d2ff","#f4efff"],"template_base":true,"pptx_bytes":1659953,"pptx_size":"1.58 MiB"},"rose":{"key":"rose","name":"暖瓷玫瑰","en_name":"Rose Copper","raw_name":"Rose Copper","group":"视觉","tagline":"暖瓷玫瑰 · 生活方式 · 品牌提案","bg":"#FCF7F2","surface":"#FCF7F2","ink":"#3B2828","accent":"#883F3B","accent_2":"#965416","display_swatch":"#D97C73","muted":"#63514E","dark":false,"hero_hex":"#883F3B","has_hero_hd":false,"ramp":["#200203","#351311","#5f1a19","#7b3330","#9b504b","#bb6d67","#dd8b85","#fca7a0","#fecdc8","#ffedeb"],"template_base":true,"pptx_bytes":1722364,"pptx_size":"1.64 MiB"},"aurora-silk":{"key":"aurora-silk","name":"极光丝绸","en_name":"Aurora Silk","raw_name":"Aurora Silk","group":"视觉","tagline":"极光丝绸 · 主题演讲 · 品牌发布","bg":"#05040A","surface":"#0C0A16","ink":"#FFFFFF","accent":"#FFA458","accent_2":"#EE78CC","display_swatch":"#F06B58","muted":"#C2BCD4","dark":true,"hero_hex":"#05040A","has_hero_hd":false,"ramp":["#0d0c13","#1f1e25","#363341","#4d4b5a","#696676","#a85b00","#d47c2c","#f4a260","#ffcca5","#f2f0fb"],"template_base":true,"pptx_bytes":1380034,"pptx_size":"1.32 MiB"},"consult":{"key":"consult","name":"咨询公司风","en_name":"","raw_name":"咨询公司风","group":"商务","tagline":"咨询经典 · 经营复盘 · 财务分析","bg":"#FFFFFF","surface":"#FFFFFF","ink":"#152F48","accent":"#00796F","accent_2":"","display_swatch":"#169888","muted":"#43576C","dark":false,"hero_hex":"#00796F","has_hero_hd":false,"ramp":["#00110f","#002622","#003f39","#005a52","#027a70","#36988d","#59b7ac","#77d4c8","#b6e6df","#cdfef6"],"template_base":true,"pptx_bytes":1478311,"pptx_size":"1.41 MiB"},"finance":{"key":"finance","name":"现代金融","en_name":"","raw_name":"现代金融","group":"商务","tagline":"现代金融 · 资本汇报 · 审计对账","bg":"#F1F5F1","surface":"#F1F5F1","ink":"#083F37","accent":"#006B54","accent_2":"","display_swatch":"#C89B54","muted":"#415F57","dark":false,"hero_hex":"#006B54","has_hero_hd":false,"ramp":["#00120b","#00261c","#004031","#005b47","#1e7a62","#43987f","#63b79d","#80d5b9","#bae6d6","#d1feed"],"template_base":true,"pptx_bytes":1424916,"pptx_size":"1.36 MiB"},"keynote":{"key":"keynote","name":"苹果式极简","en_name":"","raw_name":"苹果式极简","group":"商务","tagline":"苹果极简 · 产品发布 · 精炼观点","bg":"#FAFAFC","surface":"#FAFAFC","ink":"#17181C","accent":"#265BC9","accent_2":"","display_swatch":"#4C8AF5","muted":"#525463","dark":false,"hero_hex":"#265BC9","has_hero_hd":false,"ramp":["#00072f","#031a4d","#002985","#0d41ad","#2b60cf","#4880f1","#72a2ff","#a0c1ff","#c8dcff","#ebf2ff"],"template_base":true,"pptx_bytes":342980,"pptx_size":"335 KiB"},"linen":{"key":"linen","name":"日系无印","en_name":"","raw_name":"日系无印","group":"商务","tagline":"日系无印 · 文化品牌 · 温和叙述","bg":"#F5F0E5","surface":"#F5F0E5","ink":"#37372F","accent":"#95512F","accent_2":"","display_swatch":"#B06A42","muted":"#665E52","dark":false,"hero_hex":"#95512F","has_hero_hd":true,"ramp":["#1d0600","#341505","#5a2200","#793814","#985432","#b9724f","#da906d","#f9ac88","#fcd0bc","#ffeee6"],"template_base":true,"pptx_bytes":2015804,"pptx_size":"1.92 MiB"},"blue":{"key":"blue","name":"政企商务蓝","en_name":"","raw_name":"政企商务蓝","group":"商务","tagline":"政企商务 · 项目立项 · 正式汇报","bg":"#F5F8FC","surface":"#F5F8FC","ink":"#102E57","accent":"#125BB7","accent_2":"","display_swatch":"#3B7AC7","muted":"#48607B","dark":false,"hero_hex":"#125BB7","has_hero_hd":false,"ramp":["#000c26","#001d47","#003271","#00499d","#2066c3","#4085e5","#66a5ff","#99c3ff","#c5ddff","#eaf3ff"],"template_base":true,"pptx_bytes":1504218,"pptx_size":"1.43 MiB"},"swiss":{"key":"swiss","name":"瑞士极简","en_name":"","raw_name":"瑞士极简","group":"商务","tagline":"瑞士网格 · 数据简报 · 严谨纪要","bg":"#F8F7F3","surface":"#F8F7F3","ink":"#151516","accent":"#CB3025","accent_2":"","display_swatch":"#D84236","muted":"#585957","dark":false,"hero_hex":"#CB3025","has_hero_hd":false,"ramp":["#230000","#430000","#6a0000","#950001","#bf2219","#e3493a","#ff7362","#ffa699","#ffcdc5","#ffedea"],"template_base":true,"pptx_bytes":60748,"pptx_size":"59 KiB"},"light-trails":{"key":"light-trails","name":"幻彩光轨","en_name":"","raw_name":"幻彩光轨","group":"创意","tagline":"幻彩光轨 · 创意提案 · 视觉秀场","bg":"#0c091c","surface":"#0c091c","ink":"#fcfaff","accent":"#bc96ff","accent_2":"","display_swatch":"#52E5FF","muted":"#c6bcdd","dark":true,"hero_hex":"#0C091C","has_hero_hd":false,"ramp":["#0d0c16","#1f1e29","#343249","#4c4a62","#67667f","#7f59bc","#a37de4","#c4a4ff","#deceff","#f1f0ff"],"template_base":false,"pptx_bytes":20240673,"pptx_size":"19.30 MiB"},"avant-collage":{"key":"avant-collage","name":"先锋拼贴","en_name":"","raw_name":"先锋拼贴","group":"创意","tagline":"先锋拼贴 · 营销策划 · 潮流发布","bg":"#ccf83e","surface":"#ccf83e","ink":"#11120e","accent":"#15170f","accent_2":"","display_swatch":"#D8F032","muted":"#303724","dark":false,"hero_hex":"#15170F","has_hero_hd":false,"ramp":["#0c0e08","#1e2019","#343729","#4b4f40","#676b5b","#848978","#a2a796","#bfc3b2","#d9dcd2","#f0f3e9"],"template_base":false,"pptx_bytes":1571750,"pptx_size":"1.50 MiB"},"sunset-story":{"key":"sunset-story","name":"落日物语","en_name":"","raw_name":"落日物语","group":"创意","tagline":"落日物语 · 品牌叙事 · 城市文化","bg":"#fff1d9","surface":"#fff1d9","ink":"#28121b","accent":"#ac381d","accent_2":"","display_swatch":"#FF7A45","muted":"#694432","dark":false,"hero_hex":"#AC381D","has_hero_hd":false,"ramp":["#210200","#3f0800","#641200","#8d1e00","#b13c22","#d35c41","#f67c5f","#ffa792","#ffcec1","#ffede9"],"template_base":false,"pptx_bytes":7348009,"pptx_size":"7.01 MiB"},"liquid-chrome":{"key":"liquid-chrome","name":"液态银铬","en_name":"","raw_name":"液态银铬","group":"创意","tagline":"液态银铬 · 前沿科技 · 概念演示","bg":"#edeff2","surface":"#edeff2","ink":"#191b20","accent":"#bc3509","accent_2":"","display_swatch":"#C5D2DF","muted":"#454950","dark":false,"hero_hex":"#BC3509","has_hero_hd":false,"ramp":["#200200","#3e0900","#631500","#8b2200","#b93103","#dc542f","#ff7450","#ffa790","#ffcec0","#ffede9"],"template_base":false,"pptx_bytes":5978485,"pptx_size":"5.70 MiB"}}}</script>
+
 <script>
 const $=id=>document.getElementById(id);
-let timer;
-function tip(text){$('msg').textContent=text;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3500)}
-async function copy(value,el){
- try{await navigator.clipboard.writeText(value);tip('已复制')}catch{
- if(el){const sel=getSelection();sel.removeAllRanges();sel.selectAllChildren(el);tip('已选中内容，请手动复制')}
- else window.prompt('请复制链接，发到电脑打开',value)
- }}
-document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const target=$(b.dataset.copy);copy(target.textContent,target)});
-$('share').onclick=()=>copy(location.href.split('#')[0]);
-document.querySelectorAll('.tabs button').forEach(btn=>btn.onclick=()=>document.querySelectorAll('.tabs button').forEach(b=>{
- b.setAttribute('aria-pressed',String(b===btn));$(b.getAttribute('aria-controls')).hidden=b!==btn
-}));
-document.querySelectorAll('a[download]').forEach(a=>a.addEventListener('click',()=>{if(a.href.includes('.zip'))$('manual').open=true}));
+const CATALOG=JSON.parse($('themes-catalog').textContent);
+const THEMES=CATALOG.order.map(k=>CATALOG.themes[k]);
+const THEME_MAP=CATALOG.themes;
 
-// Keep the regular links functional on mobile and in browsers without streams.
+const HERO_KEYS=['ice-fog','deep-aurora','titanium','linen','avant-collage'];
+const FEATURED_KEYS=['ice-fog','deep-aurora','linen','avant-collage','titanium','finance'];
+const DEFAULT_EXAMPLE=$('example').textContent;
+
+let timer;
+function tip(text){
+  $('msg').textContent=text;
+  clearTimeout(timer);
+  timer=setTimeout(()=>$('msg').textContent='',3500);
+}
+async function copy(value,el,onDone){
+  try{
+    await navigator.clipboard.writeText(value);
+    if(onDone)onDone('已复制到剪贴板');
+    else tip('已复制到剪贴板');
+  }catch{
+    if(el){
+      const sel=getSelection();
+      sel.removeAllRanges();
+      sel.selectAllChildren(el);
+      if(onDone)onDone('已选中内容，请手动复制');
+      else tip('已选中内容，请按 Ctrl+C 手动复制');
+    }else{
+      window.prompt('请复制链接，发到电脑打开',value);
+    }
+  }
+}
+
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{
+  const target=$(b.dataset.copy);
+  copy(target.textContent.trim(),target);
+});
+
+function shareCurrentUrl(){
+  const base=location.href.split('#')[0];
+  const suffix=heroKey!=='ice-fog'||heroKind!=='cover'?`#gallery/${heroKey}${heroKind!=='cover'?'/'+heroKind:''}`:'';
+  copy(base+suffix);
+}
+$('share').onclick=shareCurrentUrl;
+$('shareInstallBtn').onclick=shareCurrentUrl;
+document.querySelectorAll('a[download]').forEach(a=>a.addEventListener('click',()=>{
+  if(a.href.includes('.zip'))$('manual').open=true;
+}));
+
+function hexToRgb(hex){
+  const m=String(hex||'').trim().match(/^#?([0-9a-f]{6})$/i);
+  if(!m)return [6,86,155];
+  const n=parseInt(m[1],16);
+  return [(n>>16)&255,(n>>8)&255,n&255];
+}
+function isDarkColor(hex){
+  const [r,g,b]=hexToRgb(hex).map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});
+  return (0.2126*r+0.7152*g+0.0722*b)<0.34;
+}
+function swapImageSmooth(img,src,alt){
+  const reqId=(img._swapId=(img._swapId||0)+1);
+  if(img.getAttribute('src')===src){
+    img.classList.remove('is-fading');
+    if(alt)img.alt=alt;
+    return;
+  }
+  const probe=new Image();
+  probe.onload=()=>{
+    if(img._swapId!==reqId)return;
+    img.classList.add('is-fading');
+    requestAnimationFrame(()=>{
+      if(img._swapId!==reqId)return;
+      img.src=src;
+      if(alt)img.alt=alt;
+      requestAnimationFrame(()=>{if(img._swapId===reqId)img.classList.remove('is-fading')});
+    });
+  };
+  probe.onerror=()=>{if(img._swapId===reqId&&alt)img.alt=alt};
+  probe.src=src;
+}
+
+/* =========================================================
+   ACT 01: INTERACTIVE HERO SHOWCASE (Preserves button nodes & focus!)
+   ========================================================= */
+let heroKey='ice-fog';
+let heroKind='cover';
+
+function initHeroPills(){
+  const pills=$('heroPills');
+  pills.replaceChildren();
+  for(const k of HERO_KEYS){
+    const item=THEME_MAP[k];
+    if(!item)continue;
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='theme-pill';
+    btn.dataset.key=k;
+    const dot=document.createElement('i');
+    dot.style.background=item.display_swatch||item.accent;
+    btn.append(dot,document.createTextNode(item.name));
+    btn.onclick=()=>{heroKey=k;renderHero()};
+    pills.append(btn);
+  }
+}
+
+function renderHero(){
+  const t=THEME_MAP[heroKey]||THEMES[0];
+  const sw=t.display_swatch||t.accent;
+  const [r,g,b]=hexToRgb(sw);
+  $('heroSection').style.setProperty('--hero-glow',`rgba(${r},${g},${b},.22)`);
+  $('heroDot').style.background=sw;
+  $('heroThemeName').textContent=`${t.name} · ${t.group}主题`;
+  $('heroThemeMeta').textContent=`12 页 PPTX · ${t.pptx_size}`;
+  swapImageSmooth($('heroImg'),`showcase/themes/${t.key}-${heroKind}.jpg`,`otto-slide ${t.name} 主题${heroKind==='cover'?'封面':'趋势图'}真实演示画面`);
+  $('heroCoverBtn').classList.toggle('active',heroKind==='cover');
+  $('heroCoverBtn').setAttribute('aria-pressed',String(heroKind==='cover'));
+  $('heroChartBtn').classList.toggle('active',heroKind==='chart');
+  $('heroChartBtn').setAttribute('aria-pressed',String(heroKind==='chart'));
+
+  const dl=$('heroDownloadBtn');
+  dl.href=`showcase/${t.key}.pptx`;
+  dl.textContent=`下载「${t.name}」可编辑样稿 ↓`;
+
+  $('heroPills').querySelectorAll('button').forEach(btn=>{
+    const on=btn.dataset.key===heroKey;
+    btn.classList.toggle('active',on);
+    btn.setAttribute('aria-pressed',String(on));
+  });
+}
+initHeroPills();
+$('heroCoverBtn').onclick=()=>{heroKind='cover';renderHero()};
+$('heroChartBtn').onclick=()=>{heroKind='chart';renderHero()};
+renderHero();
+
+/* =========================================================
+   ACT 03: ARTWORK-DOMINANT 19-THEME GALLERY
+   ========================================================= */
+const gal={group:'featured',pol:'all',query:''};
+let visibleKeys=[...FEATURED_KEYS];
+
+function getFilteredThemes(){
+  const q=gal.query.trim().toLowerCase();
+  const pool=gal.group==='featured'&&gal.pol==='all'&&!q
+    ? FEATURED_KEYS.map(k=>THEME_MAP[k]).filter(Boolean)
+    : THEMES;
+  return pool.filter(t=>{
+    if(gal.group!=='all'&&gal.group!=='featured'&&t.group!==gal.group)return false;
+    if(gal.pol==='light'&&t.dark)return false;
+    if(gal.pol==='dark'&&!t.dark)return false;
+    if(q&&!(t.name.toLowerCase().includes(q)||(t.en_name||'').toLowerCase().includes(q)||t.key.toLowerCase().includes(q)||(t.tagline||'').toLowerCase().includes(q)||t.group.includes(q)))return false;
+    return true;
+  });
+}
+
+function syncFilterPills(){
+  $('galleryFilters').querySelectorAll('[data-group]').forEach(b=>b.classList.toggle('active',b.dataset.group===gal.group));
+  $('galleryFilters').querySelectorAll('[data-pol]').forEach(b=>b.classList.toggle('active',b.dataset.pol===gal.pol));
+}
+
+function renderGallery(){
+  const visible=getFilteredThemes();
+  visibleKeys=visible.map(t=>t.key);
+
+  const grid=$('galleryGrid');
+  grid.replaceChildren();
+  $('galleryEmpty').hidden=visible.length>0;
+  const showExpand=gal.group==='featured'&&gal.pol==='all'&&!gal.query.trim();
+  $('galleryMoreWrap').hidden=!showExpand;
+
+  for(const t of visible){
+    const card=document.createElement('article');
+    card.className='theme-card';
+
+    const mediaBtn=document.createElement('button');
+    mediaBtn.type='button';
+    mediaBtn.className='tc-media-btn';
+    mediaBtn.setAttribute('aria-label',`放大查看 ${t.name} 主题的封面、趋势图与数据表`);
+    const img=document.createElement('img');
+    img.src=`showcase/themes/${t.key}-cover.jpg`;
+    img.alt=`${t.name} 主题 12 页年度汇报封面`;
+    img.loading='lazy';
+    img.width=1120;
+    img.height=630;
+    const hint=document.createElement('span');
+    hint.className='tc-zoom-hint';
+    hint.textContent='查看封面 / 图表 / 表格 ↗';
+    mediaBtn.append(img,hint);
+    mediaBtn.onclick=()=>openLightbox(t.key,true,'cover');
+
+    const heroHex=(t.hero_hex||t.accent||'#06569B').toUpperCase();
+    const swatch=document.createElement('div');
+    swatch.className='tc-swatch';
+    swatch.style.background=heroHex;
+    swatch.style.color=isDarkColor(heroHex)?'#FFFFFF':'#102738';
+    const nm=document.createElement('span');
+    nm.className='tc-name';
+    nm.textContent=t.name;
+    const grp=document.createElement('span');
+    grp.className='tc-group-text';
+    grp.textContent=`${t.group} · ${t.dark?'深色':'浅色'}`;
+    swatch.append(nm,grp);
+
+    const ramp=document.createElement('div');
+    ramp.className='tc-ramp';
+    for(const c of (t.ramp||[])){
+      const s=document.createElement('span');
+      s.style.background=c;
+      ramp.append(s);
+    }
+
+    const body=document.createElement('div');
+    body.className='tc-body';
+    const tag=document.createElement('p');
+    tag.className='tc-tagline';
+    tag.textContent=t.tagline;
+
+    const acts=document.createElement('div');
+    acts.className='tc-actions';
+    const viewBtn=document.createElement('button');
+    viewBtn.type='button';
+    viewBtn.className='tc-view-link';
+    viewBtn.textContent='放大查看内页 ↗';
+    viewBtn.onclick=()=>openLightbox(t.key,true,'cover');
+    const dlLink=document.createElement('a');
+    dlLink.className='btn primary';
+    dlLink.href=`showcase/${t.key}.pptx`;
+    dlLink.download='';
+    dlLink.textContent=`下载 PPTX · ${t.pptx_size}`;
+    acts.append(viewBtn,dlLink);
+
+    body.append(tag,acts);
+    card.append(mediaBtn,swatch,ramp,body);
+    grid.append(card);
+  }
+}
+
+$('galleryFilters').addEventListener('click',e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  if(btn.dataset.group){
+    gal.group=btn.dataset.group;
+    if(gal.group==='featured'){gal.pol='all';gal.query='';$('gallerySearch').value='';}
+  }else if(btn.dataset.pol){
+    gal.pol=gal.pol===btn.dataset.pol?'all':btn.dataset.pol;
+    if(gal.group==='featured'&&gal.pol!=='all')gal.group='all';
+  }
+  syncFilterPills();
+  renderGallery();
+});
+$('gallerySearch').oninput=e=>{
+  gal.query=e.target.value;
+  if(gal.query.trim()&&gal.group==='featured'){gal.group='all';syncFilterPills();}
+  renderGallery();
+};
+$('heroAllGalleryLink').onclick=()=>{gal.group='all';gal.pol='all';gal.query='';$('gallerySearch').value='';syncFilterPills();renderGallery()};
+$('galleryExpandBtn').onclick=()=>{gal.group='all';syncFilterPills();renderGallery()};
+$('galleryResetBtn').onclick=()=>{
+  gal.group='all';gal.pol='all';gal.query='';
+  $('gallerySearch').value='';
+  syncFilterPills();
+  renderGallery();
+};
+renderGallery();
+
+/* =========================================================
+   FLAGSHIP 1240px LIGHTBOX (History pushState, Preserves lbKind, Theme-Aware Install Prompt!)
+   ========================================================= */
+let lbKey='ice-fog';
+let lbKind='cover';
+let lbToastTimer;
+let lbScopeKeys=[...CATALOG.order];
+
+function lbNotify(msg){
+  $('lbToast').textContent=msg;
+  clearTimeout(lbToastTimer);
+  lbToastTimer=setTimeout(()=>$('lbToast').textContent='',2600);
+}
+
+function renderLightbox(){
+  const t=THEME_MAP[lbKey]||THEMES[0];
+  $('lbTitle').textContent=t.en_name?`${t.name} · ${t.en_name}`:t.name;
+  $('lbMeta').textContent=`${t.group}风格 · ${t.dark?'深色':'浅色'} · ${t.pptx_size}`;
+  $('lbImg').src=`showcase/themes/${t.key}-${lbKind}.jpg`;
+  $('lbImg').alt=`${t.name} 主题${lbKind==='cover'?'封面':lbKind==='chart'?'趋势图表':'数据表'}真实渲染画面`;
+  $('lbTabCover').classList.toggle('active',lbKind==='cover');
+  $('lbTabCover').setAttribute('aria-pressed',String(lbKind==='cover'));
+  $('lbTabChart').classList.toggle('active',lbKind==='chart');
+  $('lbTabChart').setAttribute('aria-pressed',String(lbKind==='chart'));
+  $('lbTabTable').classList.toggle('active',lbKind==='table');
+  $('lbTabTable').setAttribute('aria-pressed',String(lbKind==='table'));
+  $('lbDesc').textContent=`${t.tagline}。本套样稿由同一份中文年度汇报大纲生成，下载即可在 PowerPoint 中直接编辑图表数据与表格。`;
+
+  const heroHex=(t.hero_hex||t.accent||'#06569B').toUpperCase();
+  $('lbRampTop').style.background=heroHex;
+  $('lbRampTop').style.color=isDarkColor(heroHex)?'#FFFFFF':'#102738';
+  $('lbRampHex').textContent=heroHex;
+  const strip=$('lbRampStrip');
+  strip.replaceChildren();
+  for(const c of (t.ramp||[])){
+    const b=document.createElement('button');
+    b.type='button';
+    b.style.background=c;
+    b.title=`点击复制 ${c.toUpperCase()}`;
+    b.setAttribute('aria-label',`复制色值 ${c.toUpperCase()}`);
+    b.onclick=()=>copy(c.toUpperCase(),null,()=>lbNotify(`已复制色值 ${c.toUpperCase()}`));
+    strip.append(b);
+  }
+  $('lbDownloadBtn').href=`showcase/${t.key}.pptx`;
+  $('lbDownloadBtn').textContent=`下载「${t.name}」PPTX · ${t.pptx_size} ↓`;
+}
+
+function openLightbox(key,pushHistory=true,kindOverride=null){
+  if(!THEME_MAP[key])return;
+  const wasOpen=$('lightbox').open;
+  if(!wasOpen){
+    lbScopeKeys=visibleKeys.includes(key)?[...visibleKeys]:[...CATALOG.order];
+  }
+  lbKey=key;
+  if(kindOverride)lbKind=kindOverride;
+  renderLightbox();
+  if(!wasOpen){
+    $('lbBody').classList.remove('pure-mode');
+    $('lbPureBtn').setAttribute('aria-pressed','false');
+    $('lbPureBtn').textContent='纯图模式';
+    $('lightbox').showModal();
+  }
+  const targetHash=`#gallery/${key}`+(lbKind!=='cover'?`/${lbKind}`:'');
+  if(pushHistory&&location.hash!==targetHash){
+    if(wasOpen)history.replaceState({lb:key},'',targetHash);
+    else history.pushState({lb:key},'',targetHash);
+  }
+}
+
+function closeLightbox(fromPop=false){
+  if($('lightbox').open)$('lightbox').close();
+  if(!fromPop&&location.hash.startsWith('#gallery/')){
+    history.replaceState(null,'','#gallery');
+  }
+}
+
+function stepLightbox(delta){
+  const list=lbScopeKeys.length?lbScopeKeys:CATALOG.order;
+  const idx=Math.max(0,list.indexOf(lbKey));
+  const next=list[(idx+delta+list.length)%list.length];
+  openLightbox(next,true,null); // Preserve lbKind!
+}
+
+function togglePureMode(){
+  const on=$('lbBody').classList.toggle('pure-mode');
+  $('lbPureBtn').setAttribute('aria-pressed',String(on));
+  $('lbPureBtn').textContent=on?'显示详情':'纯图模式';
+}
+
+$('lbCloseBtn').onclick=()=>closeLightbox(false);
+$('lbPureBtn').onclick=togglePureMode;
+$('lbStage').onclick=togglePureMode;
+$('lbJumpInstall').onclick=()=>{
+  const t=THEME_MAP[lbKey];
+  if(t){
+    $('tryTitle').textContent=`用「${t.name}」主题开始制作你的演示`;
+    $('example').textContent=`请使用 otto-slide 的「${t.name}」（${t.key}）主题，为我的中文大纲生成离线 HTML 与可编辑 PPTX，并保留原生图表与数据表格；若缺少 python-pptx 请协助安装。`;
+    $('resetExampleBtn').hidden=false;
+  }
+  closeLightbox(false);
+};
+$('resetExampleBtn').onclick=()=>{
+  $('tryTitle').textContent='装好后第一分钟：用内置《街区书店经营回顾》验收';
+  $('example').textContent=DEFAULT_EXAMPLE;
+  $('resetExampleBtn').hidden=true;
+};
+$('lightbox').addEventListener('cancel',e=>{e.preventDefault();closeLightbox(false)});
+$('lightbox').addEventListener('click',e=>{if(e.target===$('lightbox'))closeLightbox(false)});
+function setLbKind(kind){
+  lbKind=kind;
+  renderLightbox();
+  const targetHash=`#gallery/${lbKey}`+(lbKind!=='cover'?`/${lbKind}`:'');
+  if(location.hash!==targetHash)history.replaceState({lb:lbKey},'',targetHash);
+}
+$('lbTabCover').onclick=()=>setLbKind('cover');
+$('lbTabChart').onclick=()=>setLbKind('chart');
+$('lbTabTable').onclick=()=>setLbKind('table');
+$('lbPrevThemeBtn').onclick=()=>stepLightbox(-1);
+$('lbNextThemeBtn').onclick=()=>stepLightbox(1);
+$('lbCopyLinkBtn').onclick=()=>{
+  const suffix=`#gallery/${lbKey}`+(lbKind!=='cover'?`/${lbKind}`:'');
+  copy(location.href.split('#')[0]+suffix,null,()=>lbNotify('已复制本套主题分享链接'));
+};
+window.addEventListener('keydown',e=>{
+  if(!$('lightbox').open)return;
+  if(e.key==='ArrowLeft'){e.preventDefault();stepLightbox(-1)}
+  else if(e.key==='ArrowRight'){e.preventDefault();stepLightbox(1)}
+});
+function checkHash(fromPop=false){
+  const m=location.hash.match(/^#gallery\/([a-z0-9-]+)(?:\/(cover|chart|table))?$/i);
+  if(m&&THEME_MAP[m[1]])openLightbox(m[1],false,m[2]||'cover');
+  else if(fromPop&&$('lightbox').open)closeLightbox(true);
+}
+window.addEventListener('popstate',()=>checkHash(true));
+window.addEventListener('hashchange',()=>checkHash(false));
+checkHash(false);
+
+/* =========================================================
+   ACT 04: UNIFIED REAL-FRAME STAGE DECK PLAYER (Play/Pause + Keyboard + Animated PPTX)
+   ========================================================= */
+const PLAYER_FRAMES=[
+  {kind:'cover',label:'精选画面 1 / 3 · 原稿第 01 页'},
+  {kind:'chart',label:'精选画面 2 / 3 · 原稿第 03 页'},
+  {kind:'table',label:'精选画面 3 / 3 · 原稿第 05 页'},
+];
+let playerTheme='sunset-story';
+let playerIdx=0;
+let playerTimer=null;
+
+function renderPlayer(){
+  const t=THEME_MAP[playerTheme];
+  const f=PLAYER_FRAMES[playerIdx];
+  const note=playerTheme==='sunset-story'?' · 含循环动态光效':'';
+  $('playerCaption').textContent=`${t.name} · 真实渲染帧预览${note}`;
+  swapImageSmooth($('playerImg'),`showcase/themes/${t.key}-${f.kind}.jpg`,`${t.name} 主题 ${f.label}`);
+  $('playerCounter').textContent=f.label;
+  $('playerDownloadLink').href=`showcase/${t.key}.pptx`;
+  $('playerDownloadLink').textContent=`下载「${t.name}」PPTX (${t.pptx_size}) ↓`;
+  for(const [id,key] of [['playerIceBtn','ice-fog'],['playerAuroraBtn','deep-aurora'],['playerSunsetBtn','sunset-story']]){
+    $(id).classList.toggle('active',playerTheme===key);
+    $(id).setAttribute('aria-pressed',String(playerTheme===key));
+  }
+}
+function stopPlayerAuto(){
+  if(playerTimer){clearInterval(playerTimer);playerTimer=null;}
+  $('playerPlayBtn').classList.remove('is-playing');
+  $('playerPlayBtn').setAttribute('aria-pressed','false');
+  $('playerPlayBtn').textContent='自动播放';
+}
+function togglePlayerAuto(){
+  if(playerTimer){stopPlayerAuto();return;}
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){
+    tip('系统已开启减少动态效果，请使用上一页 / 下一页手动翻页');
+    return;
+  }
+  $('playerPlayBtn').classList.add('is-playing');
+  $('playerPlayBtn').setAttribute('aria-pressed','true');
+  $('playerPlayBtn').textContent='暂停播放';
+  playerTimer=setInterval(()=>{playerIdx=(playerIdx+1)%PLAYER_FRAMES.length;renderPlayer()},2600);
+}
+$('playerIceBtn').onclick=()=>{playerTheme='ice-fog';renderPlayer()};
+$('playerAuroraBtn').onclick=()=>{playerTheme='deep-aurora';renderPlayer()};
+$('playerSunsetBtn').onclick=()=>{playerTheme='sunset-story';renderPlayer()};
+$('playerPrevBtn').onclick=()=>{stopPlayerAuto();playerIdx=(playerIdx-1+PLAYER_FRAMES.length)%PLAYER_FRAMES.length;renderPlayer()};
+$('playerNextBtn').onclick=()=>{stopPlayerAuto();playerIdx=(playerIdx+1)%PLAYER_FRAMES.length;renderPlayer()};
+$('playerPlayBtn').onclick=togglePlayerAuto;
+$('stagePlayer').addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){e.preventDefault();$('playerPrevBtn').click()}
+  else if(e.key==='ArrowRight'){e.preventDefault();$('playerNextBtn').click()}
+});
+renderPlayer();
+
+/* =========================================================
+   ACT 05: STUDIO V3 SHOWCASE (Unified Single Source of Truth + WAI-ARIA Tabs + Fullscreen Zoom)
+   ========================================================= */
+const STUDIO_VIEWS={
+  review:{
+    tabId:'stTabReview',
+    img:'showcase/studio-preview.jpg',
+    label:'otto-slide Studio · 逐页精修画布',
+    title:'看清每一页，直接改这一页',
+    desc:'左侧实时呈现每页真实缩略图，右侧只展示当前页可执行的改稿动作（图表转表格、换版、锁页）；按 E 可在画布直接校对文字，支持专注隐藏左右栏。',
+    bullets:[
+      '同屏切换风格或换版，保留原画布并清晰提示更新预览',
+      '锁定已定稿页面，后续全稿刷新自动跳过不误改',
+      '一键导出可编辑 PPTX 与隐私审计通过的对外分享包',
+    ],
+  },
+  compose:{
+    tabId:'stTabCompose',
+    img:'showcase/studio-input.jpg',
+    label:'otto-slide Studio · 大纲与品牌预览',
+    title:'结构卡片与 Markdown 双视图，实时品牌配色示意',
+    desc:'可随时切换结构卡片视图核对每页表格与要点，右侧实时渲染品牌色迷你预览并核验主色文字对比度，支持保存可复用个人模板。',
+    bullets:[
+      '实时预测总页数、自动图表类型与长段提炼提示',
+      '导入旧 PPTX 可选保留原页码映射与资产清单',
+      '个人模板保留徽标与基础风格，覆盖更新不丢配置',
+    ],
+  },
+  welcome:{
+    tabId:'stTabWelcome',
+    img:'showcase/studio-welcome.jpg',
+    label:'otto-slide Studio · 开始创作台',
+    title:'打开就看见清晰作品，粘贴要点立即开工',
+    desc:'首页直接呈现高清 16:9 演示封面与 5 套精选主题切换，内置 19 套真实作品与 OKLCH 色带画廊；支持粘贴大纲、拖入本地文档或一键载入 12 页样稿。',
+    bullets:[
+      '离线双击 HTML 也能完整浏览全部 19 套真实作品',
+      '支持直接拖入 Markdown · Word · Excel · PDF · PPTX',
+      '一键恢复上次未完成的本机自动保存草稿',
+    ],
+  },
+};
+
+let activeStudioKey='review';
+function renderStudioTab(key){
+  const v=STUDIO_VIEWS[key];
+  if(!v)return;
+  activeStudioKey=key;
+  document.querySelectorAll('.studio-tab').forEach(b=>{
+    const on=b.dataset.studio===key;
+    b.classList.toggle('active',on);
+    b.setAttribute('aria-selected',String(on));
+    b.tabIndex=on?0:-1;
+  });
+  $('studioPanel').setAttribute('aria-labelledby',v.tabId);
+  $('studioImg').src=v.img;
+  $('studioImg').alt=v.label;
+  $('studioFrameLabel').textContent=v.label;
+  $('studioTitle').textContent=v.title;
+  $('studioDesc').textContent=v.desc;
+  const ul=$('studioBullets');
+  ul.replaceChildren();
+  for(const text of v.bullets){
+    const li=document.createElement('li');
+    li.textContent=text;
+    ul.append(li);
+  }
+}
+const studioTabBtns=[...document.querySelectorAll('.studio-tab')];
+studioTabBtns.forEach((btn,idx)=>{
+  btn.onclick=()=>renderStudioTab(btn.dataset.studio);
+  btn.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault();
+      const next=studioTabBtns[(idx+(e.key==='ArrowRight'?1:-1)+studioTabBtns.length)%studioTabBtns.length];
+      next.focus();
+      renderStudioTab(next.dataset.studio);
+    }
+  };
+});
+renderStudioTab('review');
+
+$('studioZoomBtn').onclick=()=>{
+  const v=STUDIO_VIEWS[activeStudioKey];
+  $('studioZoomTitle').textContent=v.label+'（全尺寸预览）';
+  $('studioZoomImg').src=v.img;
+  $('studioZoomDlg').showModal();
+};
+$('studioZoomClose').onclick=()=>$('studioZoomDlg').close();
+$('studioZoomDlg').addEventListener('click',e=>{if(e.target===$('studioZoomDlg'))$('studioZoomDlg').close()});
+
+/* =========================================================
+   ACT 06: VERIFIED 6-PART PARALLEL RANGE DOWNLOADER
+   (Preserves exact tools/check_release.py byte & SHA-256 contract!)
+   ========================================================= */
 const fast=$('fast'), statusLine=$('progress');
 if (window.isSecureContext && window.crypto?.subtle && window.ReadableStream &&
     window.AbortController && matchMedia('(min-width:761px)').matches && location.protocol==='https:') {
- fast.hidden=false;
- $('normal').textContent='普通下载';
- $('normal').classList.remove('btn');
+  fast.hidden=false;
+  $('normal').textContent='普通下载';
+  $('normal').classList.remove('primary');
 }
 fast.onclick=async()=>{
- const bytes=1654127, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
- const sizes=Array(count).fill(0), stop=new AbortController();
- fast.disabled=true;
- statusLine.textContent='正在连接…';
- // A slow HTTP/2 connection can pause one response while others are flowing.
- let timeout;
- function keepAlive(){
-  clearTimeout(timeout);
-  timeout=setTimeout(()=>stop.abort(),90000);
- }
- function update(){
-  keepAlive();
-  const pct=Math.floor(sizes.reduce((sum,n)=>sum+n,0)*100/bytes);
-  statusLine.textContent='已下载 '+pct+'%　下载完会自动校验。';
- }
- async function part(i){
-  const start=i*block, end=Math.min(start+block,bytes)-1;
-  const r=await fetch($('normal').href,{headers:{Range:'bytes='+start+'-'+end},signal:stop.signal});
-  if(r.status!==206 || r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+bytes || !r.body)throw Error('range');
-  const stream=r.body.getReader();
-  while(true){
-   const {value,done}=await stream.read();
-   if(done)break;
-   if(start+sizes[i]+value.length>end+1)throw Error('size');
-   buffer.set(value,start+sizes[i]); sizes[i]+=value.length; update();
+  const bytes=1654127, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
+  const sizes=Array(count).fill(0), stop=new AbortController();
+  fast.disabled=true;
+  statusLine.textContent='正在连接…';
+  let timeout;
+  function keepAlive(){
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>stop.abort(),90000);
   }
-  if(start+sizes[i]!==end+1)throw Error('incomplete');
- }
- try{
-  keepAlive();
-  await Promise.all(sizes.map((_,i)=>part(i)));
-  const digest=await crypto.subtle.digest('SHA-256',buffer);
-  const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
-  if(hex!==$('digest').textContent.trim())throw Error('checksum');
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([buffer],{type:'application/zip'}));
-  link.download='otto-slide.zip'; link.textContent='重新保存 ZIP';
-  statusLine.textContent='文件校验通过。没找到下载的文件？';
-  statusLine.append(link);link.click();$('manual').open=true;
-  setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},300000);
- }catch(error){
-  stop.abort();
-  statusLine.textContent=error.message==='checksum'?'校验失败，已停止保存。请刷新页面重试。':'连接中断，或网络不支持分段下载。请改用普通下载或备用下载。';
- }finally{clearTimeout(timeout);fast.disabled=false}
+  function update(){
+    keepAlive();
+    const pct=Math.floor(sizes.reduce((sum,n)=>sum+n,0)*100/bytes);
+    statusLine.textContent='已下载 '+pct+'%　下载完会自动校验。';
+  }
+  async function part(i){
+    const start=i*block, end=Math.min(start+block,bytes)-1;
+    const r=await fetch($('normal').href,{headers:{Range:'bytes='+start+'-'+end},signal:stop.signal});
+    if(r.status!==206 || r.headers.get('Content-Range')!=='bytes '+start+'-'+end+'/'+bytes || !r.body)throw Error('range');
+    const stream=r.body.getReader();
+    while(true){
+      const {value,done}=await stream.read();
+      if(done)break;
+      if(start+sizes[i]+value.length>end+1)throw Error('size');
+      buffer.set(value,start+sizes[i]); sizes[i]+=value.length; update();
+    }
+    if(start+sizes[i]!==end+1)throw Error('incomplete');
+  }
+  try{
+    keepAlive();
+    await Promise.all(sizes.map((_,i)=>part(i)));
+    const digest=await crypto.subtle.digest('SHA-256',buffer);
+    const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hex!==$('digest').textContent.trim())throw Error('checksum');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([buffer],{type:'application/zip'}));
+    link.download='otto-slide.zip'; link.textContent='重新保存 ZIP';
+    statusLine.textContent='文件校验通过。没找到下载的文件？';
+    statusLine.append(link);link.click();$('manual').open=true;
+    setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},300000);
+  }catch(error){
+    stop.abort();
+    statusLine.textContent=error.message==='checksum'?'完整性校验失败（SHA-256 不匹配），已停止保存。请刷新页面重试或改用备用下载。':'连接中断，或网络不支持分段下载。请改用普通下载或备用下载。';
+  }finally{clearTimeout(timeout);fast.disabled=false}
 };
-</script></body></html>
+</script>
+</body>
+</html>

@@ -55,7 +55,16 @@ def recent(root):
             if not title:
                 data = read_project(root, key)
                 title = (data["content"].strip() or data.get("brief", "")).split("\n")[0].lstrip("# ")
-            items.append(dict(id=key, title=title[:48] or "未命名项目", draft=key.startswith("draft-"),
+            is_draft = key.startswith("draft-")
+            if is_draft:
+                kind = "draft"
+            else:
+                proj_dir = f.parent
+                has_pptx = (proj_dir / "slides.pptx").is_file() or any(
+                    (sub / "slides.pptx").is_file() for sub in proj_dir.iterdir() if sub.is_dir()
+                )
+                kind = "export" if has_pptx else "preview"
+            items.append(dict(id=key, title=title[:48] or "未命名项目", draft=is_draft, kind=kind,
                               time=datetime.fromtimestamp(stamp).strftime("%Y/%m/%d %H:%M"), stamp=stamp))
         except (ValueError, OSError):
             continue
