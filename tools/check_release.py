@@ -53,7 +53,15 @@ def main():
              "import sys; sys.path.insert(0, 'scripts'); import studio, _imports"],
             cwd=skill,
         )
-        print("studio + _imports OK")
+        studio_src = (ROOT / "assets/stage/studio.html").read_bytes().replace(b"\r\n", b"\n")
+        studio_pkg = (skill / "assets/stage/studio.html").read_bytes().replace(b"\r\n", b"\n")
+        if studio_pkg != studio_src:
+            raise ValueError("Packaged assets/stage/studio.html differs from workspace source")
+        expected_thumbs = sorted(p.name for p in (ROOT / "assets/stage/theme-thumbs").glob("*.webp"))
+        packaged_thumbs = sorted(p.name for p in (skill / "assets/stage/theme-thumbs").glob("*.webp"))
+        if packaged_thumbs != expected_thumbs or len(packaged_thumbs) < 57:
+            raise ValueError(f"Packaged theme-thumbs mismatch: {len(packaged_thumbs)} vs {len(expected_thumbs)}")
+        print(f"studio + _imports + {len(packaged_thumbs)} theme-thumbs OK")
         print(len(paths), "files,", archive.stat().st_size, "bytes,", digest)
 
 

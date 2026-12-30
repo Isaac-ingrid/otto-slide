@@ -709,15 +709,15 @@ dialog.zoom-dlg{width:min(1440px,96vw);max-height:94dvh;padding:0;border:1px sol
         <div class="install-card">
           <div class="install-card-head">
             <h3>方式一 · 下载本地轻量包</h3>
-            <span class="install-badge">1.58 MiB · 仅需 Python 3.10+</span>
+            <span class="install-badge">5.45 MiB · 仅需 Python 3.10+</span>
           </div>
           <p>无需 Node.js 与 Git，解压即可直接启动本地工作台或放入 Codex / Claude Code / Antigravity 的 Skills 目录。</p>
           <div class="install-steps-mini" aria-label="三步开始">
             <span class="step-chip">① 下载解压</span><span class="step-arrow" aria-hidden="true">→</span><span class="step-chip">② 启动 Studio</span><span class="step-arrow" aria-hidden="true">→</span><span class="step-chip">③ 打开 12 页样稿</span>
           </div>
           <div class="dl-actions">
-            <button id="fast" class="btn primary" type="button" hidden>分段下载 · 1.58 MiB</button>
-            <a id="normal" class="btn primary" href="otto-slide.zip" download>下载 ZIP · 1.58 MiB</a>
+            <button id="fast" class="btn primary" type="button" hidden>分段下载 · 5.45 MiB</button>
+            <a id="normal" class="btn primary" href="otto-slide.zip" download>下载 ZIP · 5.45 MiB</a>
             <a class="btn" href="https://raw.githubusercontent.com/Isaac-ingrid/otto-slide/main/docs/otto-slide.zip" download>备用下载 ↗</a>
           </div>
           <div class="cmd-bar" style="margin-top:2px">
@@ -765,7 +765,7 @@ dialog.zoom-dlg{width:min(1440px,96vw);max-height:94dvh;padding:0;border:1px sol
             <pre>.agents/skills/otto-slide/SKILL.md</pre>
             <p>重新打开项目、新建对话即可使用；其他智能体请放入各自的 Skills 目录。如已安装旧版本请先备份。</p>
             <p><strong>当前 <code>otto-slide.zip</code> 的 SHA-256 校验值：</strong></p>
-            <pre><code id="digest">46c367d07d6b0fcf748a49689841abc3d6f255976bc52ed844354102fa947982</code></pre>
+            <pre><code id="digest">e26dc7dd07e3c6f1a9f9ac90527255e2c8bcfae96ade6ab09d512a0d3108abbe</code></pre>
           </div>
         </details>
 
@@ -800,7 +800,7 @@ dialog.zoom-dlg{width:min(1440px,96vw);max-height:94dvh;padding:0;border:1px sol
         <details>
           <summary>轻量安装包与完整仓库版的区别</summary>
           <div class="faq-body">
-            <p>轻量版（1.58 MiB）包含全部 19 套主题，仅对背景图做了体积压缩、示例图采用缩略图。如需高清背景大图或在 PPTX 内体验循环动态光效背景，可直接克隆或下载 <a href="https://github.com/Isaac-ingrid/otto-slide" target="_blank" rel="noopener" aria-label="前往 GitHub 完整版仓库">GitHub 完整版仓库 ↗</a>。</p>
+            <p>轻量版（5.45 MiB）包含全部 19 套主题，仅对背景图做了体积压缩、示例图采用缩略图。如需高清背景大图或在 PPTX 内体验循环动态光效背景，可直接克隆或下载 <a href="https://github.com/Isaac-ingrid/otto-slide" target="_blank" rel="noopener" aria-label="前往 GitHub 完整版仓库">GitHub 完整版仓库 ↗</a>。</p>
           </div>
         </details>
       </div>
@@ -1450,7 +1450,7 @@ if (window.isSecureContext && window.crypto?.subtle && window.ReadableStream &&
   $('normal').classList.remove('primary');
 }
 fast.onclick=async()=>{
-  const bytes=1654127, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
+  const bytes=5717073, count=6, block=Math.ceil(bytes/count), buffer=new Uint8Array(bytes);
   const sizes=Array(count).fill(0), stop=new AbortController();
   fast.disabled=true;
   statusLine.textContent='正在连接…';
